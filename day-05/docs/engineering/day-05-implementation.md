@@ -155,10 +155,10 @@ Each has a row in `project-docs/changelog.md` and `project-docs/decisions.md`. S
 | Several earlier runs on each stage (37, 68 and 81 tests) | AI assistant | all pass | `project-docs/evidence-merged-main-npm-test-ai-run-*.txt`, `.../milestone-02-.../evidence-neon-npm-test-ai-run.txt` |
 | Screen checks and build | AI assistant | 40 of 40, build passes | AI run; not saved as a file |
 | Browser checks (sign in as owner, branch manager, receptionist, stylist; booking reached the database; customer lookup; break saved and removed; account menu; Customers and Stylists pages) | AI assistant | worked as expected | AI-reported, **output not saved** (one HTTP check is saved: `.../evidence-neon-e2e-ai-run.txt`) |
-| Manual evening checklist, sections 1 and 5 (sign-in per role; weekly summary) | Developer | passed (developer-reported) | **filled rows not saved yet** |
+| Manual evening checklist, sections 1 and 5 (sign-in per role; weekly summary) and section 2 steps 2.1 to 2.5 (booking rules on the day view) | Developer | passed (developer-reported; 2.6 skipped) | `project-docs/milestone-03-booking-day-view/evidence-evening-checklist-2026-11-23-developer.md` (overall results only) |
 
 ## 9. Known limits and open items
-- **Not done today:** WhatsApp has been built, merged and tested **offline only** (the WhatsApp session's run and my own AI run both pass 111 of 111; the developer's own run covers 93). It has **not been tried against real Meta**: the Meta console steps, the tunnel and the one-hour test are still to do, and it stays off until the settings are in `.env`. Also not done: online deployment and checklist sections 2, 3, 4, 6, 7, 8 and 10.
+- **Not done today:** WhatsApp has been built, merged and tested **offline only** (the WhatsApp session's run and my own AI run both pass 111 of 111; the developer's own run covers 93). It has **not been tried against real Meta**: the Meta console steps, the tunnel and the one-hour test are still to do, and it stays off until the settings are in `.env`. Also not done: online deployment and checklist sections 3, 4, 6, 7, 8 and 10.
 - **No automated test for** `AUTH-9` (forced password change) and `AUTH-13` (change password); those features are not built.
 - **Open Low findings** (`project-docs/security-review.md`): F5 (an empty-body POST gets 415), F8 (one bcrypt cost constant), F9 to F16 (missing max lengths, a break can be set years ahead, session and attempt clean-up), F17 (90 minutes is only a flag).
 - **Neon free-plan terms** and Vercel's free-plan terms are not read yet (RK-11, RK-12).

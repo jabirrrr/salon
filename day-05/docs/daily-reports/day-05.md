@@ -36,8 +36,8 @@ What was built on top of the scaffold today (details in the implementation docum
 | `npm test` after the WhatsApp merge (111 tests, 7 files) | AI assistant | **111/111** | `project-docs/evidence-merged-main-npm-test-ai-run-2026-11-23-after-whatsapp-111.txt` (**my own run is still 93**) |
 | Screen checks (40) and build | AI assistant | 40/40, build passes | AI run, output not saved |
 | Browser checks as each role (booking reaches the database, customer lookup, break saved and removed, Complete button, Customers, Stylists, account menu) | AI assistant | worked as expected | AI-reported, **output not saved** (one HTTP check is saved: `evidence-neon-e2e-ai-run.txt`) |
-| Manual evening checklist section 1 (sign in as each role) and section 5 (weekly summary equals the PRD) | Me | passed | `[YOU]` **my filled rows are not saved yet**; paste them into `project-docs/milestone-03-booking-day-view/evidence-evening-checklist-2026-11-23-developer.md` |
-| Manual checklist sections 2, 3, 4, 6, 7, 8 and 10 | Me | `[YOU]` not done at the time of writing | `salon-app/tests/manual/evening-demo-checklist.md` |
+| Manual evening checklist: section 1 (sign in as each role), section 5 (weekly summary equals the PRD) and section 2 steps 2.1 to 2.5 (booking, clash, closed day, free-slot list, past time) | Me | all passed; 2.6 (timed walk-in) skipped | `project-docs/milestone-03-booking-day-view/evidence-evening-checklist-2026-11-23-developer.md` (my overall results only, no per-row text and no screenshots) |
+| Manual checklist sections 3, 4, 6, 7, 8 and 10 | Me | **not done yet** | `salon-app/tests/manual/evening-demo-checklist.md` |
 | Razeen's replies on WhatsApp ("Work", then "Hmm" to my "All of em approved ah?") | Screenshots | I read "Hmm" as yes; he did not write "approved" | `project-docs/evidence-razeen-whatsapp-reply-*.png` |
 
 The automated tests test the server, not the screens. Two screen crashes today (the Stylists page for a receptionist, and the account menu drawn under the day view) passed all 93 tests, which is why the manual checklist still matters.
@@ -72,7 +72,7 @@ All are in `project-docs/decisions.md`; the approvals Razeen still has to give a
 
 1. **WhatsApp:** built and merged, tested offline only (111/111 in an AI run; I have not re-run it). I still need to do the Meta console steps and the one-hour test (can a phone that is not on Meta's list message the test number?). Real messages go only to named test people, and Razeen's list is still needed.
 2. **Online deployment** (Vercel plus Neon) is not done; Vercel's and Neon's free-plan terms are not read (RK-11, RK-12).
-3. **Manual checklist** sections 2, 3, 4, 6, 7, 8 and 10, and saving my filled rows.
+3. **Manual checklist** sections 3, 4, 6, 7, 8 and 10 (sections 1, 2 and 5 are done).
 4. **Razeen:** a clear written "approved" for the sheet; keep, change or drop the early prototype; the consent and privacy wording; his list of named test phones; he must also fix the sample-data row in the PRD.
 5. **Open Low security findings:** F5, F8 to F16 (for example a break can be set years ahead) and F17 (the 90-minute limit is only a flag). See `project-docs/security-review.md`.
 6. No automated test for `AUTH-9` and `AUTH-13` (forced and changed passwords): those features are not built.
@@ -84,7 +84,7 @@ The main session acted as coordinator. Five sessions worked in parallel in their
 
 ## 7. Next day (Day 6)
 
-- Finish the manual checklist and save my filled evidence.
+- Finish the manual checklist (sections 3, 4, 6, 7, 8 and 10).
 - Run `npm test` again myself (111 tests); do the Meta console steps with the free tunnel; run the one-hour test.
 - Send Razeen the approvals sheet and chase the open items in section 5.
 - Decide whether to put the server online (only after Razeen accepts the hosting terms).
