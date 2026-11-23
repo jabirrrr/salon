@@ -94,12 +94,14 @@ The main session acted as coordinator. Five sessions worked in parallel in their
 
 | Activity | Time |
 |---|---|
-| `[YOU]` | `[YOU]` |
+| Research on the free WhatsApp API; backend and frontend API connections; testing the frontend and the servers for the database in Neon (my own description of where most of the time went; I did not split it by activity) | **7.25 hours in total** |
 
 Self-score: `[YOU]` /10 — why: `[YOU]`
 
 ## 9. What I learned
 
-- `[YOU]` — for example, in your own words: why does the database itself stop a double booking instead of only checking in the app?
-- `[YOU]` — for example: why can a stylist complete only their own booking, and what did the security tests check about that?
-- `[YOU]` — for example: what went wrong when a new customer "disappeared", and why?
+- (My words, 2026-11-23, spelling tidied.) "We need the actual Meta API to connect WhatsApp Business, and there are no free providers for the integration."
+  - *Note by the AI assistant:* this matches what we found. AiSensy's free plan can only send messages and Wati's trial keeps webhooks (receiving messages) for paid plans. The free route that works is Meta's own free test number, which is limited to a few approved phones.
+- (My words.) "In salon management I added the break time report, so a stylist can report a break before he takes it, so bookings won't be affected."
+  - *Note by the AI assistant:* what the code does is: new bookings are refused while a stylist is on a break, and bookings that were already inside the break time are not changed but show in Needs action, so the desk can move them.
+- `[YOU]` — optional third one, for example: why can a stylist complete only their own booking, or why did the new customer "disappear" after a refresh?
