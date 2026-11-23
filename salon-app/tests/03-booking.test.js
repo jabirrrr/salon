@@ -229,3 +229,25 @@ test("A customer added at a branch stays on that branch's screens (migration 002
   const ow = await post((await signIn(EMAIL.O1)).agent, "/api/customers", { display_name: "Hari", phone: "90000 00024" });
   assert.equal((await pool.query("SELECT created_branch_id FROM customers WHERE id=$1", [ow.body.id])).rows[0].created_branch_id, null);
 });
+
+// Last in this file: it adds a completed booking in the reference week (AC-07 above must not see it).
+test("STY-1: a stylist completes their OWN booking once it has started; not before; never someone else's", async () => {
+  // ST1 at Central, Sun 29 Nov 17:30-18:15: started, not ended at the demo clock (18:00)
+  await pool.query(`INSERT INTO appointments (id, org_id, branch_id, staff_id, customer_id, service_id, start_at, end_at, block_end_at,
+      status, source, created_by, price_at_booking) VALUES ('T-STY', 'demo', 'central', 'ST1', 'C1', 'haircut',
+      '2026-11-29T17:30+05:30', '2026-11-29T18:15+05:30', '2026-11-29T18:15+05:30', 'booked', 'front_desk', 'm-R-Central', 400)`);
+  const { agent: o } = await signIn(EMAIL.O1);
+  assert.equal((await post(o, "/api/appointments/T-STY/complete")).body.error, "TOO_EARLY_TO_COMPLETE");   // desk: only after the end
+  const { agent: st2 } = await signIn(EMAIL.ST2);
+  assert.equal((await post(st2, "/api/appointments/T-STY/complete")).status, 403);                          // another stylist's
+  const { agent: st1 } = await signIn(EMAIL.ST1);
+  const early = await post(st1, "/api/appointments/B01/complete");                                          // own, starts 1 Dec
+  assert.equal(early.status, 422); assert.equal(early.body.error, "TOO_EARLY_TO_COMPLETE");
+  for (const [action, body] of [["cancel", { reason: "customer" }], ["no-show", {}],
+    ["reschedule", { stylist_id: "ST1", local_date: "2026-12-02", local_time: "16:00", reason: "customer" }]])
+    assert.equal((await post(st1, `/api/appointments/B01/${action}`, body)).status, 403, action);           // still desk-only
+  const ok = await post(st1, "/api/appointments/T-STY/complete");
+  assert.equal(ok.status, 200); assert.equal(ok.body.status, "completed");
+  const ev = (await pool.query("SELECT actor_membership_id, note FROM appointment_events WHERE appointment_id='T-STY' AND to_status='completed'")).rows[0];
+  assert.deepEqual(ev, { actor_membership_id: "m-ST1", note: "completed by stylist" });
+});

@@ -50,7 +50,7 @@ export async function checkBooking(c, ctx, req, input, { excludeId = null, withC
   if (start < now()) throw fail("START_IN_PAST");                                            // check 2
   if (minutesOf(input.local_time) % 15 !== 0) throw fail("VALIDATION_FAILED", { fields: ["local_time"], rule: "15-minute grid" });
 
-  // Checks 3–7 read in ONE round trip (the database is on Neon: each query costs ~140 ms), then judged in PRD order below.
+  // Checks 3–7 (+ break, BRK-1) read in ONE round trip (the database is on Neon: each query costs ~140 ms), then judged in PRD order below.
   const day = toLocal(start, branch.timezone);
   const s = minutesOf(input.local_time), e = s + svc.duration_minutes;
   const f = (await c.query(
@@ -63,6 +63,8 @@ export async function checkBooking(c, ctx, req, input, { excludeId = null, withC
            AND $3::date BETWEEN start_date AND end_date) AS absent,
        EXISTS (SELECT 1 FROM shifts WHERE org_id=$1 AND staff_id=$5 AND branch_id=$2 AND weekday=$4
            AND start_time <= $6::time AND end_time >= $7::time) AS on_shift,
+       EXISTS (SELECT 1 FROM staff_breaks WHERE org_id=$1 AND staff_id=$5 AND withdrawn_at IS NULL
+           AND tstzrange(start_at, end_at, '[)') && tstzrange($8, $10, '[)')) AS on_break,
        clash.start_at AS clash_start, clash.end_at AS clash_end,
        ($12::text IS NOT NULL AND EXISTS (SELECT 1 FROM appointments WHERE org_id=$1 AND customer_id=$12
            AND status IN ('booked','completed') AND id IS DISTINCT FROM $11
@@ -79,6 +81,7 @@ export async function checkBooking(c, ctx, req, input, { excludeId = null, withC
   if (s < minutesOf(hhmm(f.open_time)) || e > minutesOf(hhmm(f.close_time))) throw fail("OUTSIDE_BRANCH_HOURS"); // check 4
   if (f.absent) throw fail("STAFF_ABSENT");                                                  // check 5
   if (!f.on_shift || e > 24 * 60) throw fail("STAFF_NOT_ON_SHIFT_AT_BRANCH");               // check 6
+  if (f.on_break) throw fail("STAFF_ON_BREAK");                                              // BRK-1: [start, end) meets an active break
   if (f.clash_start) throw fail("STAFF_CONFLICT", { clash_local: `${toLocal(f.clash_start, branch.timezone).time}–${toLocal(f.clash_end, branch.timezone).time}` }); // check 7
   if (f.customer_clash) throw fail("CUSTOMER_CONFLICT");                                     // OQ-19
   return { branch, svc, stylist, customer, start, end, block };
@@ -133,13 +136,17 @@ async function lockBooked(c, ctx, req, id) {
   const a = (await c.query("SELECT * FROM appointments WHERE id=$1 AND org_id=$2 FOR UPDATE", [id, ctx.orgId])).rows[0];
   if (!a) { await logDenied(ctx, req, 404); throw notFound(); }
   await requireBranch(ctx, req, a.branch_id, c);
+  // STY-1: a stylist may act only on their OWN booking (checked before the state, so nothing leaks about others)
+  if (ctx.role === "stylist" && a.staff_id !== ctx.staffId) { await logDenied(ctx, req, 403); throw forbidden(); }
   if (a.status !== "booked") throw fail("INVALID_STATE_TRANSITION");
   return a;
 }
 
 /** Cancel / no-show / complete (architecture §6.5). */
 export async function changeState(ctx, req, id, action, body = {}) {
-  await deskOnly(ctx, req);
+  // STY-1: a stylist may Complete their own booking once it has STARTED; cancel and no-show stay desk-only
+  const byStylist = ctx.role === "stylist" && action === "complete";
+  if (!byStylist) await deskOnly(ctx, req);
   try {
     return await tx(async (c) => {
       const a = await lockBooked(c, ctx, req, id);
@@ -160,9 +167,10 @@ export async function changeState(ctx, req, id, action, body = {}) {
         return { status: "no_show" };
       }
       if (action === "complete") {
-        if (t < a.end_at) throw fail("TOO_EARLY_TO_COMPLETE");
+        // desk: only after the scheduled end; stylist (own booking, STY-1): once it has started
+        if (t < (byStylist ? a.start_at : a.end_at)) throw fail("TOO_EARLY_TO_COMPLETE");
         await c.query("UPDATE appointments SET status='completed', marked_at=$2 WHERE id=$1 AND org_id=$3", [a.id, t, ctx.orgId]);
-        await addEvent(c, ctx, a.id, "booked", "completed");
+        await addEvent(c, ctx, a.id, "booked", "completed", byStylist ? "completed by stylist" : null);
         return { status: "completed" };
       }
       throw notFound();

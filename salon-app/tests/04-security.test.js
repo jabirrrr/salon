@@ -150,11 +150,16 @@ test("IDOR-1: /api/appointments/:id/* — other salon 404, other branch 403, unk
   assert.equal(await denied(), d0 + expectedLogs);
 });
 
-test("IDOR-2: stylists cannot change bookings, even their own", async () => {
+test("IDOR-2: stylists cannot change bookings, even their own — except Complete of their own once started (STY-1)", async () => {
   const st1 = (await signIn(EMAIL.ST1)).agent;
-  for (const [m, action, body] of APPT_ACTIONS.filter(([m]) => m === "post"))
+  for (const [m, action, body] of APPT_ACTIONS.filter(([m, a]) => m === "post" && a !== "complete"))
     assert.equal((await call(st1, m, `/api/appointments/B01/${action}`, body)).status, 403, action);
+  // STY-1: own booking not started yet (B01, 1 Dec) -> 422; another stylist's booking (A16 is ST2's) -> 403
+  const early = await post(st1, "/api/appointments/B01/complete");
+  assert.equal(early.status, 422); assert.equal(early.body.error, "TOO_EARLY_TO_COMPLETE");
+  assert.equal((await post(st1, "/api/appointments/A16/complete")).status, 403);
   assert.equal(await status("B01"), "booked");
+  assert.equal(await status("A16"), "booked");
 });
 
 test("IDOR-2b: stylists cannot read booking history (API contracts: O; BM, R only)", async () => {
