@@ -5,6 +5,7 @@ import { checkBooking, ERRORS, findSlots, hoursOn, stylistsAt } from "../lib/rul
 import { fmtDate, fmtPhone, stamp, toHHMM, toMin, rupees } from "../lib/time.js";
 import { Avatar, Button, ErrorNote, Field, inputCls, Modal } from "./ui.jsx";
 import PhoneInput, { tenDigits } from "./PhoneInput.jsx";
+import { useCustomerLookup } from "./useCustomerLookup.js";
 
 // W7 Appointment creation (front desk). The same rules as the WhatsApp door (PRD §9.2).
 export default function BookingModal({ initial, onClose }) {
@@ -30,8 +31,15 @@ export default function BookingModal({ initial, onClose }) {
   const q = query.trim().toLowerCase();
   const qDigits = q.replace(/\D/g, "");
   const matches = q
-    ? customers.filter((c) => c.name.toLowerCase().includes(q) || (qDigits.length >= 3 && c.phone.includes(qDigits)))
+    ? customers.filter((c) => c.name.toLowerCase().includes(q) || (qDigits.length >= 3 && (c.phone ?? "").includes(qDigits)))
     : customers;
+  // A full phone number that isn't in our list: ask the server (F1). Found → pick that customer.
+  const look = useCustomerLookup(query, customers, (c) => {
+    setForm((f) => ({ ...f, customer: c.id }));
+    setQuery("");
+    setResult(null);
+    api.notify(`Found ${c.name}`);
+  });
 
   const hours = hoursOn(db, branch, form.date);
   const times = useMemo(() => {
@@ -110,8 +118,11 @@ export default function BookingModal({ initial, onClose }) {
                       <Avatar name={c.name} size="xs" /> {c.name} <span className="ml-auto text-[11px] text-muted">{fmtPhone(c.phone)}</span>
                     </button>
                   ))}
-                  {!matches.length && !adding && <div className="px-2 py-1.5 text-xs text-muted">No customer found.</div>}
+                  {!matches.length && !adding && !look && <div className="px-2 py-1.5 text-xs text-muted">No customer found.</div>}
+                  {look?.status === "loading" && <div className="px-2 py-1.5 text-xs text-muted">Looking up this number…</div>}
+                  {look?.status === "not_found" && !adding && <div className="px-2 py-1.5 text-xs text-muted">No customer has this number yet. Add them below.</div>}
                 </div>
+                {look?.status === "error" && <ErrorNote result={look.result} />}
                 {adding ? (
                   <div className="mt-2 space-y-2 rounded-xl bg-white p-2.5">
                     <div className="flex items-center gap-1.5 text-xs font-medium"><UserPlus size={14} /> New customer</div>

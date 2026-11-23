@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useCustomerLookup } from "../components/useCustomerLookup.js";
 import { CalendarPlus, Search, UserPlus, StickyNote, Camera } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import MiniTable from "../components/MiniTable.jsx";
@@ -21,15 +22,19 @@ export default function Customers() {
   const mine = myBranches.map((b) => b.id);
   const qd = q.replace(/\D/g, "");
 
-  const list = db.customers
-    .filter((c) => c.org === user.org)
+  const mineCustomers = db.customers.filter((c) => c.org === user.org);
+  const list = mineCustomers
     .filter((c) => tab === "all" || c.note)
-    .filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()) || (qd.length >= 3 && c.phone.includes(qd)));
+    .filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()) || (qd.length >= 3 && (c.phone ?? "").includes(qd)));
+  // F1: branch staff only get customers with a booking at their branches. A full phone number that
+  // isn't listed is looked up on the server; a found customer then appears in the list below.
+  const look = useCustomerLookup(q, mineCustomers);
+  const isOwner = user.role === "owner";
 
   return (
     <Shell
       title="Customers"
-      subtitle="Shared by every branch of the salon · fictional people only"
+      subtitle={isOwner ? "Shared by every branch of the salon · fictional people only" : "Customers with bookings at your branches · find others by their full phone number"}
       actions={<Button variant="accent" icon={UserPlus} onClick={() => setAdding(true)}>Add customer</Button>}
     >
       <div className="flex flex-wrap items-end gap-3">
@@ -44,7 +49,18 @@ export default function Customers() {
         <span className="text-sm text-muted">customers</span>
       </div>
 
-      {!list.length && <Empty title="No customers match.">Search by name, or by at least three digits of the phone number.</Empty>}
+      {look?.status === "loading" && <div className="mb-4 text-sm text-muted">Looking up this number…</div>}
+      {look?.status === "error" && <div className="mb-4"><ErrorNote result={look.result} /></div>}
+      {look?.status === "not_found" && (
+        <Empty icon={UserPlus} title="No customer has this number.">
+          <button className="text-accent hover:underline" onClick={() => setAdding(true)}>Add them as a new customer</button>
+        </Empty>
+      )}
+      {!list.length && !look && (
+        <Empty title={q ? "No customers match." : "No customers yet."}>
+          {isOwner ? "Search by name, or by at least three digits of the phone number." : "Type a customer's full 10-digit phone number to find them, even if they haven't booked at your branch yet."}
+        </Empty>
+      )}
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {list.map((c) => {
           const rows = db.appointments.filter((x) => x.customer === c.id && mine.includes(x.branch)).sort((a, b) => stamp(b.date, b.start) - stamp(a.date, a.start));
@@ -86,16 +102,16 @@ export default function Customers() {
         })}
       </div>
 
-      {adding && <AddCustomer onClose={() => setAdding(false)} branchName={db.branches.find((b) => b.id === branchId).name} api={api} />}
+      {adding && <AddCustomer onClose={() => setAdding(false)} branchName={db.branches.find((b) => b.id === branchId)?.name ?? "front desk"} api={api} initialPhone={look?.status === "not_found" ? look.digits : ""} />}
       {booking && <BookingModal initial={booking} onClose={() => setBooking(null)} />}
       {open && <AppointmentPanel key={open} apptId={open} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </Shell>
   );
 }
 
-function AddCustomer({ onClose, branchName, api }) {
+function AddCustomer({ onClose, branchName, api, initialPhone = "" }) {
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
