@@ -21,6 +21,9 @@ const initial = () => ({
   now: { date: "", time: "" },
   me: null, // GET /api/auth/me answer
   booting: true, // true until we know whether a session exists
+  // Customers found by phone lookup or just added (F1: bootstrap only sends the customers this user needs).
+  // Kept until sign-out so a reload of bootstrap doesn't make them disappear from the screen.
+  extraCustomers: [],
   branchId: null,
   toasts: [],
   timeFmt: readTimeFmt(),
@@ -35,7 +38,9 @@ function reducer(state, action) {
       return { ...state, db: action.db, now: action.now, me: action.me ?? state.me, booting: false, branchId };
     }
     case "signedOut":
-      return { ...state, db: EMPTY_DB, me: null, branchId: null, booting: false };
+      return { ...state, db: EMPTY_DB, me: null, branchId: null, booting: false, extraCustomers: [] };
+    case "rememberCustomer":
+      return { ...state, extraCustomers: [...state.extraCustomers.filter((c) => c.id !== action.customer.id), action.customer] };
     case "branch":
       return { ...state, branchId: action.branchId };
     case "toast":
@@ -84,7 +89,13 @@ const CANCEL_BY = { customer: "customer", salon: "salon_initiated", salon_initia
 
 export function StoreProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, undefined, initial);
-  const { db, me } = state;
+  const { me } = state;
+  // What the screens see: bootstrap's customers plus the ones found/added on this visit.
+  const db = useMemo(() => {
+    const have = new Set(state.db.customers.map((c) => c.id));
+    const extra = state.extraCustomers.filter((c) => !have.has(c.id));
+    return extra.length ? { ...state.db, customers: [...state.db.customers, ...extra] } : state.db;
+  }, [state.db, state.extraCustomers]);
 
   // The signed-in person as the screens know them (id = seed code, e.g. "O1", "ST2").
   const user = useMemo(() => {
@@ -130,6 +141,16 @@ export function StoreProvider({ children }) {
 
   const api = useMemo(() => {
     const notify = (text, tone = "ok") => dispatch({ type: "toast", toast: { text, tone } });
+    const orgId = db.orgs[0]?.id;
+    // Server customer ({ id, display_name, phone }) -> the shape the screens use.
+    const rememberCustomer = (c) => {
+      const customer = {
+        id: c.id, org: orgId, name: c.display_name ?? c.name, phone: normalisePhone(c.phone ?? "") ?? c.phone ?? null,
+        createdVia: c.createdVia ?? "Found by phone", photoConsent: false, note: null,
+      };
+      dispatch({ type: "rememberCustomer", customer });
+      return customer;
+    };
     // Run a change, then reload what the screens show. Returns the change's result.
     const change = async (method, path, body) => {
       const r = await request(method, path, body);
@@ -183,6 +204,15 @@ export function StoreProvider({ children }) {
         return r.ok ? { ok: true, id: r.data?.new?.id } : r;
       },
 
+      rememberCustomer,
+      // POST /api/customers/lookup — only for a complete number (see components/useCustomerLookup.js).
+      async lookupCustomer(phone) {
+        const r = await request("POST", "/customers/lookup", { phone });
+        if (r.status === 401) { dispatch({ type: "signedOut" }); return r; }
+        if (!r.ok) return r;
+        return r.data?.found ? { ok: true, found: true, customer: r.data.customer } : { ok: true, found: false };
+      },
+
       async history(apptId) {
         return request("GET", `/appointments/${encodeURIComponent(apptId)}/history`);
       },
@@ -196,11 +226,16 @@ export function StoreProvider({ children }) {
         if (via) body.created_via = via.slice(0, 60);
         const r = await change("POST", "/customers", body);
         if (!r.ok) {
-          if (r.code === "DUPLICATE_PHONE" && r.details?.existing_customer_id)
-            return { ...r, existing: { id: r.details.existing_customer_id, name: r.details.existing_name } };
+          if (r.code === "DUPLICATE_PHONE" && r.details?.existing_customer_id) {
+            // The number already belongs to someone: put them on screen so they can be picked.
+            const existing = rememberCustomer({ id: r.details.existing_customer_id, display_name: r.details.existing_name, phone: e164 });
+            return { ...r, existing };
+          }
           return r;
         }
-        return { ok: true, customer: { id: r.data.id, name: name.trim(), phone: e164 } };
+        // A new customer has no booking yet, so bootstrap won't send them to branch staff: keep them locally.
+        const customer = rememberCustomer({ id: r.data.id, display_name: name.trim(), phone: e164, createdVia: via ?? "Front desk" });
+        return { ok: true, customer };
       },
 
       async saveNote(customerId, text) {
