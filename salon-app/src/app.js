@@ -9,12 +9,14 @@ import { ApiError, unauthenticated } from "./lib/errors.js";
 import { loadContext } from "./services/context.js";
 import authRoutes from "./routes/auth.js";
 import dataRoutes from "./routes/data.js";
+import { noStore, bodyErrors, clearSessionCookie, customerLookupLimit } from "./middleware/security.js";
 
 export function createApp() {
   const app = express();
   if (config.production) app.set("trust proxy", 1);   // Vercel's proxy (audit A3)
   app.disable("x-powered-by");
   app.use(helmet());
+  app.use("/api", noStore);   // security review
 
   // Changes must come from our own screens (Origin check) and be JSON (else 415) — architecture §2
   app.use("/api", (req, res, next) => {
@@ -25,6 +27,7 @@ export function createApp() {
     next();
   });
   app.use(express.json({ limit: "100kb" }));
+  app.use(bodyErrors);   // 413 / 400 instead of a logged 500 (security review)
 
   const PgStore = connectPg(session);
   app.use(session({
@@ -46,8 +49,10 @@ export function createApp() {
     } catch (e) { next(e); }
   });
 
+  app.post("/api/auth/logout", clearSessionCookie);   // security review
   app.use("/api/auth", authRoutes);
   app.use("/api", (req, res, next) => (req.ctx ? next() : next(unauthenticated())));   // deny by default
+  app.use("/api/customers", customerLookupLimit);   // 30 lookups / 10 min (security review)
   app.use("/api", dataRoutes);
   app.use("/api", (req, res, next) => next(new ApiError(404, "404", "Not found.")));
 
