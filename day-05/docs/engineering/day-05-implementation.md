@@ -12,6 +12,8 @@
 
 ## 0. Deliverables and where to find them
 
+> In the submission zip, the project folder `salon-app/` is named `app/`, and the evidence files listed under `project-docs/` are copied into `docs/evidence/`.
+
 | Deliverable | Where | State |
 |---|---|---|
 | Working scaffold (`src/`) | `salon-app/src` (server, 24 files, about 1,830 lines) and `salon-app/client/src` (screens, 27 files, about 3,370 lines) | Runs on the developer's laptop against a Neon database. Not deployed online |
