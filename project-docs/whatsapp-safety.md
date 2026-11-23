@@ -1,0 +1,28 @@
+# WhatsApp door: safety defaults (who the bot may talk to)
+
+Decision WA-1 (Meta Cloud API, free test number). Decision **APP-15 is waiting** for Razeen's written list of named people; until it arrives the list stays empty and the code does nothing.
+
+## The rule in one line
+The server answers **only** phone numbers written in `WHATSAPP_ALLOWED_SENDERS` (in `.env`). Empty list = the bot answers **nobody** and stores **nothing**.
+
+## What the code does
+| Situation | What happens |
+|---|---|
+| `WHATSAPP_ALLOWED_SENDERS` empty or missing | Every message is ignored. No reply, no row in any table. The only trace is the log line `[whatsapp] sender not allowed` (no number, no text). |
+| Sender not on the list | Same: ignored, nothing stored. |
+| Sender on the list, number new | Bot asks for a name, then creates **one** customer (`created_via = whatsapp`, name and number only). |
+| Sender on the list, number known | Greets by name (same record the front desk finds). |
+| Signature wrong | `401`, nothing read from the body, nothing stored, logged without the body (rate-limited). |
+
+The list is read on every request, so editing `.env` and restarting is enough. Entries must be E.164 (`+` then digits); malformed entries are dropped silently, so a typo means "nobody", never "everybody".
+
+## The one place the fake-phone rule is relaxed
+Everywhere else the project keeps the fake-number rule (`+919000000xxx`, only fictional data). The WhatsApp door is the **only** exception, and **only for allow-listed senders**: a real number of a named, consenting team member may become a customer row, **in the test/demo database only**. Nothing else changes: no real customer, no real customer data, no message to anyone who is not on the list.
+
+Consequences:
+- Removing a person: take the number out of `WHATSAPP_ALLOWED_SENDERS`; delete their customer row and `whatsapp_sessions` row (re-seeding the demo database removes everything).
+- Meta's test number can only message the (up to 5) recipients registered in Meta's API Setup, so Meta enforces a second, independent limit.
+- What we keep per message: Meta's message id (so a retry is handled once), our own reply text, the kind of reply. We do **not** keep the text people send, and we never log numbers, texts, tokens or secrets.
+
+## Decision APP-15 (to record when Razeen answers)
+Open: Razeen's **written** list of named people (and their consent). Until then: empty list, door answers nobody.
