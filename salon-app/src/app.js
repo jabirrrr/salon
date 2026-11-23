@@ -9,6 +9,7 @@ import { ApiError, unauthenticated } from "./lib/errors.js";
 import { loadContext } from "./services/context.js";
 import authRoutes from "./routes/auth.js";
 import dataRoutes from "./routes/data.js";
+import { mountWhatsappDoor } from "./routes/whatsapp.js";
 import { noStore, bodyErrors, clearSessionCookie, customerLookupLimit } from "./middleware/security.js";
 
 export function createApp() {
@@ -17,6 +18,7 @@ export function createApp() {
   app.disable("x-powered-by");
   app.use(helmet());
   app.use("/api", noStore);   // security review
+  mountWhatsappDoor(app);     // Meta webhook: raw body + signature, so BEFORE the Origin check and express.json (WA-1)
 
   // Changes must come from our own screens (Origin check) and be JSON (else 415) — architecture §2
   app.use("/api", (req, res, next) => {
