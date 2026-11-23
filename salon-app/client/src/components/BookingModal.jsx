@@ -53,6 +53,14 @@ export default function BookingModal({ initial, onClose }) {
   const live = form.start && form.stylist ? checkBooking(db, user, req) : null;
   const slots = findSlots(db, user, { org: user.org, branches: [branch], service: form.service, customer: form.customer || undefined, fromDate: form.date, days: 7, limit: 6 });
   const svc = services.find((s) => s.id === form.service);
+  // "Suggest a slot for me": fills stylist, date and time from the earliest free slot; pressing again moves to the next one.
+  const suggesting = slots.findIndex((s) => s.date === form.date && s.start === form.start && s.stylist === form.stylist);
+  const suggest = () => {
+    if (!slots.length) return;
+    const s = slots[suggesting >= 0 ? (suggesting + 1) % slots.length : 0];
+    setForm((f) => ({ ...f, date: s.date, start: s.start, stylist: s.stylist }));
+    setResult(null);
+  };
 
   const [busy, setBusy] = useState(false);
   const addNew = async () => {
@@ -144,6 +152,16 @@ export default function BookingModal({ initial, onClose }) {
               </div>
             )}
           </Field>
+          <Button
+            variant="soft"
+            icon={Zap}
+            className="w-full justify-center"
+            disabled={!slots.length}
+            onClick={suggest}
+            title="Fills in the stylist, date and time of the earliest free slot for this service"
+          >
+            {suggesting >= 0 ? "Suggest another slot" : "Suggest a slot for me"}
+          </Button>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Service">
               <select value={form.service} onChange={set("service")} className={inputCls}>
