@@ -14,12 +14,12 @@
 
 | Deliverable | Where | State |
 |---|---|---|
-| Working scaffold (`src/`) | `salon-app/src` (server, 18 files, about 1,270 lines) and `salon-app/client/src` (screens, 27 files, about 3,370 lines) | Runs on the developer's laptop against a Neon database. Not deployed online |
-| Database migrations | `salon-app/src/db/migrations/001_core.sql`, `002_customer_created_branch.sql`, `003_staff_breaks.sql`; runner `src/db/migrate.js` | All three applied to the Neon database `salon_dev` (AI run) |
+| Working scaffold (`src/`) | `salon-app/src` (server, 24 files, about 1,830 lines) and `salon-app/client/src` (screens, 27 files, about 3,370 lines) | Runs on the developer's laptop against a Neon database. Not deployed online |
+| Database migrations | `salon-app/src/db/migrations/001_core.sql`, `002_customer_created_branch.sql`, `003_staff_breaks.sql`, `004_whatsapp.sql`; runner `src/db/migrate.js` | All four applied to the Neon database `salon_dev` (AI run) |
 | Seed script | `salon-app/src/db/seed.js` (reads the PRD section 30 sample data plus the five-branch extension) | Loads 28 appointments, 5 demo branches, 3 demo customers (plus one in the other salon); run by the developer in the test suite (SEED-1 to SEED-3) |
 | This document | `day-05/docs/engineering/day-05-implementation.md` | Draft |
 | Daily report | `day-05/docs/daily-reports/day-05.md` | Draft, `[YOU]` parts to fill |
-| Tests | `salon-app/tests/` (93 tests in 6 files) | Developer's own run: 93 pass, 0 fail (evidence in section 8) |
+| Tests | `salon-app/tests/` (111 tests in 7 files) | Developer's own run: 93 pass, 0 fail (before the WhatsApp tests were merged). AI run on everything: 111 pass, 0 fail (evidence in section 8) |
 
 ## 1. How to run it (PowerShell)
 
@@ -40,7 +40,7 @@ npm run dev       # screens on http://localhost:5173 (forwards /api to the serve
 
 Open `http://localhost:5173`. Demo accounts use the test password written in `src/db/seed.js` (`DEMO_PASSWORD`, a test-only value). The demo clock is fixed to Sunday 29 Nov 2026, 18:00 IST (`APP_CLOCK`), so "past", "late" and "today" are repeatable.
 
-Checks: `npm test` in `salon-app` (93 tests, about 6 to 10 minutes because the database is in the cloud); `npm run check` and `npm run build` in `salon-app/client` (40 checks).
+Checks: `npm test` in `salon-app` (111 tests, about 6 to 10 minutes because the database is in the cloud); `npm run check` and `npm run build` in `salon-app/client` (40 checks).
 
 ## 2. What the scaffold contains
 
@@ -52,6 +52,7 @@ Checks: `npm test` in `salon-app` (93 tests, about 6 to 10 minutes because the d
 | `db/pool.js`, `db/migrate.js`, `db/seed.js`, `db/guard.js`, `db/create-db.js` | Connection pool and transactions; migration runner (`--reset` for the demo database); seed loader; allow-list so seed and reset can only touch `salon_dev`, `salon_test`, `salon_demo` or `salon_test_<name>` |
 | `routes/auth.js` | Sign-in (lock-out, new session id), sign-out, who am I |
 | `routes/data.js` | All other API routes (section 4) |
+| `routes/whatsapp.js`, `services/whatsapp-*.js`, `db/link-whatsapp.js` | The WhatsApp door on Meta's free test number (WA-1): a webhook that checks Meta's signature on the raw body, one-time handling of each Meta message id, a chat engine that books through the same rules as the desk, and a sender. It answers only phones on an allow-list in `.env` and stays off (503) until its settings exist |
 | `services/context.js` | Who is calling and which branches they may use; 404 for another salon, 403 for another branch; writes refusals to `access_denied_log` |
 | `services/booking.js` | The booking rules in the order of PRD 9.2; create, cancel, no-show, complete, reschedule |
 | `services/slots.js` | Desk free-slot search (uses the same rules) |
@@ -64,13 +65,14 @@ Checks: `npm test` in `salon-app` (93 tests, about 6 to 10 minutes because the d
 
 ## 3. Database
 
-Three migrations, applied in order by `npm run migrate`:
+Four migrations, applied in order by `npm run migrate`:
 
 | Migration | Adds |
 |---|---|
 | `001_core.sql` | `btree_gist`; tables `orgs`, `users`, `memberships`, `branches`, `branch_hours`, `branch_access`, `staff`, `services`, `shifts`, `branch_closures`, `staff_absences`, `customers`, `appointments`, `appointment_events`, `login_attempts`, `access_denied_log`, `session` |
 | `002_customer_created_branch.sql` | `customers.created_branch_id` (the branch that added the customer), so a new customer stays visible to that branch after a refresh |
 | `003_staff_breaks.sql` | `staff_breaks` (time blocks a stylist reports) |
+| `004_whatsapp.sql` | WhatsApp chat state, the message log (each Meta message id once) and the link between the salon and Meta's phone-number id |
 
 Guarantees the database itself enforces (tested, section 8):
 - **No double booking:** an exclusion constraint on `appointments` stops one stylist being booked twice (time range includes the buffer), and a second one stops one customer being in two chairs. Ranges are half-open, so back-to-back bookings are allowed. Only `booked` and `completed` rows take time.
@@ -142,19 +144,21 @@ Each has a row in `project-docs/changelog.md` and `project-docs/decisions.md`. S
 | `04-security.test.js` | 27 | Cookies, forged sessions, origin and body checks, no leaks in errors, who can read or change what, rate limits |
 | `05-breaks.test.js` | 11 | Break rules, `STAFF_ON_BREAK`, slot search, visibility, the 90-minute flag |
 | `06-security-breaks.test.js` | 12 | Access and race tests for Complete and breaks |
+| `07-whatsapp.test.js` | 18 | Signature check, duplicate messages, allow-list (strangers get no reply and nothing is stored), chat flow, race on one slot, WhatsApp-only booking rules, salon isolation, no secrets in answers (offline: Meta is replaced by a fake sender) |
 
 | Run | By | Result | Evidence |
 |---|---|---|---|
 | `npm test` on code before the merges | Developer | 37 of 37 | `project-docs/milestone-02-database-signin-access/evidence-neon-npm-test-developer-run-2026-11-23.txt` |
 | `npm test` after the security fixes | Developer | 68 of 68 | `project-docs/evidence-merged-main-npm-test-developer-run-2026-11-23.txt` |
 | `npm test`, all six files | Developer | **93 of 93, 0 fail, 0 todo** | `project-docs/evidence-merged-main-npm-test-developer-run-2026-11-23-93.txt` |
+| `npm test`, all seven files (111 tests) after the WhatsApp merge | AI assistant | **111 of 111, 0 fail, 0 todo** | `project-docs/evidence-merged-main-npm-test-ai-run-2026-11-23-after-whatsapp-111.txt` |
 | Several earlier runs on each stage (37, 68 and 81 tests) | AI assistant | all pass | `project-docs/evidence-merged-main-npm-test-ai-run-*.txt`, `.../milestone-02-.../evidence-neon-npm-test-ai-run.txt` |
 | Screen checks and build | AI assistant | 40 of 40, build passes | AI run; not saved as a file |
 | Browser checks (sign in as owner, branch manager, receptionist, stylist; booking reached the database; customer lookup; break saved and removed; account menu; Customers and Stylists pages) | AI assistant | worked as expected | AI-reported, **output not saved** (one HTTP check is saved: `.../evidence-neon-e2e-ai-run.txt`) |
 | Manual evening checklist, sections 1 and 5 (sign-in per role; weekly summary) | Developer | passed (developer-reported) | **filled rows not saved yet** |
 
 ## 9. Known limits and open items
-- **Not done today:** WhatsApp (built by the WhatsApp session on its own branch, not merged and not yet run by the developer; Meta console steps still to do), online deployment, checklist sections 2, 3, 4, 6, 7, 8 and 10.
+- **Not done today:** WhatsApp has been built, merged and tested **offline only** (the WhatsApp session's run and my own AI run both pass 111 of 111; the developer's own run covers 93). It has **not been tried against real Meta**: the Meta console steps, the tunnel and the one-hour test are still to do, and it stays off until the settings are in `.env`. Also not done: online deployment and checklist sections 2, 3, 4, 6, 7, 8 and 10.
 - **No automated test for** `AUTH-9` (forced password change) and `AUTH-13` (change password); those features are not built.
 - **Open Low findings** (`project-docs/security-review.md`): F5 (an empty-body POST gets 415), F8 (one bcrypt cost constant), F9 to F16 (missing max lengths, a break can be set years ahead, session and attempt clean-up), F17 (90 minutes is only a flag).
 - **Neon free-plan terms** and Vercel's free-plan terms are not read yet (RK-11, RK-12).
