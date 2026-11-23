@@ -1,0 +1,10 @@
+1 wrong password -> 401 401
+2 owner sign-in -> 200 cookie set: true
+3 me -> 200 {"user":{"id":"u-O1","display_name":"O1","email":"owner@demo-salon.example"},"or
+4 bootstrap -> 200 branches: central,east,north,south,west appointments: 28
+5 weekly summary -> 200 central:16 east:2 north:4 south:1 west:1
+6 booking on Diwali closure -> 422 BRANCH_CLOSED
+7 logout -> 204
+8 after logout -> 401 401
+9 BM-East sign-in -> 200
+10 BM-East opens Central -> 403 403
