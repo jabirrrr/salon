@@ -74,7 +74,7 @@ export async function searchSlots(ctx, req, query) {
   // only if checkBooking accepts it below.
   const staffIds = [...new Set(candidates.map((k) => k.staffId))];
   const dayStart = localToDate(date, "00:00", branches[0].timezone ?? TZ), dayEnd = addMinutes(dayStart, 24 * 60);
-  const [busy, closed, absent] = await Promise.all([
+  const [busy, closed, absent, breaks] = await Promise.all([
     pool.query(`SELECT staff_id, start_at, block_end_at FROM appointments WHERE org_id=$1 AND staff_id = ANY($2)
                   AND status IN ('booked','completed') AND tstzrange(start_at, block_end_at, '[)') && tstzrange($3, $4, '[)')`,
       [ctx.orgId, staffIds, dayStart, dayEnd]).then((x) => x.rows),
@@ -82,9 +82,13 @@ export async function searchSlots(ctx, req, query) {
                   AND $3::date BETWEEN start_date AND end_date`, [ctx.orgId, branches.map((b) => b.id), date]).then((x) => new Set(x.rows.map((r) => r.branch_id))),
     pool.query(`SELECT DISTINCT staff_id FROM staff_absences WHERE org_id=$1 AND staff_id = ANY($2) AND withdrawn_at IS NULL
                   AND $3::date BETWEEN start_date AND end_date`, [ctx.orgId, staffIds, date]).then((x) => new Set(x.rows.map((r) => r.staff_id))),
+    pool.query(`SELECT staff_id, start_at, end_at FROM staff_breaks WHERE org_id=$1 AND staff_id = ANY($2) AND withdrawn_at IS NULL
+                  AND tstzrange(start_at, end_at, '[)') && tstzrange($3, $4, '[)')`, [ctx.orgId, staffIds, dayStart, dayEnd]).then((x) => x.rows),
   ]);
   const blockMs = (svc.duration_minutes + svc.buffer_minutes) * 60000;
-  const isBusy = (k) => busy.some((a) => a.staff_id === k.staffId && a.start_at < new Date(k.start.getTime() + blockMs) && k.start < a.block_end_at);
+  const durMs = svc.duration_minutes * 60000;
+  const isBusy = (k) => busy.some((a) => a.staff_id === k.staffId && a.start_at < new Date(k.start.getTime() + blockMs) && k.start < a.block_end_at)
+    || breaks.some((b) => b.staff_id === k.staffId && b.start_at < new Date(k.start.getTime() + durMs) && k.start < b.end_at);
 
   // Back-to-back per stylist (rule 1): the earliest free start, then the next free start at or after its end.
   const picks = [];
@@ -98,7 +102,7 @@ export async function searchSlots(ctx, req, query) {
   }
 
   // Rule 5: every offered time passes the ONE rules implementation right now (5 at a time, one connection each).
-  const RULE_REFUSALS = ["STAFF_CONFLICT", "BRANCH_CLOSED", "OUTSIDE_BRANCH_HOURS", "STAFF_ABSENT", "STAFF_NOT_ON_SHIFT_AT_BRANCH", "START_IN_PAST"];
+  const RULE_REFUSALS = ["STAFF_CONFLICT", "STAFF_ON_BREAK","BRANCH_CLOSED", "OUTSIDE_BRANCH_HOURS", "STAFF_ABSENT", "STAFF_NOT_ON_SHIFT_AT_BRANCH", "START_IN_PAST"];
   const confirm = async (k) => {
     const c = await pool.connect();
     try {

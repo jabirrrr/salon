@@ -24,10 +24,13 @@ export const MESSAGES = {
   TOO_EARLY_TO_COMPLETE: "You can mark it completed only after it ends.",
   STAFF_NOT_ASSIGNED_TO_BRANCH: "That stylist doesn't work at this branch.",
   DUPLICATE_PHONE: "A customer with this phone number already exists.",
+  STAFF_ON_BREAK: "The stylist is on a break at that time.",
+  BREAK_OVERLAP: "You already have a break at that time.",
 };
 
 const STATUS = {
   VALIDATION_FAILED: 400, STAFF_CONFLICT: 409, CUSTOMER_CONFLICT: 409, INVALID_STATE_TRANSITION: 409, DUPLICATE_PHONE: 409,
+  STAFF_ON_BREAK: 409, BREAK_OVERLAP: 409,
 };
 export const fail = (name, details) => new ApiError(STATUS[name] ?? 422, name, MESSAGES[name] ?? name, details);
 export const forbidden = () => new ApiError(403, "403", "You don't have access to this.");
@@ -39,6 +42,7 @@ export function fromDb(e) {
   if (e instanceof ApiError) return e;
   if (e.code === "23P01" && e.constraint === "no_stylist_overlap") return fail("STAFF_CONFLICT");
   if (e.code === "23P01" && e.constraint === "no_customer_overlap") return fail("CUSTOMER_CONFLICT");
+  if (e.code === "23P01" && e.constraint === "no_break_overlap") return fail("BREAK_OVERLAP");
   if (e.code === "23505" && e.constraint === "customers_org_id_phone_e164_key") return fail("DUPLICATE_PHONE");
   if (e.code === "23505" && e.constraint === "appointments_rescheduled_from_id_key") return fail("INVALID_STATE_TRANSITION");
   if (e.code === "40P01" || e.code === "40001") return fail("STAFF_CONFLICT");
