@@ -53,5 +53,6 @@ export function lookupMessage(r) {
   if (r.status === 429) return "Too many phone lookups. Please wait 10 minutes, then try again.";
   if (r.status === 400 || r.code === "VALIDATION_FAILED") return "That isn't a valid test number. Use a number like 90000 00012.";
   if (r.status === 403) return "Only front-desk staff can look up customers.";
+  if (r.status === 404) return "Finding customers by phone isn't available on this server yet.";
   return r.message;
 }
