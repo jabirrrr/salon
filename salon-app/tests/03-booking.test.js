@@ -190,3 +190,15 @@ test("Slot search access: stylist 403, other branch 403, other salon 404, bad in
   const { agent: xo } = await signIn(EMAIL.XO);
   assert.equal((await xo.get("/api/slots?service_id=haircut&branch_id=central")).status, 404);
 });
+
+test("Customer lookup (API contracts §2.4): found / not found by exact phone; stylist 403; non-fake 400", async () => {
+  const { agent } = await signIn(EMAIL.BMN);
+  const found = await post(agent, "/api/customers/lookup", { phone: "90000 00003" });       // any common format
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.body, { found: true, customer: { id: "C3", display_name: "Karthik", phone: "+919000000003" } });
+  assert.deepEqual((await post(agent, "/api/customers/lookup", { phone: "+91-90000-00099" })).body, { found: false });
+  assert.equal((await post(agent, "/api/customers/lookup", { phone: "98765 43210" })).status, 400);       // not a fake number
+  assert.equal((await post(agent, "/api/customers/lookup", { phone: "123" })).status, 400);
+  assert.equal((await post((await signIn(EMAIL.ST1)).agent, "/api/customers/lookup", { phone: "90000 00003" })).status, 403);
+  assert.deepEqual((await post((await signIn(EMAIL.XO)).agent, "/api/customers/lookup", { phone: "90000 00003" })).body, { found: false }); // other salon
+});

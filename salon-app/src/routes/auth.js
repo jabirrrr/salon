@@ -23,7 +23,7 @@ r.post("/login", async (req, res, next) => {
     const { rows: [{ n }] } = await pool.query(
       `SELECT count(*)::int AS n FROM login_attempts WHERE kind='sign_in' AND email_lower=$1 AND NOT succeeded
           AND at > $2::timestamptz - interval '10 minutes'`, [email, realNow()]);
-    if (n > 5) throw new ApiError(429, "429", "Too many tries. Please wait 10 minutes.");
+    if (n >= 5) throw new ApiError(429, "429", "Too many tries. Please wait 10 minutes.");
     const user = (await pool.query("SELECT id, password_hash FROM users WHERE email = $1", [email])).rows[0];
     const ok = await bcrypt.compare(parsed.data.password, user?.password_hash ?? DUMMY_HASH);
     const ctx = ok && user ? await loadContext(user.id) : null;
