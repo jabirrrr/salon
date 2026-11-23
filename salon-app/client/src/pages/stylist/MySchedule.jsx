@@ -21,7 +21,7 @@ export default function MySchedule() {
     const plain = {
       TOO_EARLY_TO_COMPLETE: "You can mark it completed once the appointment has started.",
       INVALID_STATE_TRANSITION: "This booking was already changed (for example by the front desk).",
-      "403": "You can only complete your own bookings.",
+      "403": "You can't mark this booking completed from here. Please ask the front desk.",
     }[r.code];
     api.notify(plain ?? r.message, "error");
   };

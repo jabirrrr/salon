@@ -14,7 +14,10 @@ const BREAK_ERRORS = {
   BREAK_OVERLAP: "You already have a break at that time.",
   VALIDATION_FAILED: "Check the date, start time and length (15 to 120 minutes, in 15-minute steps).",
 };
-export const breakMessage = (r) => ({ ...r, message: BREAK_ERRORS[r.code] ?? r.message });
+export const breakMessage = (r) => ({
+  ...r,
+  message: BREAK_ERRORS[r.code] ?? (r.status === 404 ? "Reporting breaks isn't available on this server yet." : r.message),
+});
 
 export default function BreaksCard() {
   const { db, user, api, now, nowStamp, t } = useStore();
