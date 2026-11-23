@@ -34,17 +34,27 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const shifts = await q("SELECT * FROM shifts WHERE org_id=$1", [ctx.orgId]);
   const services = await q("SELECT * FROM services WHERE org_id=$1 ORDER BY duration_minutes", [ctx.orgId]);
   const closures = await q("SELECT * FROM branch_closures WHERE org_id=$1 AND withdrawn_at IS NULL", [ctx.orgId]);
-  const absences = await q("SELECT * FROM staff_absences WHERE org_id=$1 AND withdrawn_at IS NULL", [ctx.orgId]);
+  // F3: stylists see only their own absences
+  const absences = isStylist
+    ? await q("SELECT * FROM staff_absences WHERE org_id=$1 AND staff_id=$2 AND withdrawn_at IS NULL", [ctx.orgId, ctx.staffId])
+    : await q("SELECT * FROM staff_absences WHERE org_id=$1 AND withdrawn_at IS NULL", [ctx.orgId]);
   const appts = isStylist
     ? await q("SELECT * FROM appointments WHERE org_id=$1 AND staff_id=$2", [ctx.orgId, ctx.staffId])
     : await q("SELECT * FROM appointments WHERE org_id=$1 AND branch_id = ANY($2)", [ctx.orgId, branchIds]);
   const customerIds = [...new Set(appts.map((a) => a.customer_id))];
   // Customers are shared salon-wide (D7) for desk staff; a stylist sees only their own customers, never phones (PRD §13)
+  // F1: owner sees every salon customer; BM / receptionist only customers with a booking at their branches
+  // (others are found with POST /api/customers/lookup, rate-limited); a stylist only their own, never phones (PRD §13)
   const customers = isStylist
     ? await q("SELECT id, org_id, display_name, created_via, photo_consent, style_note, style_note_by FROM customers WHERE org_id=$1 AND id = ANY($2)", [ctx.orgId, customerIds])
-    : await q("SELECT * FROM customers WHERE org_id=$1 ORDER BY display_name", [ctx.orgId]);
+    : ctx.role === "owner"
+      ? await q("SELECT * FROM customers WHERE org_id=$1 ORDER BY display_name", [ctx.orgId])
+      : await q("SELECT * FROM customers WHERE org_id=$1 AND id = ANY($2) ORDER BY display_name", [ctx.orgId, customerIds]);
   const movedTo = Object.fromEntries(appts.filter((a) => a.rescheduled_from_id).map((a) => [a.rescheduled_from_id, a.id]));
   const memberUser = Object.fromEntries(people.map((p) => [p.membership_id, p.display_name]));
+  const staffBranches = Object.fromEntries(people.filter((p) => p.staff_id).map((p) => [p.staff_id, p.branch_ids]));
+  const canSeeReason = (staffId) => (isStylist ? staffId === ctx.staffId
+    : ctx.role === "owner" || (ctx.role === "branch_manager" && (staffBranches[staffId] ?? []).some((b) => ctx.branchIds.has(b))));
 
   res.json({
     now: toLocal(now()),
@@ -67,7 +77,9 @@ r.get("/bootstrap", wrap(async (req, res) => {
       photoConsent: c.photo_consent, note: c.style_note ? { text: c.style_note, by: c.style_note_by } : null })),
     closures: closures.map((c) => ({ id: c.id, branch: c.branch_id, label: c.name, from: c.start_date, to: c.end_date })),
     absences: absences.flatMap((a) => {
-      const out = []; for (let d = a.start_date; d <= a.end_date; d = addDays(d, 1)) out.push({ id: a.id, stylist: a.staff_id, date: d, reason: a.reason });
+      // F3: the reason (can be health-related) only for the stylist themself, the owner, or a BM of one of their branches
+      const reason = canSeeReason(a.staff_id) ? a.reason : undefined;
+      const out = []; for (let d = a.start_date; d <= a.end_date; d = addDays(d, 1)) out.push({ id: a.id, stylist: a.staff_id, date: d, reason });
       return out;
     }),
     appointments: appts.map((a) => {
@@ -102,6 +114,7 @@ r.post("/appointments/:id/no-show", wrap(async (req, res) => res.json(await chan
 r.post("/appointments/:id/complete", wrap(async (req, res) => res.json(await changeState(req.ctx, req, req.params.id, "complete"))));
 r.post("/appointments/:id/reschedule", wrap(async (req, res) => res.status(201).json(await reschedule(req.ctx, req, req.params.id, req.body))));
 r.get("/appointments/:id/history", wrap(async (req, res) => {
+  await deskOnly(req);   // F2: API contracts — O, BM, R only; stylists 403
   const a = (await pool.query("SELECT branch_id FROM appointments WHERE id=$1 AND org_id=$2", [req.params.id, req.ctx.orgId])).rows[0];
   if (!a) { await logDenied(req.ctx, req, 404); throw notFound(); }
   await requireBranch(req.ctx, req, a.branch_id);
@@ -121,12 +134,24 @@ export function normalisePhone(raw) {
   if (d.length === 12 && d.startsWith("91")) return `+${d}`;
   return null;
 }
-r.post("/customers", wrap(async (req, res) => {
-  await deskOnly(req);
-  const body = parse(z.object({ display_name: z.string().trim().min(1).max(80), phone: z.string(), created_via: z.string().max(60).optional() }).strict(), req.body);
-  const phone = normalisePhone(body.phone);
+/** Any common format → +91…; 400 unless it is a valid number in the fake range (prototype rule). */
+function fakePhone(raw) {
+  const phone = normalisePhone(raw);
   if (!phone) throw fail("VALIDATION_FAILED", { fields: ["phone"] });
   if (!/^\+919000000\d{3}$/.test(phone)) throw fail("VALIDATION_FAILED", { fields: ["phone"], rule: "prototype: fake numbers only" });
+  return phone;
+}
+// Find one customer by exact phone, salon-wide (API contracts §2.4). Rate limit: middleware/security.js.
+r.post("/customers/lookup", wrap(async (req, res) => {
+  await deskOnly(req);
+  const phone = fakePhone(parse(z.object({ phone: z.string().max(30) }).strict(), req.body).phone);
+  const c = (await pool.query("SELECT id, display_name, phone_e164 FROM customers WHERE org_id=$1 AND phone_e164=$2", [req.ctx.orgId, phone])).rows[0];
+  res.json(c ? { found: true, customer: { id: c.id, display_name: c.display_name, phone: c.phone_e164 } } : { found: false });
+}));
+r.post("/customers", wrap(async (req, res) => {
+  await deskOnly(req);
+  const body = parse(z.object({ display_name: z.string().trim().min(1).max(80), phone: z.string().max(30), created_via: z.string().max(60).optional() }).strict(), req.body);
+  const phone = fakePhone(body.phone);
   const existing = (await pool.query("SELECT id, display_name FROM customers WHERE org_id=$1 AND phone_e164=$2", [req.ctx.orgId, phone])).rows[0];
   if (existing) throw fail("DUPLICATE_PHONE", { existing_customer_id: existing.id, existing_name: existing.display_name });
   const { rows } = await pool.query(
