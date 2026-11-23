@@ -102,6 +102,30 @@ check("U4: preferred branch with nothing in 2 hours (North, closed on Sunday) is
 check("U4: every suggestion passes the booking rules for WhatsApp",
   [...any, ...north].every((x) => checkBooking(db, null, x).ok));
 
+// 7. BRK-1 breaks and STY-1 stylist complete (2026-11-23)
+const { needsAction: na2, canStylistComplete } = await import("../src/lib/rules.js");
+const BR = { id: "BR-T", stylist: "ST1", branch: "central", date: "2026-12-02", start: "13:00", minutes: 30 };
+const dbB = { ...db, breaks: [BR] };
+const at = (start, extra = {}) => checkBooking(dbB, user("O1"), { ...base, branch: "central", stylist: "ST1", date: "2026-12-02", start, ...extra }).code ?? "OK";
+check("BRK-1: booking inside a break -> STAFF_ON_BREAK", at("13:00") === "STAFF_ON_BREAK" && at("13:15") === "STAFF_ON_BREAK");
+check("BRK-1: booking running into a break -> STAFF_ON_BREAK (12:30 haircut ends 13:15)", at("12:30") === "STAFF_ON_BREAK");
+check("BRK-1: booking right before / right after a break is fine", at("12:15") === "OK" && at("13:30") === "OK", `${at("12:15")} ${at("13:30")}`);
+const clash = { id: "T-BRK", org: "demo", branch: "central", date: "2026-12-02", start: "13:00", stylist: "ST1", customer: "C2", service: "haircut", state: "booked" };
+const dbC = { ...dbB, appointments: [...db.appointments, clash] };
+check("BRK-1: break is checked after shift and before stylist overlap (same order as the server)",
+  checkBooking(dbC, user("O1"), { ...base, branch: "central", stylist: "ST1", date: "2026-12-02", start: "13:00" }).code === "STAFF_ON_BREAK"
+  && checkBooking({ ...dbB, breaks: [{ ...BR, start: "18:30" }] }, user("O1"), { ...base, branch: "central", stylist: "ST1", date: "2026-12-02", start: "18:30" }).code === "STAFF_NOT_ON_SHIFT_AT_BRANCH");
+check("BRK-1: slot search skips the break", findSlots(dbB, user("O1"), { org: "demo", branches: ["central"], service: "haircut", stylist: "ST1", fromDate: "2026-12-02", days: 1, limit: 40 })
+  .every((x) => !["12:30", "12:45", "13:00", "13:15"].includes(x.start)));
+check("BRK-1: no 'breaks' in the data (older server) means no break rule", checkBooking(db, user("O1"), { ...base, branch: "central", stylist: "ST1", date: "2026-12-02", start: "13:00" }).ok);
+check("BRK-1: a future booking overlapping a break is in Needs action as 'ST1 is on a break'",
+  na2(dbC, ["central"]).some((n) => n.appt.id === "T-BRK" && n.reason === "ST1 is on a break"));
+const started = { id: "T-ST", org: "demo", branch: "central", date: "2026-11-29", start: "17:45", stylist: "ST2", customer: "C3", service: "haircut", state: "booked" };
+check("STY-1: stylist completes own booking once started (before its end); not someone else's; not before start",
+  canStylistComplete(started, "ST2").ok && !canStylistComplete(started, "ST1").ok
+  && canStylistComplete({ ...started, date: "2026-12-02" }, "ST2").code === "TOO_EARLY_TO_COMPLETE"
+  && canTransition(db, started, "complete").code === "TOO_EARLY_TO_COMPLETE");
+
 // 6. Isolation and fake data
 check("Other Salon Ltd. rows never reach Demo slot search",
   findSlots(db, user("O1"), { org: "demo", branches: ["north", "central", "south"], service: "haircut", limit: 20 }).every((s) => s.branch !== "xmain"));
