@@ -69,14 +69,9 @@ export default function Customers() {
           const late = rows.filter((x) => isLate(db, x)).length;
           return (
             <article key={c.id} className="rise card relative p-5">
-              <div className="notch">
-                <button onClick={() => setBooking({ customer: c.id })} aria-label={`Book for ${c.name}`} title={`Book for ${c.name}`} className="focus-ring hover:text-accent">
-                  <CalendarPlus size={15} />
-                </button>
-              </div>
               <div className="flex gap-4">
                 <Avatar name={c.name} size="lg" />
-                <div className="min-w-0 flex-1 pr-6">
+                <div className="min-w-0 flex-1">
                   <div className="text-lg font-semibold leading-tight">{c.name}</div>
                   <div className="text-sm text-muted">{fmtPhone(c.phone)}</div>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
@@ -94,6 +89,9 @@ export default function Customers() {
                 <StickyNote size={13} className="mt-0.5 shrink-0 text-muted" />
                 {c.note ? <span>{c.note.text} <span className="text-muted">· {c.note.by}</span></span> : <span className="text-muted">New client — no style note yet</span>}
               </div>
+              <Button variant="accent" icon={CalendarPlus} className="mt-3 w-full justify-center" aria-label={`Book an appointment for ${c.name}`} onClick={() => setBooking({ customer: c.id })}>
+                Book an appointment
+              </Button>
               <div className="mt-4">
                 <MiniTable title="Bookings" rows={rows} first={(x) => db.services.find((s) => s.id === x.service).name} onOpen={setOpen} empty="No bookings at your branches." />
               </div>
