@@ -64,7 +64,7 @@ test("SEC-5: lock-out is per email, written first, and the correct password is r
   assert.equal((await signIn("ST4@Demo-Salon.example")).res.status, 429);
 });
 
-test("SEC-5b: lock-out starts at the 5th failure (architecture §2: '5 or more → 429')", { todo: "Backend: auth.js uses n > 5, so 5 failures get 401 and only the 6th gets 429" }, async () => {
+test("SEC-5b: lock-out starts at the 5th failure (architecture §2: '5 or more → 429')", async () => {
   const codes = [];
   for (let i = 0; i < 5; i++) codes.push((await signIn("st3@demo-salon.example", "wrong-password-123")).res.status);
   assert.equal(codes[4], 429, codes.join(","));
@@ -157,7 +157,7 @@ test("IDOR-2: stylists cannot change bookings, even their own", async () => {
   assert.equal(await status("B01"), "booked");
 });
 
-test("IDOR-2b: stylists cannot read booking history (API contracts: O; BM, R only)", { todo: "Backend: GET /appointments/:id/history has no role check; ST1 reads ST2's A16 history" }, async () => {
+test("IDOR-2b: stylists cannot read booking history (API contracts: O; BM, R only)", async () => {
   const st1 = (await signIn(EMAIL.ST1)).agent;
   assert.equal((await st1.get("/api/appointments/A16/history")).status, 403);
 });
@@ -227,12 +227,12 @@ test("SEC-12: stylists never receive phone numbers, emails or prices", async () 
   }
 });
 
-test("SEC-13: a receptionist with no branches gets no customer phone numbers", { todo: "Backend: /api/bootstrap sends every salon customer with phone to every desk user (R-Empty included), which also bypasses the 30-lookup limit" }, async () => {
+test("SEC-13: a receptionist with no branches gets no customer phone numbers", async () => {
   const b = (await (await signIn(EMAIL.RE)).agent.get("/api/bootstrap")).body;
   assert.equal(b.customers.filter((c) => c.phone).length, 0);
 });
 
-test("SEC-14: stylists don't see other stylists' absence reasons", { todo: "Backend: /api/bootstrap sends every absence (with reason, e.g. 'sick') to every role" }, async () => {
+test("SEC-14: stylists don't see other stylists' absence reasons", async () => {
   const b = (await (await signIn("st5@demo-salon.example")).agent.get("/api/bootstrap")).body;
   assert.ok(b.absences.every((a) => a.stylist === "ST5" || a.reason === undefined));
 });
