@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, LogOut, StickyNote, Star, Pencil, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, StickyNote, Star, Pencil, Sparkles, CheckCheck } from "lucide-react";
 import { useStore } from "../../store.jsx";
-import { endOf, ACTIVE, absenceOn } from "../../lib/rules.js";
+import { endOf, ACTIVE, absenceOn, canStylistComplete } from "../../lib/rules.js";
+import BreaksCard from "./BreaksCard.jsx";
 import { addDays, fmtDate, mondayOf, toMin } from "../../lib/time.js";
 import { Avatar, Button, inputCls, StatePill, TimeFormatToggle } from "../../components/ui.jsx";
 
@@ -9,6 +10,21 @@ import { Avatar, Button, inputCls, StatePill, TimeFormatToggle } from "../../com
 // Own bookings at every branch; no phone numbers; notes only for own customers (PRD §13).
 export default function MySchedule() {
   const { db, user, api, now, t } = useStore();
+  const [completing, setCompleting] = useState(null);
+  // STY-1: a stylist marks their OWN booking completed once it has started (usually right after the style note).
+  const complete = async (x) => {
+    if (completing) return;
+    setCompleting(x.id);
+    const r = await api.setState(x.id, "complete");
+    setCompleting(null);
+    if (r.ok) return api.notify("Marked as completed");
+    const plain = {
+      TOO_EARLY_TO_COMPLETE: "You can mark it completed once the appointment has started.",
+      INVALID_STATE_TRANSITION: "This booking was already changed (for example by the front desk).",
+      "403": "You can only complete your own bookings.",
+    }[r.code];
+    api.notify(plain ?? r.message, "error");
+  };
   const [week, setWeek] = useState(mondayOf(now.date));
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState("");
@@ -50,6 +66,7 @@ export default function MySchedule() {
       </header>
 
       <div className="space-y-4 px-3 pt-4">
+        <BreaksCard />
         {days.map((d) => {
           const list = mine.filter((x) => x.date === d).sort((a, b) => toMin(a.start) - toMin(b.start));
           const shift = db.shifts.find((s) => s.stylist === user.id && s.day === (((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7) + 1));
@@ -90,6 +107,11 @@ export default function MySchedule() {
                         <span className="flex-1">{c.note ? c.note.text : <span className="font-medium text-[#a3354f]">New client — add a style note</span>}</span>
                         <Pencil size={12} className="mt-0.5 text-muted" />
                       </button>
+                    )}
+                    {canStylistComplete(x, user.id).ok && (
+                      <Button icon={CheckCheck} className="mt-2 w-full" disabled={completing === x.id} onClick={() => complete(x)}>
+                        {completing === x.id ? "Saving…" : "Mark as completed"}
+                      </Button>
                     )}
                   </div>
                 );

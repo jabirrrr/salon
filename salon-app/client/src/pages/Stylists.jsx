@@ -5,7 +5,7 @@ import MiniTable from "../components/MiniTable.jsx";
 import BookingModal from "../components/BookingModal.jsx";
 import AppointmentPanel from "../components/AppointmentPanel.jsx";
 import { useStore } from "../store.jsx";
-import { absenceOn, shiftOn, ACTIVE } from "../lib/rules.js";
+import { absenceOn, shiftOn, ACTIVE, breakEnd, breakMinutesOn, breaksOn, BREAK_LIMIT_MINUTES } from "../lib/rules.js";
 import { dayName, mondayOf, addDays, stamp } from "../lib/time.js";
 import { Avatar, Stat, Tabs, Empty } from "../components/ui.jsx";
 
@@ -54,6 +54,9 @@ export default function Stylists() {
             return { b, text: days.length === 7 ? "Every day" : `${dayName(days[0])}–${dayName(days[days.length - 1])}`, time: `${t(shifts.find((sh) => sh.branch === b).start)}–${t(shifts.find((sh) => sh.branch === b).end)}` };
           });
           const absent = absenceOn(db, s.id, now.date);
+          // BRK-1: today's breaks; over 90 minutes is flagged for owner and branch manager only (not receptionists)
+          const breaksToday = breaksOn(db, s.id, now.date);
+          const overBreaks = user.role !== "receptionist" && breakMinutesOn(db, s.id, now.date) > BREAK_LIMIT_MINUTES;
           return (
             <article key={s.id} className="rise card relative p-5">
               <div className="notch">
@@ -80,6 +83,12 @@ export default function Stylists() {
               </div>
               <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
                 {byBranch.map((x) => <Stat key={x.b} label={`Shift · ${db.branches.find((b) => b.id === x.b)?.name ?? x.b}`} value={`${x.text}, ${x.time}`} />)}
+                {breaksToday.length > 0 && (
+                  <div>
+                    <Stat label="Break today" value={breaksToday.map((b) => `${t(b.start)}–${t(breakEnd(b))}`).join(", ")} />
+                    {overBreaks && <span className="mt-1 inline-block rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11px] font-medium text-[#a1203a]">Over 90 min</span>}
+                  </div>
+                )}
                 <Stat label="This week" value={`${thisWeek.filter((x) => ACTIVE.includes(x.state)).length} active · ${thisWeek.length} total`} />
                 {seesRatings && <Stat label="Rating (internal)" value={rated.length ? `${(rated.reduce((t, x) => t + x.rating.stars, 0) / rated.length).toFixed(1)}★ from ${rated.length}` : "No ratings yet"} />}
               </div>
