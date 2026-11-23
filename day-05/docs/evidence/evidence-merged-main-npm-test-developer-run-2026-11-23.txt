@@ -1,0 +1,87 @@
+Checkpoint 2 — developer's own run (pasted by the developer in chat, 2026-11-23).
+Runner: the developer (Mohamed Jabir), PowerShell, salon-app/, TEST_DATABASE_URL = Neon salon_test.
+Code state: main after merging Backend, Security, Frontend, QA and the F1-F4 security fixes (commit 741bd80).
+Covers all four test files plus the security tests: 68 tests.
+
+PS E:\webverse files\claude\salon> cd "E:\webverse files\claude\salon\salon-app"
+PS E:\webverse files\claude\salon\salon-app> npm test
+
+> salon-app@0.2.0 test
+> node --test --test-concurrency=1 tests/
+
+✔ SEED-1: seed loads PRD §30 + S-1 rows (28 appointments, 5 Demo branches, branch phones) (26071.2088ms)
+✔ SEED-2: every phone (customers and branches) is in the fake range (104.3701ms)
+✔ DB-T1: one stylist, overlapping times -> 23P01 no_stylist_overlap (212.6226ms)
+✔ DB-T2: back-to-back is allowed (781.7615ms)
+✔ DB-T3/T9: links to another salon's branch or customer are refused (23503) (1059.6076ms)
+✔ DB-T4: a cancelled booking frees the time (913.9185ms)
+✔ DB-T6: one customer in two chairs -> 23P01 no_customer_overlap (121.2741ms)
+✔ DB-T7: a booking that ends before it starts -> 23514 (743.9994ms)
+✔ DB-T8: the buffer blocks the stylist, not the customer (1766.9435ms)
+✔ DB-T5 (automated): two connections book the same stylist time; exactly one wins (1349.966ms)
+✔ SEED-3: the loader refuses databases that are not on the allow-list (1.1603ms)
+✔ Database timezone is UTC on a brand-new connection (audit M5) (1204.0445ms)
+✔ AUTH-1: correct email + password -> 200 and an HttpOnly session cookie (31015.0053ms)
+✔ AUTH-2: wrong password and unknown email give the same 401 message (797.4186ms)
+✔ AUTH-3/12: 10 wrong passwords at once -> locked; even the right password then gets 429 (1334.6987ms)
+✔ AUTH-4: branch list per role (deny by default) (7822.3162ms)
+✔ AUTH-5: another salon's branch -> 404 (not found) (1688.6246ms)
+✔ AUTH-6: same salon, not my branch -> 403, and the refusal is logged (1923.4898ms)
+✔ AUTH-7: sign out ends the session (1451.182ms)
+✔ AUTH-8/11: changes need our Origin and JSON — sign-in included (6.6797ms)
+✔ AUTH-10: the session id changes at sign-in (no fixation) (3591.8413ms)
+✔ AUTH-14: removed access works at once (no new sign-in needed) (2528.5343ms)
+✔ AUTH-15: not signed in -> 401 everywhere; unknown route -> 404 (1447.9335ms)
+✔ Stylists never receive phone numbers or prices (PRD §13, §24.9) (2640.4513ms)
+✔ Other salon sees none of Demo Salon's data (2639.0937ms)
+✔ AC-01: each rule refuses with its exact name and saves nothing (35793.5637ms)
+✔ Booking works, ends exactly at closing are fine, and a clash is refused (6373.7285ms)
+✔ OQ-19: one customer cannot be in two chairs (CUSTOMER_CONFLICT) (2207.0183ms)
+✔ AC-02: 10 parallel requests for one slot -> exactly 1 success (4528.189ms)
+✔ Stylists and other branches cannot book (403); other salon gets 404 (5278.7069ms)
+✔ AC-04: cancel (late flag), no-show and complete follow the state rules and write history (11276.7006ms)
+✔ AC-05: reschedule is all-or-nothing; a failed move leaves the original unchanged (8837.1668ms)
+✔ AC-09: one customer per phone in a salon (DUPLICATE_PHONE); fake numbers only (3378.7072ms)
+✔ AC-06 + R-1: a branch manager adds a closure at their own branch only; affected bookings are counted, none changed (2675.8064ms)
+✔ R-1a: a branch manager can record an absence for a shared stylist; other branches' bookings are reported (4430.3359ms)
+✔ AC-07: weekly summary from the database equals PRD §30.8 (3241.403ms)
+✔ AC-10: 'revenue' appears in no API field (3368.6802ms)
+✔ Slot search (PRD §9.5): up to 20 free starts, each passes the booking rules; free/busy only (8118.6924ms)
+✔ Slot search: closed day, past day and no branch give an empty list (6021.2271ms)
+✔ Slot search access: stylist 403, other branch 403, other salon 404, bad input 400 (6472.4577ms)
+✔ Customer lookup (API contracts §2.4): found / not found by exact phone; stylist 403; non-fake 400 (7330.9798ms)
+✔ SEC-1: session cookie is HttpOnly, SameSite=Lax, Path=/, 12-hour lifetime, not Secure on the laptop (27746.4462ms)
+✔ SEC-2: visitors who never sign in get no session cookie (saveUninitialized: false) (4.3387ms)
+✔ SEC-3: sign-out clears the cookie and the old cookie no longer works (1472.8101ms)
+✔ SEC-4: a forged/unsigned session id is refused (3.2587ms)
+✔ SEC-5: lock-out is per email, written first, and the correct password is refused while locked (3532.5041ms)
+✔ SEC-5b: lock-out starts at the 5th failure (architecture §2: '5 or more → 429') (1599.8538ms)
+✔ SEC-6: Origin 'null' and a look-alike origin are refused, on sign-in too (7.278ms)
+✔ SEC-7: invalid JSON -> 400 with our error shape, no stack trace or parser text (2.8145ms)
+✔ SEC-8: oversized JSON (over 100 kB) -> 413, not a 500 (3.5951ms)
+✔ SEC-9: wrong JSON shapes are refused (array body, extra keys, __proto__) (1833.4562ms)
+✔ SEC-10: a database surprise is a generic 500 — no SQL, no stack, no constraint names (2257.7473ms)
+✔ SEC-11: security headers on API answers (no x-powered-by, nosniff, no-store) (2813.8226ms)
+✔ IDOR-1: /api/appointments/:id/* — other salon 404, other branch 403, unknown id 404; nothing changes; all logged (24742.6932ms)
+✔ IDOR-2: stylists cannot change bookings, even their own (3730.6412ms)
+✔ IDOR-2b: stylists cannot read booking history (API contracts: O; BM, R only) (1807.0321ms)
+✔ IDOR-3: /api/customers/:id/note — other salon 404, receptionist 403, stylist without that customer 403 (9688.5039ms)
+✔ IDOR-4: /api/closures/:id/withdraw — other salon 404, other branch 403, desk/stylist 403 (9083.8553ms)
+✔ IDOR-5: /api/absences/:id/withdraw — other salon 404, BM of another branch 403, desk 403 (9214.9157ms)
+✔ IDOR-6: branches, closures, services and bookings with ids from elsewhere (13637.9221ms)
+✔ SEC-12: stylists never receive phone numbers, emails or prices (8610.4915ms)
+✔ SEC-13: a receptionist with no branches gets no customer phone numbers (2773.2703ms)
+✔ SEC-14: stylists don't see other stylists' absence reasons (2782.2088ms)
+✔ RATE-1: 30 customer lookups per staff user per 10 minutes, then 429; others unaffected; stylists not counted (31686.1898ms)
+✔ RATE-2: parallel lookups cannot slip past the limit (written first, then counted) (6178.4778ms)
+✔ SEC-15: seed/reset only touch allow-listed databases (0.2775ms)
+✔ SEC-16: outside tests the server refuses to start without SESSION_SECRET (64.0137ms)
+✔ SEC-17: no .env file is tracked by git (83.9103ms)
+ℹ tests 68
+ℹ suites 0
+ℹ pass 68
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 379808.0444
