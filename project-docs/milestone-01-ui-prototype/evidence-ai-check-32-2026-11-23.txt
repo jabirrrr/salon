@@ -1,0 +1,40 @@
+npm run check — run by the AI assistant on 2026-11-23 after decision C-PHONE (branch phone numbers).
+
+
+> salon-client@0.1.0 check
+> node scripts/check-prototype.mjs
+
+[PASS] Weekly summary north matches PRD §30.8
+[PASS] Weekly summary central matches PRD §30.8
+[PASS] Weekly summary south matches PRD §30.8
+[PASS] Central rating 4.5 from 2 (PRD §30.8)
+[PASS] Needs action lists exactly B01 and B02
+[PASS] R-Central at North -> 403
+[PASS] Central Tue 1 Dec -> BRANCH_CLOSED
+[PASS] Hair colour 19:00 South ends at closing -> OK
+[PASS] Hair colour 19:30 South -> OUTSIDE_BRANCH_HOURS
+[PASS] Desk booking in the past -> START_IN_PAST
+[PASS] ST2 at Central on a Wednesday -> STAFF_NOT_ON_SHIFT_AT_BRANCH
+[PASS] WhatsApp bridal makeup -> SERVICE_NOT_ON_WHATSAPP
+[PASS] WhatsApp 20 minutes ahead -> OUTSIDE_BOOKING_WINDOW
+[PASS] Overlap for one stylist -> STAFF_CONFLICT
+[PASS] Back-to-back is fine ([) ranges)
+[PASS] Demo Salon has 5 branches
+[PASS] BM-East may book at East, not at Central
+[PASS] East is closed on Sundays -> BRANCH_CLOSED
+[PASS] New East/West rows don't overlap for any customer
+[PASS] K2: new ids use 'NEW-' and no seed id does, so they can never clash
+[PASS] U1: 'completed' refused before the end (17:30-18:15 at 18:00) -> TOO_EARLY_TO_COMPLETE
+[PASS] U1: 'completed' allowed after the end (A16 17:00-17:45 at 18:00)
+[PASS] U2: customers cannot cancel in the WhatsApp chat (OQ-9 / W-31: 'please call {branch} on {phone}')
+[PASS] C-PHONE: every branch has its own fake phone number (+91-90000-001xx)
+[PASS] U3: simulator messages are tagged with the salon and filtered by it
+[PASS] U4: at most 5 suggestions and at most 2 per stylist (PRD §9.5 rule 3)
+[PASS] U4: a stylist's second slot is back-to-back (first + service length)
+[PASS] U4: preferred branch with nothing in 2 hours (North, closed on Sunday) is not listed first
+[PASS] U4: every suggestion passes the booking rules for WhatsApp
+[PASS] Other Salon Ltd. rows never reach Demo slot search
+[PASS] Every phone is in the fake range
+[PASS] No 'revenue' in the seed
+
+32/32 checks passed

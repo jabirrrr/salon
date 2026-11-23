@@ -1,0 +1,77 @@
+# check_day04_design.py â€” run by the AI assistant on 2026-11-20 after the round-2 audit fixes
+
+[PASS] Required file exists: docs\design\salon-wireframes.md
+[PASS] Required file exists: docs\architecture\salon-architecture.md
+[PASS] Required file exists: docs\architecture\salon-erd.mmd
+[PASS] Required file exists: docs\architecture\salon-api-contracts.md
+[PASS] At least 7 named screens or flows -> 12 found
+[PASS] Screens numbered W1..Wn without gaps
+[PASS] Brief screen present: sign-in
+[PASS] Brief screen present: onboarding
+[PASS] Brief screen present: branch selector
+[PASS] Brief screen present: staff and services
+[PASS] Brief screen present: working hours
+[PASS] Brief screen present: branch calendar
+[PASS] Brief screen present: appointment creation
+[PASS] Brief screen present: cancellation
+[PASS] Mobile booking layout complete (lookup, new customer, service, stylist, time, confirm, note, errors) -> all parts present
+[PASS] Mobile and desktop calendar layouts present (W6)
+[PASS] Every wireframe block exists and is non-empty -> 23 blocks
+[PASS] Every phone frame is exactly phone-width (37 characters, or two side by side) -> 11 phone blocks measured
+[PASS] ERD has all 10 brief tables -> all present
+[PASS] ERD is a Mermaid erDiagram
+[PASS] Every ERD table has a primary key -> all have PK
+[PASS] ERD marks foreign keys (FK) -> 60 FK markers
+[PASS] Every reference between tenant tables is a composite (org_id, x) foreign key -> 61 FK columns checked
+[PASS] ERD lists indexes
+[PASS] ERD states the isolation strategy (org_id + composite FKs)
+[PASS] Every tenant table has org_id -> all tenant tables
+[PASS] Every relationship names known tables
+[PASS] Exclusion constraint for stylist overlap (with btree_gist)
+[PASS] Half-open range '[)' allows back-to-back bookings
+[PASS] Only booked/completed occupy time
+[PASS] Transaction strategy for create, reschedule and cancel
+[PASS] 23P01 mapped by constraint name
+[PASS] Isolation level choice explained
+[PASS] Architecture section: Tenant scoping
+[PASS] Architecture section: Authorization
+[PASS] Architecture section: Booking strategy
+[PASS] Architecture section: Stack and authentication
+[PASS] ADRs present and numbered (>= 5) -> 11 ADRs
+[PASS] Every ADR has Status, Context, Decision, Alternatives, Consequences -> 11 ADRs complete
+[PASS] Founder summary and glossary present
+[PASS] Chosen auth documented
+[PASS] Founder sign-off requested before implementation
+[PASS] Every document says it awaits sign-off
+[PASS] No unproven claim that something was built, run, installed or verified (all files)
+[PASS] API: error shape documented
+[PASS] API: org_id never accepted from the client
+[PASS] Every error name is in PRD §12 or the new-names list
+[PASS] New error names listed in API §3
+[PASS] Only fake-range phone numbers (all files)
+[PASS] 'revenue', 'sales', 'income' only in a warning context (all files)
+[PASS] W5 hours match the seed (Central Tue–Sun 10:00–20:00, Monday closed)
+[PASS] Day-view examples close at 20:00 (seed)
+[PASS] Closure name matches the seed ('Diwali (test label)')
+[PASS] W3 never shows BM-North with Central (seed: North only)
+[PASS] Reschedule reason is customer or salon_initiated (PRD §24.14)
+[PASS] Slot search returns exactly the AC-19.3 keys
+[PASS] A1: reschedule refuses a booking that has started
+[PASS] A1: W8 offers Reschedule only before the start
+[PASS] A2: shifts saved per branch, never all branches at once
+[PASS] A3: online cookie works behind Vercel's proxy (trust proxy)
+[PASS] A4: slot tokens stored and single use (PRD §9.5 rule 8)
+[PASS] Wireframe boxes are straight -> all lines match their border
+[PASS] M1: sign-off list asks Razeen about F1-F9
+[PASS] M3: a moved booking is recorded as Desk by the mover
+[PASS] M3: WhatsApp bookings show 'WhatsApp bot' as creator (label, no account)
+[PASS] M4: fixed test clock never freezes token expiry or sign-in counting
+[PASS] M5: both databases run in UTC
+[PASS] M6: archived branch / inactive stylist or service cannot be booked
+[PASS] M7: moves are same-branch only (no slot_token on reschedule)
+[PASS] M8: a double tap by one customer answers 'already booked'
+[PASS] M9: PUT /api/customers/:id restored
+[PASS] M10: first sign-in forces a password change (W1b + server rule)
+[PASS] Stylists don't see prices (PRD §24.9)
+
+73/73 checks passed

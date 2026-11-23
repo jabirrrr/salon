@@ -1,0 +1,234 @@
+// Everything the screens need, read from the database and limited to what the signed-in user may see.
+// `GET /api/bootstrap` returns the data in the shape the M1 screens already use, so they could switch
+// from fake data to the database in one evening (change entry CH-010: not in the Day 4 API contracts).
+import { Router } from "express";
+import { z } from "zod";
+import { pool, tx } from "../db/pool.js";
+import { fail, forbidden, notFound, fromDb, unauthenticated } from "../lib/errors.js";
+import { toLocal, hhmm, addDays } from "../lib/time.js";
+import { now } from "../services/clock.js";
+import { requireBranch, logDenied } from "../services/context.js";
+import { createBooking, changeState, reschedule, parse, bookingSchema } from "../services/booking.js";
+
+const r = Router();
+const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
+const LABEL = { owner: "Owner", branch_manager: "Branch manager", receptionist: "Receptionist", stylist: "Stylist" };
+const wrap = (fn) => async (req, res, next) => { try { if (!req.ctx) throw unauthenticated(); await fn(req, res); } catch (e) { next(fromDb(e) ?? e); } };
+
+r.get("/bootstrap", wrap(async (req, res) => {
+  const ctx = req.ctx;
+  const branchIds = [...ctx.branchIds];
+  const isStylist = ctx.role === "stylist";
+  const q = (sql, p) => pool.query(sql, p).then((x) => x.rows);
+
+  const org = (await q("SELECT * FROM orgs WHERE id=$1", [ctx.orgId]))[0];
+  const branches = await q("SELECT * FROM branches WHERE org_id=$1 AND archived_at IS NULL AND id = ANY($2) ORDER BY name", [ctx.orgId, branchIds]);
+  const hours = await q("SELECT * FROM branch_hours WHERE org_id=$1", [ctx.orgId]);
+  const people = await q(
+    `SELECT u.id AS user_id, u.display_name, u.email, m.id AS membership_id, m.role, m.active, s.id AS staff_id,
+            coalesce(array_agg(a.branch_id) FILTER (WHERE a.branch_id IS NOT NULL), '{}') AS branch_ids
+       FROM memberships m JOIN users u ON u.id = m.user_id LEFT JOIN staff s ON s.membership_id = m.id
+       LEFT JOIN branch_access a ON a.membership_id = m.id
+      WHERE m.org_id = $1 GROUP BY u.id, m.id, s.id ORDER BY u.display_name`, [ctx.orgId]);
+  const shifts = await q("SELECT * FROM shifts WHERE org_id=$1", [ctx.orgId]);
+  const services = await q("SELECT * FROM services WHERE org_id=$1 ORDER BY duration_minutes", [ctx.orgId]);
+  const closures = await q("SELECT * FROM branch_closures WHERE org_id=$1 AND withdrawn_at IS NULL", [ctx.orgId]);
+  const absences = await q("SELECT * FROM staff_absences WHERE org_id=$1 AND withdrawn_at IS NULL", [ctx.orgId]);
+  const appts = isStylist
+    ? await q("SELECT * FROM appointments WHERE org_id=$1 AND staff_id=$2", [ctx.orgId, ctx.staffId])
+    : await q("SELECT * FROM appointments WHERE org_id=$1 AND branch_id = ANY($2)", [ctx.orgId, branchIds]);
+  const customerIds = [...new Set(appts.map((a) => a.customer_id))];
+  // Customers are shared salon-wide (D7) for desk staff; a stylist sees only their own customers, never phones (PRD §13)
+  const customers = isStylist
+    ? await q("SELECT id, org_id, display_name, created_via, photo_consent, style_note, style_note_by FROM customers WHERE org_id=$1 AND id = ANY($2)", [ctx.orgId, customerIds])
+    : await q("SELECT * FROM customers WHERE org_id=$1 ORDER BY display_name", [ctx.orgId]);
+  const movedTo = Object.fromEntries(appts.filter((a) => a.rescheduled_from_id).map((a) => [a.rescheduled_from_id, a.id]));
+  const memberUser = Object.fromEntries(people.map((p) => [p.membership_id, p.display_name]));
+
+  res.json({
+    now: toLocal(now()),
+    orgs: [{ id: org.id, name: org.name, whatsapp: org.whatsapp_number, lateWindowHours: org.late_cancel_window_hours,
+      horizonDays: org.booking_horizon_days, minNoticeMinutes: org.min_notice_minutes }],
+    branches: branches.map((b) => ({
+      id: b.id, org: b.org_id, name: b.name, area: b.area, address: b.address, phone: b.phone,
+      hours: Object.fromEntries(hours.filter((h) => h.branch_id === b.id).map((h) => [h.weekday, { open: hhmm(h.open_time), close: hhmm(h.close_time) }])),
+    })),
+    users: people
+      .filter((p) => !isStylist || p.membership_id === ctx.membershipId || p.role === "stylist")
+      .map((p) => ({
+        id: p.staff_id ?? p.display_name, org: ctx.orgId, role: ROLE_UI[p.role], label: LABEL[p.role],
+        branches: p.role === "owner" ? "all" : p.branch_ids, active: p.active, email: isStylist ? undefined : p.email,
+      })),
+    shifts: shifts.map((s) => ({ stylist: s.staff_id, branch: s.branch_id, day: s.weekday, start: hhmm(s.start_time), end: hhmm(s.end_time) })),
+    services: services.map((s) => ({ id: s.id, org: s.org_id, name: s.name, minutes: s.duration_minutes, buffer: s.buffer_minutes,
+      price: isStylist ? undefined : s.price, whatsapp: s.bookable_on_whatsapp, active: s.active })),
+    customers: customers.map((c) => ({ id: c.id, org: c.org_id, name: c.display_name, phone: c.phone_e164 ?? null, createdVia: c.created_via,
+      photoConsent: c.photo_consent, note: c.style_note ? { text: c.style_note, by: c.style_note_by } : null })),
+    closures: closures.map((c) => ({ id: c.id, branch: c.branch_id, label: c.name, from: c.start_date, to: c.end_date })),
+    absences: absences.flatMap((a) => {
+      const out = []; for (let d = a.start_date; d <= a.end_date; d = addDays(d, 1)) out.push({ id: a.id, stylist: a.staff_id, date: d, reason: a.reason });
+      return out;
+    }),
+    appointments: appts.map((a) => {
+      const s = toLocal(a.start_at);
+      return {
+        id: a.id, org: a.org_id, branch: a.branch_id, date: s.date, start: s.time, stylist: a.staff_id, customer: a.customer_id,
+        service: a.service_id, source: a.source === "whatsapp" ? "whatsapp" : "desk", state: a.status,
+        createdBy: a.created_by ? memberUser[a.created_by] ?? a.created_by : null, price: isStylist ? undefined : a.price_at_booking,
+        walkIn: a.walk_in, replaces: a.rescheduled_from_id ?? undefined, movedTo: movedTo[a.id], moveReason: a.reschedule_reason ?? undefined,
+        cancel: a.cancel_reason ? { by: a.cancel_reason === "customer" ? "customer" : "salon", at: `${toLocal(a.cancelled_at).date}T${toLocal(a.cancelled_at).time}` } : undefined,
+        isLate: a.is_late ?? undefined,
+        rating: a.rating ? { stars: a.rating, comment: a.rating_comment ?? undefined } : undefined,
+      };
+    }),
+  });
+}));
+
+r.get("/branches", wrap(async (req, res) => {
+  const { rows } = await pool.query("SELECT id, name, area, timezone FROM branches WHERE org_id=$1 AND id = ANY($2) ORDER BY name",
+    [req.ctx.orgId, [...req.ctx.branchIds]]);
+  res.json(rows);
+}));
+r.get("/branches/:id", wrap(async (req, res) => {
+  const b = await requireBranch(req.ctx, req, req.params.id);
+  res.json({ id: b.id, name: b.name, area: b.area, address: b.address, phone: b.phone, timezone: b.timezone });
+}));
+
+// Appointments
+r.post("/appointments", wrap(async (req, res) => res.status(201).json({ id: await createBooking(req.ctx, req, parse(bookingSchema, req.body)) })));
+r.post("/appointments/:id/cancel", wrap(async (req, res) => res.json(await changeState(req.ctx, req, req.params.id, "cancel", req.body))));
+r.post("/appointments/:id/no-show", wrap(async (req, res) => res.json(await changeState(req.ctx, req, req.params.id, "no_show"))));
+r.post("/appointments/:id/complete", wrap(async (req, res) => res.json(await changeState(req.ctx, req, req.params.id, "complete"))));
+r.post("/appointments/:id/reschedule", wrap(async (req, res) => res.status(201).json(await reschedule(req.ctx, req, req.params.id, req.body))));
+r.get("/appointments/:id/history", wrap(async (req, res) => {
+  const a = (await pool.query("SELECT branch_id FROM appointments WHERE id=$1 AND org_id=$2", [req.params.id, req.ctx.orgId])).rows[0];
+  if (!a) { await logDenied(req.ctx, req, 404); throw notFound(); }
+  await requireBranch(req.ctx, req, a.branch_id);
+  const { rows } = await pool.query("SELECT seq, from_status, to_status, note, at FROM appointment_events WHERE appointment_id=$1 ORDER BY seq", [req.params.id]);
+  res.json(rows);
+}));
+
+// Customers (one per phone per salon, AC-09)
+const DESK = ["owner", "branch_manager", "receptionist"];
+const deskOnly = async (req) => { if (!DESK.includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); } };
+export function normalisePhone(raw) {
+  const d = String(raw ?? "").replace(/\D/g, "");
+  if (d.length === 10) return `+91${d}`;
+  if (d.length === 12 && d.startsWith("91")) return `+${d}`;
+  return null;
+}
+r.post("/customers", wrap(async (req, res) => {
+  await deskOnly(req);
+  const body = parse(z.object({ display_name: z.string().trim().min(1).max(80), phone: z.string(), created_via: z.string().max(60).optional() }).strict(), req.body);
+  const phone = normalisePhone(body.phone);
+  if (!phone) throw fail("VALIDATION_FAILED", { fields: ["phone"] });
+  if (!/^\+919000000\d{3}$/.test(phone)) throw fail("VALIDATION_FAILED", { fields: ["phone"], rule: "prototype: fake numbers only" });
+  const existing = (await pool.query("SELECT id, display_name FROM customers WHERE org_id=$1 AND phone_e164=$2", [req.ctx.orgId, phone])).rows[0];
+  if (existing) throw fail("DUPLICATE_PHONE", { existing_customer_id: existing.id, existing_name: existing.display_name });
+  const { rows } = await pool.query(
+    "INSERT INTO customers (org_id, display_name, phone_e164, created_via) VALUES ($1,$2,$3,$4) RETURNING id",
+    [req.ctx.orgId, body.display_name, phone, body.created_via ?? "Front desk"]);
+  res.status(201).json({ id: rows[0].id });
+}));
+r.put("/customers/:id/note", wrap(async (req, res) => {
+  const { text } = parse(z.object({ text: z.string().trim().min(1).max(500) }).strict(), req.body);
+  const c = (await pool.query("SELECT id FROM customers WHERE id=$1 AND org_id=$2", [req.params.id, req.ctx.orgId])).rows[0];
+  if (!c) { await logDenied(req.ctx, req, 404); throw notFound(); }
+  if (req.ctx.role === "receptionist") { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  if (req.ctx.role === "stylist") {   // stylists: only customers on their own schedule (PRD §13)
+    const own = (await pool.query("SELECT 1 FROM appointments WHERE customer_id=$1 AND staff_id=$2 LIMIT 1", [c.id, req.ctx.staffId])).rows[0];
+    if (!own) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  }
+  await pool.query("UPDATE customers SET style_note=$2, style_note_by=$3 WHERE id=$1", [c.id, text, req.ctx.displayName]);
+  res.json({ ok: true });
+}));
+
+// Closures (owner; branch manager for own branch — R-1). Withdrawn, never deleted.
+r.post("/branches/:id/closures", wrap(async (req, res) => {
+  if (!["owner", "branch_manager"].includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  await requireBranch(req.ctx, req, req.params.id);
+  const b = parse(z.object({ name: z.string().trim().min(1).max(60), start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(), req.body);
+  if (b.end_date < b.start_date) throw fail("VALIDATION_FAILED", { fields: ["end_date"] });
+  const { rows } = await pool.query(
+    "INSERT INTO branch_closures (org_id, branch_id, name, start_date, end_date, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+    [req.ctx.orgId, req.params.id, b.name, b.start_date, b.end_date, req.ctx.membershipId]);
+  const affected = (await pool.query(
+    `SELECT count(*)::int AS n FROM appointments WHERE branch_id=$1 AND status='booked' AND start_at >= $2
+        AND (start_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $3 AND $4`, [req.params.id, now(), b.start_date, b.end_date])).rows[0].n;
+  res.status(201).json({ id: rows[0].id, affected_bookings: affected });
+}));
+r.post("/closures/:id/withdraw", wrap(async (req, res) => {
+  if (!["owner", "branch_manager"].includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  const cl = (await pool.query("SELECT * FROM branch_closures WHERE id=$1 AND org_id=$2", [req.params.id, req.ctx.orgId])).rows[0];
+  if (!cl) { await logDenied(req.ctx, req, 404); throw notFound(); }
+  await requireBranch(req.ctx, req, cl.branch_id);
+  await pool.query("UPDATE branch_closures SET withdrawn_at = now() WHERE id=$1", [cl.id]);
+  res.json({ ok: true });
+}));
+
+// Absences (owner; BM if the stylist works at one of their branches — R-1, R-1a). Withdrawn, never deleted.
+r.post("/absences", wrap(async (req, res) => {
+  if (!["owner", "branch_manager"].includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  const b = parse(z.object({ stylist_id: z.string(), start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().min(1).max(80) }).strict(), req.body);
+  if (b.end_date < b.start_date) throw fail("VALIDATION_FAILED", { fields: ["end_date"] });
+  const s = (await pool.query(
+    `SELECT s.id, array_agg(a.branch_id) AS branches FROM staff s JOIN branch_access a ON a.membership_id = s.membership_id
+      WHERE s.id=$1 AND s.org_id=$2 GROUP BY s.id`, [b.stylist_id, req.ctx.orgId])).rows[0];
+  if (!s) { await logDenied(req.ctx, req, 404); throw notFound(); }
+  if (req.ctx.role === "branch_manager" && !s.branches.some((x) => req.ctx.branchIds.has(x))) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  const dup = (await pool.query(`SELECT 1 FROM staff_absences WHERE staff_id=$1 AND withdrawn_at IS NULL AND daterange(start_date, end_date, '[]') && daterange($2::date, $3::date, '[]')`,
+    [s.id, b.start_date, b.end_date])).rows[0];
+  if (dup) throw fail("VALIDATION_FAILED", { fields: ["start_date"], rule: "already recorded" });
+  const { rows } = await pool.query(
+    "INSERT INTO staff_absences (org_id, staff_id, start_date, end_date, reason, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+    [req.ctx.orgId, s.id, b.start_date, b.end_date, b.reason, req.ctx.membershipId]);
+  // R-1a: affected bookings at EVERY branch, grouped by branch
+  const affected = (await pool.query(
+    `SELECT branch_id, count(*)::int AS n FROM appointments WHERE staff_id=$1 AND status='booked' AND start_at >= $2
+        AND (start_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $3 AND $4 GROUP BY branch_id`, [s.id, now(), b.start_date, b.end_date])).rows;
+  res.status(201).json({ id: rows[0].id, affected_bookings: affected });
+}));
+r.post("/absences/:id/withdraw", wrap(async (req, res) => {
+  if (!["owner", "branch_manager"].includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  const a = (await pool.query(
+    `SELECT ab.id, array_agg(ba.branch_id) AS branches FROM staff_absences ab JOIN staff s ON s.id = ab.staff_id
+       JOIN branch_access ba ON ba.membership_id = s.membership_id WHERE ab.id=$1 AND ab.org_id=$2 GROUP BY ab.id`, [req.params.id, req.ctx.orgId])).rows[0];
+  if (!a) { await logDenied(req.ctx, req, 404); throw notFound(); }
+  if (req.ctx.role === "branch_manager" && !a.branches.some((x) => req.ctx.branchIds.has(x))) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  await pool.query("UPDATE staff_absences SET withdrawn_at = now() WHERE id=$1", [a.id]);
+  res.json({ ok: true });
+}));
+
+// Services: only the owner changes them (salon-wide, R-1)
+r.put("/services/:id", wrap(async (req, res) => {
+  if (req.ctx.role !== "owner") { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  const b = parse(z.object({ bookable_on_whatsapp: z.boolean() }).strict(), req.body);
+  const { rowCount } = await pool.query("UPDATE services SET bookable_on_whatsapp=$3 WHERE id=$1 AND org_id=$2", [req.params.id, req.ctx.orgId, b.bookable_on_whatsapp]);
+  if (!rowCount) { await logDenied(req.ctx, req, 404); throw notFound(); }
+  res.json({ ok: true });
+}));
+
+// Weekly summary from the database (PRD §14, §30.8). Owner: all; BM: own branches; others 403.
+r.get("/summary/weekly", wrap(async (req, res) => {
+  if (!["owner", "branch_manager"].includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  const week = parse(z.object({ week_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(), req.query).week_start;
+  const { rows } = await pool.query(
+    `SELECT b.id AS branch_id, b.name,
+        count(a.*) FILTER (WHERE a.status='booked')::int AS still_booked,
+        count(a.*) FILTER (WHERE a.status='completed')::int AS completed,
+        count(a.*) FILTER (WHERE a.status='cancelled' AND a.is_late)::int AS cancelled_late,
+        count(a.*) FILTER (WHERE a.status='cancelled' AND a.cancel_reason='customer' AND NOT a.is_late)::int AS cancelled_not_late,
+        count(a.*) FILTER (WHERE a.status='cancelled' AND a.cancel_reason='salon_initiated')::int AS cancelled_salon,
+        count(a.*) FILTER (WHERE a.status='no_show')::int AS no_show,
+        count(a.*) FILTER (WHERE a.status='rescheduled')::int AS rescheduled,
+        count(a.*)::int AS total,
+        count(a.*) FILTER (WHERE a.source='front_desk')::int AS desk,
+        count(a.*) FILTER (WHERE a.source='whatsapp')::int AS whatsapp,
+        coalesce(sum(a.price_at_booking) FILTER (WHERE a.status IN ('booked','completed')), 0)::numeric AS booked_value_not_collected
+       FROM branches b LEFT JOIN appointments a ON a.branch_id = b.id
+            AND (a.start_at AT TIME ZONE b.timezone)::date BETWEEN $2::date AND $2::date + 6
+      WHERE b.org_id = $1 AND b.id = ANY($3) GROUP BY b.id ORDER BY b.name`, [req.ctx.orgId, week, [...req.ctx.branchIds]]);
+  res.json({ week_start: week, branches: rows, note: "Booked value is not money received." });
+}));
+
+export default r;

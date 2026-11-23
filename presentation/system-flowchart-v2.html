@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salon Flow v2 Draft</title>
+<style>
+:root{--ink:#2C2C2A;--muted:#5F5E5A;--line:#E2E0D8;--bg:#F5F4EF;--card:#FFFFFF;--brand:#0F4F4A;--brand2:#0F6E56;--hi:#E8A317}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Arial,sans-serif}
+header{background:var(--brand);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+header h1{font-size:19px;margin:0;font-weight:700}
+header p{margin:0;font-size:12.5px;opacity:.85}
+.toolbar{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar .group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.toolbar .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer;min-height:32px}
+button:hover{border-color:var(--brand2)}
+button:focus-visible,.node:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button.primary{background:var(--brand2);color:#fff;border-color:var(--brand2);font-weight:600}
+button .num{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--brand2);color:#fff;font-size:11px;font-weight:700;margin-right:5px}
+.storybar{display:none;gap:6px;align-items:center}
+body.story .storybar{display:flex}
+body.story .story-start{display:none}
+.storybar .count{font-size:12.5px;color:var(--muted);min-width:78px;text-align:center}
+.layout{display:grid;grid-template-columns:1fr 390px;height:calc(100vh - 104px)}
+.chart-wrap{overflow:auto;padding:12px}
+#chart{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;height:auto}
+.node{cursor:pointer}
+.node rect{transition:stroke-width .15s,opacity .2s,filter .2s}
+.node:hover rect{stroke-width:2.2}
+.node.sel rect{stroke:var(--hi)!important;stroke-width:3.5!important;filter:drop-shadow(0 0 6px rgba(232,163,23,.55))}
+body.story .node{opacity:.28}
+body.story .node.done,body.story .node.sel{opacity:1}
+.node.done rect{stroke-width:2.2}
+aside{border-left:1px solid var(--line);background:var(--card);overflow:auto;padding:18px 20px}
+aside .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{font-size:11.5px;padding:2px 8px;border-radius:99px;background:#EEF4F2;color:var(--brand);font-weight:600}
+aside h2{font-size:18px;margin:4px 0 12px;color:var(--brand)}
+.storytext{background:#FDF3DC;border:1px solid #E9D3A0;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.5;margin-bottom:14px}
+.sec{margin-bottom:14px}
+.sec h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 4px}
+.sec p{margin:0;font-size:14px;line-height:1.55}
+.sec.rule p{font-family:Consolas,"Courier New",monospace;font-size:13px;background:#F6F5F1;border-radius:6px;padding:8px 10px}
+.howto li{margin:0 0 8px;font-size:14px;line-height:1.5}
+.close{display:none}
+.disclaimer{font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:18px;padding-top:10px}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr;height:auto}
+  .chart-wrap{height:calc(100vh - 150px)}
+  aside{position:fixed;left:0;right:0;bottom:0;max-height:58vh;border-left:0;border-top:2px solid var(--brand2);border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.15);transform:translateY(105%);transition:transform .25s;z-index:10}
+  body.open aside{transform:none}
+  .close{display:inline-block;float:right}
+  header h1{font-size:16px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>How the salon system would work <span style="background:#FDF3DC;color:#6B4A0C;border-radius:99px;padding:2px 10px;font-size:12px;vertical-align:middle">DRAFT v2 · to discuss</span></h1>
+  <p>Adds WhatsApp booking (simulated), stylist phone page and one-click review · not approved · PRD not updated yet · all names fictional</p>
+</header>
+<div class="toolbar" role="toolbar" aria-label="Flowchart controls">
+  <div class="group" id="phases" aria-label="Jump to phase"></div>
+  <span class="sep"></span>
+  <button class="primary story-start" id="storyStart">&#9654; Karthik on WhatsApp</button>
+  <div class="storybar" aria-live="polite">
+    <button id="prev">&#9664; Back</button><span class="count" id="count"></span><button class="primary" id="next">Next &#9654;</button><button id="exit">Exit story</button>
+  </div>
+  <span class="sep"></span>
+  <div class="group"><button id="zout" aria-label="Zoom out">&minus;</button><button id="zfit">Fit width</button><button id="zin" aria-label="Zoom in">+</button></div>
+</div>
+<div class="layout">
+  <div class="chart-wrap" id="wrap"><svg xmlns="http://www.w3.org/2000/svg" id="chart" viewBox="0 -40 1510 2884" role="img">
+<title>How the salon system would work (v2 draft)</title>
+<desc>Draft user-journey flowchart with one column per role: owner, branch manager, receptionist, customer on WhatsApp, stylist on their phone. Seven phases: set up, who can see what, booking through two doors (front desk and WhatsApp) with one shared safety check so a stylist is never double-booked, the visit and style notes, a one-click review, salon changes, and the weekly summary.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="-40" width="1510" height="2884" fill="#FFFFFF"/>
+<text x="20" y="-12" font-family="Segoe UI,Arial,sans-serif" font-size="22" font-weight="700" fill="#0F4F4A">How the salon system would work</text>
+<rect x="388" y="-31" width="150" height="24" rx="12" fill="#FDF3DC" stroke="#9A6B12"/><text x="463" y="-19" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="#6B4A0C">DRAFT v2 · to discuss</text>
+<text x="1490" y="-12" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" fill="#5F5E5A">Five roles · WhatsApp booking (simulated) · stylist phone page · one-click review</text>
+<rect id="phase-1" x="10" y="74" width="1490" height="480" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="285.0" r="13" fill="#0F6E56"/><text x="65" y="285.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">1</text>
+<text x="65" y="315.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Set up the salon</text>
+<text x="65" y="333.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">(once)</text>
+<rect id="phase-2" x="10" y="564" width="1490" height="230" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="650.0" r="13" fill="#0F6E56"/><text x="65" y="650.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">2</text>
+<text x="65" y="680.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Who can</text>
+<text x="65" y="698.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">see what</text>
+<rect id="phase-3" x="10" y="804" width="1490" height="730" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="1131.0" r="13" fill="#0F6E56"/><text x="65" y="1131.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">3</text>
+<text x="65" y="1161.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Book an</text>
+<text x="65" y="1179.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">appointment:</text>
+<text x="65" y="1197.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">two doors</text>
+<rect id="phase-4" x="10" y="1544" width="1490" height="480" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="1746.0" r="13" fill="#0F6E56"/><text x="65" y="1746.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">4</text>
+<text x="65" y="1776.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">The visit and</text>
+<text x="65" y="1794.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">what happens</text>
+<text x="65" y="1812.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">to each booking</text>
+<rect id="phase-5" x="10" y="2034" width="1490" height="280" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="2145.0" r="13" fill="#0F6E56"/><text x="65" y="2145.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">5</text>
+<text x="65" y="2175.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">One-click</text>
+<text x="65" y="2193.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">review</text>
+<rect id="phase-6" x="10" y="2324" width="1490" height="290" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="2431.0" r="13" fill="#0F6E56"/><text x="65" y="2431.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">6</text>
+<text x="65" y="2461.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Salon changes</text>
+<text x="65" y="2479.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">(closure or</text>
+<text x="65" y="2497.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">stylist absent)</text>
+<rect id="phase-7" x="10" y="2624" width="1490" height="150" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="2670.0" r="13" fill="#0F6E56"/><text x="65" y="2670.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">7</text>
+<text x="65" y="2700.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Weekly</text>
+<text x="65" y="2718.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">summary</text>
+<line x1="405" y1="58" x2="405" y2="2784" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="130" y="20" width="270" height="36" rx="6" fill="#0F4F4A"/>
+<text x="265.0" y="38" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Owner</text>
+<line x1="685" y1="58" x2="685" y2="2784" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="410" y="20" width="270" height="36" rx="6" fill="#1E5F74"/>
+<text x="545.0" y="38" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Branch manager</text>
+<line x1="965" y1="58" x2="965" y2="2784" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="690" y="20" width="270" height="36" rx="6" fill="#3C4E8C"/>
+<text x="825.0" y="38" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Receptionist</text>
+<line x1="1245" y1="58" x2="1245" y2="2784" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="970" y="20" width="270" height="36" rx="6" fill="#25803A"/>
+<text x="1105.0" y="31" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Customer</text>
+<text x="1105.0" y="45" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="400" fill="#FFFFFF">(on WhatsApp)</text>
+<rect x="1250" y="20" width="250" height="36" rx="6" fill="#7A4A8C"/>
+<text x="1375.0" y="31" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Stylist</text>
+<text x="1375.0" y="45" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="400" fill="#FFFFFF">(on their phone)</text>
+<g class="node" data-id="o1" tabindex="0" role="button" aria-label="Creates the branches opening hours · address + map pin area names for nearby search">
+<rect x="145.0" y="86.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="103" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Creates the branches</text>
+<text x="265" y="119" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">opening hours · address + map pin</text>
+<text x="265" y="135" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">area names for nearby search</text>
+</g>
+<g class="node" data-id="o2" tabindex="0" role="button" aria-label="Adds closures / holidays per branch, e.g. Diwali">
+<rect x="145.0" y="184.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="201" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Adds closures / holidays</text>
+<text x="265" y="217" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">per branch, e.g. Diwali</text>
+</g>
+<g class="node" data-id="o3" tabindex="0" role="button" aria-label="Adds services duration · price">
+<rect x="145.0" y="259.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="276" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Adds services</text>
+<text x="265" y="292" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">duration · price</text>
+</g>
+<g class="node" data-id="o4" tabindex="0" role="button" aria-label="Invites staff one role each + their branches (no branch = no access)">
+<rect x="145.0" y="331.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="348" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Invites staff</text>
+<text x="265" y="364" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">one role each + their branches</text>
+<text x="265" y="380" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(no branch = no access)</text>
+</g>
+<g class="node" data-id="m1" tabindex="0" role="button" aria-label="Sets stylists&#x27; weekly shifts own branch (owner can too) fits hours? no clash elsewhere?">
+<rect x="425.0" y="411.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="545" y="428" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Sets stylists' weekly shifts</text>
+<text x="545" y="444" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">own branch (owner can too)</text>
+<text x="545" y="460" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">fits hours? no clash elsewhere?</text>
+</g>
+<g class="node" data-id="m2" tabindex="0" role="button" aria-label="Shift refused, reason shown outside opening hours, or clashes with a shift at another branch">
+<rect x="425.0" y="494.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="545" y="503" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Shift refused, reason shown</text>
+<text x="545" y="519" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">outside opening hours, or clashes</text>
+<text x="545" y="535" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">with a shift at another branch</text>
+</g>
+<g class="node" data-id="t1" tabindex="0" role="button" aria-label="Shift saved can only be booked inside it">
+<rect x="1260.0" y="419.0" width="230" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1375" y="436" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Shift saved</text>
+<text x="1375" y="452" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">can only be booked inside it</text>
+</g>
+<path d="M265 152.0 L265 182.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M265 234.0 L265 257.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M265 309.0 L265 329.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M265 397.0 L265 404.0 L545 404.0 L545 409.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M545 477.0 L545 492.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="551" y="490.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M665.0 444 L1258.0 444" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="673.0" y="438" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes</text>
+<g class="node" data-id="o0" tabindex="0" role="button" aria-label="Sees and edits every branch all calendars · all bookings all summaries">
+<rect x="145.0" y="601.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="618" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Sees and edits every branch</text>
+<text x="265" y="634" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">all calendars · all bookings</text>
+<text x="265" y="650" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">all summaries</text>
+</g>
+<g class="node" data-id="m0" tabindex="0" role="button" aria-label="Manages own branch only calendar · shifts · absences edits own branch bookings">
+<rect x="425.0" y="601.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="545" y="618" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Manages own branch only</text>
+<text x="545" y="634" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">calendar · shifts · absences</text>
+<text x="545" y="650" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">edits own branch bookings</text>
+</g>
+<g class="node" data-id="r0" tabindex="0" role="button" aria-label="Books at own branch finds clients · books · moves · cancels cannot change hours or staff">
+<rect x="705.0" y="601.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="618" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Books at own branch</text>
+<text x="825" y="634" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">finds clients · books · moves · cancels</text>
+<text x="825" y="650" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">cannot change hours or staff</text>
+</g>
+<g class="node" data-id="c0" tabindex="0" role="button" aria-label="No login needed known by WhatsApp number sees only own bookings">
+<rect x="985.0" y="601.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="618" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">No login needed</text>
+<text x="1105" y="634" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">known by WhatsApp number</text>
+<text x="1105" y="650" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">sees only own bookings</text>
+</g>
+<g class="node" data-id="t0" tabindex="0" role="button" aria-label="Signs in on phone own schedule + branch only no client phone numbers">
+<rect x="1260.0" y="601.0" width="230" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1375" y="618" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Signs in on phone</text>
+<text x="1375" y="634" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">own schedule + branch only</text>
+<text x="1375" y="650" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">no client phone numbers</text>
+</g>
+<g class="node" data-id="m9" tabindex="0" role="button" aria-label="Opens another branch? blocked · attempt logged">
+<rect x="425.0" y="719.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="545" y="736" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Opens another branch?</text>
+<text x="545" y="752" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">blocked · attempt logged</text>
+</g>
+<g class="node" data-id="r1" tabindex="0" role="button" aria-label="Client walks in or phones">
+<rect x="705.0" y="834.0" width="240" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="854" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Client walks in or phones</text>
+</g>
+<g class="node" data-id="r2" tabindex="0" role="button" aria-label="Finds client by phone one record per phone, all branches new number → creates client">
+<rect x="705.0" y="901.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="918" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Finds client by phone</text>
+<text x="825" y="934" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">one record per phone, all branches</text>
+<text x="825" y="950" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">new number → creates client</text>
+</g>
+<g class="node" data-id="r3" tabindex="0" role="button" aria-label="Searches free slots own branch first nearby branches if full">
+<rect x="705.0" y="1021.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1038" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Searches free slots</text>
+<text x="825" y="1054" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">own branch first</text>
+<text x="825" y="1070" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">nearby branches if full</text>
+</g>
+<g class="node" data-id="r4" tabindex="0" role="button" aria-label="Picks a slot and books">
+<rect x="705.0" y="1159.0" width="240" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1179" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Picks a slot and books</text>
+</g>
+<g class="node" data-id="c1" tabindex="0" role="button" aria-label="Messages the salon opens the salon&#x27;s chat">
+<rect x="985.0" y="829.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="846" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Messages the salon</text>
+<text x="1105" y="862" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">opens the salon's chat</text>
+</g>
+<g class="node" data-id="c2" tabindex="0" role="button" aria-label="Known phone number?">
+<rect x="1005.0" y="914.0" width="200" height="40" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.6"/>
+<text x="1105" y="934" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Known phone number?</text>
+</g>
+<g class="node" data-id="c2r" tabindex="0" role="button" aria-label="Greets by name regular">
+<rect x="987.0" y="989.0" width="112" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1043" y="1006" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Greets by name</text>
+<text x="1043" y="1022" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">regular</text>
+</g>
+<g class="node" data-id="c2n" tabindex="0" role="button" aria-label="Asks name, saves new client">
+<rect x="1114.0" y="989.0" width="112" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1170" y="1006" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Asks name, saves</text>
+<text x="1170" y="1022" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">new client</text>
+</g>
+<g class="node" data-id="c3" tabindex="0" role="button" aria-label="Gets free slots + services near their area · time · branch · map nothing today → tomorrow&#x27;s slots">
+<rect x="985.0" y="1066.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="1083" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Gets free slots + services</text>
+<text x="1105" y="1099" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">near their area · time · branch · map</text>
+<text x="1105" y="1115" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">nothing today → tomorrow's slots</text>
+</g>
+<g class="node" data-id="c4" tabindex="0" role="button" aria-label="Taps a slot to book no front desk approval">
+<rect x="985.0" y="1154.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="1171" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Taps a slot to book</text>
+<text x="1105" y="1187" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">no front desk approval</text>
+</g>
+<path d="M825 874.0 L825 899.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M825 967.0 L825 1019.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M825 1087.0 L825 1157.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1105 879.0 L1105 912.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1043 954.0 L1043 987.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1049" y="967.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">regular</text>
+<path d="M1170 954.0 L1170 987.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1176" y="967.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">new</text>
+<path d="M1043 1039.0 L1043 1064.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1170 1039.0 L1170 1064.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1105 1132.0 L1105 1152.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="chk" tabindex="0" role="button" aria-label="Same safety check for both doors branch open · stylist on shift and not absent · not in the past stylist free at EVERY branch → never double-booked">
+<rect x="695.0" y="1246.0" width="540" height="66" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.6"/>
+<text x="965" y="1263" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Same safety check for both doors</text>
+<text x="965" y="1279" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">branch open · stylist on shift and not absent · not in the past</text>
+<text x="965" y="1295" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">stylist free at EVERY branch → never double-booked</text>
+</g>
+<path d="M825 1199.0 L825 1244.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1105 1204.0 L1105 1244.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="r5" tabindex="0" role="button" aria-label="Refused, reason shown picks another slot">
+<rect x="805.0" y="1359.0" width="150" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="880" y="1376" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Refused, reason shown</text>
+<text x="880" y="1392" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">picks another slot</text>
+</g>
+<g class="node" data-id="c5" tabindex="0" role="button" aria-label="Gets other free slots now time · branch · map">
+<rect x="1060.0" y="1359.0" width="176" height="50" rx="8" fill="#FDF3DC" stroke="#9A6B12" stroke-width="1"/>
+<text x="1148" y="1376" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#6B4A0C">Gets other free slots now</text>
+<text x="1148" y="1392" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">time · branch · map</text>
+</g>
+<g class="node" data-id="m3" tabindex="0" role="button" aria-label="Sees it on the branch calendar WhatsApp bookings too">
+<rect x="425.0" y="1449.0" width="240" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="545" y="1466" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Sees it on the branch calendar</text>
+<text x="545" y="1482" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">WhatsApp bookings too</text>
+</g>
+<g class="node" data-id="r6" tabindex="0" role="button" aria-label="Booked on the branch day calendar">
+<rect x="705.0" y="1449.0" width="240" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="825" y="1466" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Booked</text>
+<text x="825" y="1482" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">on the branch day calendar</text>
+</g>
+<g class="node" data-id="c6" tabindex="0" role="button" aria-label="Confirmation on WhatsApp time · branch · stylist · map pin">
+<rect x="985.0" y="1449.0" width="240" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1105" y="1466" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Confirmation on WhatsApp</text>
+<text x="1105" y="1482" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">time · branch · stylist · map pin</text>
+</g>
+<g class="node" data-id="t3" tabindex="0" role="button" aria-label="On the stylist&#x27;s phone schedule + which branch">
+<rect x="1260.0" y="1449.0" width="230" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1375" y="1466" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">On the stylist's phone</text>
+<text x="1375" y="1482" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">schedule + which branch</text>
+</g>
+<path d="M880 1312.0 L880 1357.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="886" y="1325.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">taken / not allowed</text>
+<path d="M1148 1312.0 L1148 1357.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1154" y="1325.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">taken</text>
+<path d="M750 1312.0 L750 1447.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="756" y="1325.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">free</text>
+<path d="M1015 1312.0 L1015 1447.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1021" y="1325.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">free</text>
+<path d="M1236.0 1384 L1243 1384 L1243 1179 L1227.0 1179" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1237" y="1218.0" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">taps another</text>
+<path d="M705.0 1474 L667.0 1474" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1225.0 1474 L1258.0 1474" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="r7" tabindex="0" role="button" aria-label="Moves the booking client wants another time same checks · old + new linked">
+<rect x="705.0" y="1561.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1578" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Moves the booking</text>
+<text x="825" y="1594" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">client wants another time</text>
+<text x="825" y="1610" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">same checks · old + new linked</text>
+</g>
+<g class="node" data-id="r8" tabindex="0" role="button" aria-label="Cancels who · when · reason &quot;late&quot; if under 24 h">
+<rect x="705.0" y="1651.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1668" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Cancels</text>
+<text x="825" y="1684" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">who · when · reason</text>
+<text x="825" y="1700" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">"late" if under 24 h</text>
+</g>
+<g class="node" data-id="r9" tabindex="0" role="button" aria-label="Marks no-show only after the start time">
+<rect x="705.0" y="1744.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1761" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Marks no-show</text>
+<text x="825" y="1777" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">only after the start time</text>
+</g>
+<g class="node" data-id="r10" tabindex="0" role="button" aria-label="Marks completed at or after the end time">
+<rect x="705.0" y="1829.0" width="240" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="825" y="1846" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Marks completed</text>
+<text x="825" y="1862" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">at or after the end time</text>
+</g>
+<g class="node" data-id="r11" tabindex="0" role="button" aria-label="Final: never changes nothing is ever deleted">
+<rect x="705.0" y="1934.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1951" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Final: never changes</text>
+<text x="825" y="1967" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">nothing is ever deleted</text>
+</g>
+<g class="node" data-id="c7" tabindex="0" role="button" aria-label="Move / cancel on WhatsApp? NOT DECIDED — ask Razeen">
+<rect x="985.0" y="1614.0" width="240" height="50" rx="8" fill="#FDF3DC" stroke="#9A6B12" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1105" y="1631" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#6B4A0C">Move / cancel on WhatsApp?</text>
+<text x="1105" y="1647" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">NOT DECIDED — ask Razeen</text>
+</g>
+<g class="node" data-id="t4" tabindex="0" role="button" aria-label="Client has style notes?">
+<rect x="1275.0" y="1574.0" width="200" height="40" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.6"/>
+<text x="1375" y="1594" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Client has style notes?</text>
+</g>
+<g class="node" data-id="t4r" tabindex="0" role="button" aria-label="Opens notes regular">
+<rect x="1260.0" y="1649.0" width="112" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1316" y="1666" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Opens notes</text>
+<text x="1316" y="1682" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">regular</text>
+</g>
+<g class="node" data-id="t4n" tabindex="0" role="button" aria-label="Starts new notes new client">
+<rect x="1384.0" y="1649.0" width="112" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1440" y="1666" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Starts new notes</text>
+<text x="1440" y="1682" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">new client</text>
+</g>
+<g class="node" data-id="t5" tabindex="0" role="button" aria-label="Does the service">
+<rect x="1260.0" y="1744.0" width="230" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1375" y="1764" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Does the service</text>
+</g>
+<g class="node" data-id="t6" tabindex="0" role="button" aria-label="Writes or updates notes client ID + text + photo (photo only with consent)">
+<rect x="1260.0" y="1821.0" width="230" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1375" y="1838" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Writes or updates notes</text>
+<text x="1375" y="1854" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">client ID + text + photo</text>
+<text x="1375" y="1870" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(photo only with consent)</text>
+</g>
+<g class="node" data-id="t7" tabindex="0" role="button" aria-label="Notes saved used at every branch">
+<rect x="1260.0" y="1934.0" width="230" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1375" y="1951" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Notes saved</text>
+<text x="1375" y="1967" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">used at every branch</text>
+</g>
+<path d="M1316 1614.0 L1316 1647.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1322" y="1627.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">regular</text>
+<path d="M1440 1614.0 L1440 1647.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1446" y="1627.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">new</text>
+<path d="M1316 1699.0 L1316 1742.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1440 1699.0 L1440 1742.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1375 1784.0 L1375 1819.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1375 1887.0 L1375 1932.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1260.0 1764 L1105 1764 L1105 1854 L947.0 1854" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1111" y="1810" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">service finished</text>
+<path d="M825 1879.0 L825 1932.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M985.0 1639 L975 1639 L975 1594 L947.0 1594" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<g class="node" data-id="c8" tabindex="0" role="button" aria-label="Asked for feedback on WhatsApp once the visit is marked completed">
+<rect x="985.0" y="2046.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="2063" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Asked for feedback</text>
+<text x="1105" y="2079" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">on WhatsApp once the visit</text>
+<text x="1105" y="2095" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">is marked completed</text>
+</g>
+<g class="node" data-id="c9" tabindex="0" role="button" aria-label="Taps ★1–5 (one click) comment optional">
+<rect x="985.0" y="2144.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="2161" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Taps ★1–5 (one click)</text>
+<text x="1105" y="2177" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">comment optional</text>
+</g>
+<g class="node" data-id="c10" tabindex="0" role="button" aria-label="Gets a &quot;Thank you&quot; message">
+<rect x="985.0" y="2234.0" width="240" height="40" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1105" y="2254" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Gets a "Thank you" message</text>
+</g>
+<g class="node" data-id="t8" tabindex="0" role="button" aria-label="Sees own ratings">
+<rect x="1260.0" y="2149.0" width="230" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1375" y="2169" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Sees own ratings</text>
+</g>
+<g class="node" data-id="m5" tabindex="0" role="button" aria-label="Sees branch ratings">
+<rect x="425.0" y="2149.0" width="240" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="545" y="2169" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Sees branch ratings</text>
+</g>
+<path d="M1105 2112.0 L1105 2142.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1105 2194.0 L1105 2232.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1225.0 2169 L1258.0 2169" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M985.0 2169 L667.0 2169" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="o5" tabindex="0" role="button" aria-label="Adds a closure e.g. Central closed for Diwali">
+<rect x="145.0" y="2349.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="2366" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Adds a closure</text>
+<text x="265" y="2382" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">e.g. Central closed for Diwali</text>
+</g>
+<g class="node" data-id="m6" tabindex="0" role="button" aria-label="Records stylist absence e.g. ST1 sick today">
+<rect x="425.0" y="2349.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="545" y="2366" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Records stylist absence</text>
+<text x="545" y="2382" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">e.g. ST1 sick today</text>
+</g>
+<g class="node" data-id="m7" tabindex="0" role="button" aria-label="Needs action list affected bookings stay booked: never cancelled automatically">
+<rect x="425.0" y="2436.0" width="240" height="66" rx="8" fill="#FDF3DC" stroke="#9A6B12" stroke-width="1"/>
+<text x="545" y="2453" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#6B4A0C">Needs action list</text>
+<text x="545" y="2469" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">affected bookings stay booked:</text>
+<text x="545" y="2485" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">never cancelled automatically</text>
+</g>
+<g class="node" data-id="c11" tabindex="0" role="button" aria-label="Those times disappear WhatsApp suggests other branches instead">
+<rect x="985.0" y="2436.0" width="240" height="66" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1105" y="2453" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Those times disappear</text>
+<text x="1105" y="2469" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">WhatsApp suggests other</text>
+<text x="1105" y="2485" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">branches instead</text>
+</g>
+<g class="node" data-id="r12" tabindex="0" role="button" aria-label="Works the list moves · gives to another stylist · or cancels as salon-initiated">
+<rect x="705.0" y="2531.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="2548" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Works the list</text>
+<text x="825" y="2564" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">moves · gives to another stylist ·</text>
+<text x="825" y="2580" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">or cancels as salon-initiated</text>
+</g>
+<path d="M265 2399.0 L265 2469 L423.0 2469" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M545 2399.0 L545 2434.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M545 2502.0 L545 2564 L703.0 2564" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M665.0 2374 L1105 2374 L1105 2434.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="o6" tabindex="0" role="button" aria-label="Reviews Monday summary all branches · ratings booked value (not collected)">
+<rect x="145.0" y="2666.0" width="240" height="66" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="265" y="2683" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Reviews Monday summary</text>
+<text x="265" y="2699" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">all branches · ratings</text>
+<text x="265" y="2715" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">booked value (not collected)</text>
+</g>
+<g class="node" data-id="m8" tabindex="0" role="button" aria-label="Sees own branch summary booked · completed · no-show · cancelled">
+<rect x="425.0" y="2674.0" width="240" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="545" y="2691" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Sees own branch summary</text>
+<text x="545" y="2707" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">booked · completed · no-show · cancelled</text>
+</g>
+<text x="20" y="2814" font-family="Segoe UI,Arial,sans-serif" font-size="12" font-weight="600" fill="#2C2C2A">Key:</text>
+<rect x="60" y="2800" width="22" height="18" rx="4" fill="#F1EFE8" stroke="#5F5E5A"/><text x="88" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">someone does something</text>
+<rect x="260.8" y="2800" width="22" height="18" rx="4" fill="#EEEDFE" stroke="#534AB7"/><text x="288.8" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">safety check</text>
+<rect x="397.6" y="2800" width="22" height="18" rx="4" fill="#E1F5EE" stroke="#0F6E56"/><text x="425.6" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">done / saved</text>
+<rect x="534.4000000000001" y="2800" width="22" height="18" rx="4" fill="#FAECE7" stroke="#993C1D"/><text x="562.4000000000001" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">refused / blocked</text>
+<rect x="703.2" y="2800" width="22" height="18" rx="4" fill="#FDF3DC" stroke="#9A6B12"/><text x="731.2" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">needs action / suggestion</text>
+<rect x="923.2" y="2800" width="22" height="18" rx="4" fill="#FFFFFF" stroke="#9A6B12" stroke-dasharray="4 3"/><text x="951.2" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">not decided yet</text>
+<text x="1490" y="2814" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#5F5E5A">DRAFT v2 for discussion · not approved · all names fictional</text>
+</svg>
+</div>
+  <aside id="panel" aria-live="polite">
+    <div id="panelBody"></div>
+  </aside>
+</div>
+<script>
+const DATA = {"details": {"o1": {"title": "Creates the branches", "phase": 1, "lane": "Owner", "what": "The owner creates the salon and each branch with its timezone, opening hours for each weekday, its address and map pin, and the area names it serves. Area names drive the nearby-branch search (front desk and WhatsApp); the address and map pin are what WhatsApp sends to customers.", "example": "Demo Salon Co. has North (Northtown), Central (Midtown) and South (Southside). North and Central open Tue–Sun 10:00–20:00 and are closed Monday; South opens every day 11:00–21:00.", "rule": "Every record carries the organization's ID. A branch is archived, never deleted. Hours are stored as local times; instants are stored in UTC.", "refs": "PRD §7 (Branch), §11 · US-01 · address + map pin: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "o2": {"title": "Adds closures / holidays", "phase": 1, "lane": "Owner", "what": "The owner marks whole days when a branch is closed, such as a festival. Closures are per branch, so one branch can close while others stay open.", "example": "Central closes Monday–Tuesday for Diwali. North and South stay open.", "rule": "New bookings on a closed date are refused with BRANCH_CLOSED (the closure name is shown). Adding a closure never cancels existing bookings (D5).", "refs": "PRD §9.3, D5 · US-05 (AC-05.4), US-12 · open question OQ-3 (may branch managers add closures?)"}, "o3": {"title": "Adds services", "phase": 1, "lane": "Owner", "what": "Each service has a name, a duration, an optional buffer (cleanup time) and one price for the whole organization.", "example": "Haircut 45 min · Hair colour 120 min · Bridal makeup 180 min. Buffer is 0 by default.", "rule": "The appointment ends at start + duration. The buffer only counts for the stylist-conflict check and may run past closing time (buffers are a Should item).", "refs": "PRD §7 (Service), §9.1 · OQ-5"}, "o4": {"title": "Invites staff", "phase": 1, "lane": "Owner", "what": "The owner invites each person with exactly one role (owner, branch manager, receptionist, stylist) and a list of branches they may work in.", "example": "BM-North gets [North]. R-Central gets [Central]. ST2 works at North and Central.", "rule": "Deny by default: a user with no branches sees no branch at all.", "refs": "PRD §5, §6 (permissions matrix), D1 · US-02"}, "m1": {"title": "Sets stylists' weekly shifts", "phase": 1, "lane": "Branch manager", "what": "The branch manager sets when each stylist works at their branch on each weekday. The owner can do this for any branch. Before saving, the shift is checked: it must fit the branch's opening hours and must not clash with the same stylist's shift at another branch.", "example": "ST2 works at North Tue–Thu and at Central Fri–Sun, 10:00–19:00.", "rule": "A stylist can only be booked inside their shift at that branch (check 6).", "refs": "PRD §7 (Shift), §9.3 · US-03"}, "m2": {"title": "Shift refused, reason shown", "phase": 1, "lane": "Branch manager", "what": "The shift is not saved and the user is told why.", "example": "BM-Central sees: \"Shift is outside Central's hours (opens 10:00).\"", "rule": "SHIFT_OUTSIDE_BRANCH_HOURS (outside opening hours) · SHIFT_OVERLAP (clashes with a shift at another branch). Nothing is saved.", "refs": "PRD §7 (Shift), §12 · US-03 (AC-03.1, AC-03.2)"}, "t1": {"title": "Shift saved", "phase": 1, "lane": "Stylist (phone)", "what": "The stylist now has bookable time at that branch on those days, and only then.", "example": "ST2 can be booked at Central on Saturday 11:00, but not on Wednesday.", "rule": "Booking outside a shift → STAFF_NOT_ON_SHIFT_AT_BRANCH.", "refs": "PRD §9.2 check 6 · US-05 (AC-05.3)"}, "o0": {"title": "Owner sees and edits every branch", "phase": 2, "lane": "Owner", "what": "The owner can see and change everything in their own salon: every branch calendar, every booking (book, move, cancel), staff, services and all summaries. Nothing from any other salon.", "example": "O1 opens Central's calendar and moves a booking, then checks North's summary.", "rule": "Every record belongs to one salon. The salon always comes from the sign-in, never from what is typed.", "refs": "PRD §5, §6 (permissions matrix) · NFR-01"}, "m0": {"title": "Branch manager manages own branch only", "phase": 2, "lane": "Branch manager", "what": "A branch manager runs their own branch: the day calendar, stylist shifts, absences, the Needs action list, and editing that branch's bookings.", "example": "BM-North manages North only. Central's calendar is closed to them.", "rule": "Deny by default: a manager with no branch assigned sees nothing. (PRD allows more than one assigned branch; the developer's flowchart shows one.)", "refs": "PRD §5, §6 · US-03, US-14"}, "r0": {"title": "Receptionist books at own branch", "phase": 2, "lane": "Receptionist", "what": "The receptionist finds or creates clients and books, moves and cancels appointments at their own branch. They cannot change opening hours, staff, services or shifts.", "example": "R-Central books at Central all day, but the Edit hours button doesn't exist for them.", "rule": "Receptionist role (D1). Trying a setup action → 403.", "refs": "D1 · PRD §5, §6 · US-16"}, "c0": {"title": "Customer: no login needed", "phase": 2, "lane": "Customer (WhatsApp)", "what": "Customers have no password. The system knows them by the phone number their WhatsApp message comes from, and uses the same single client record the front desk uses. They only ever see their own bookings.", "example": "Karthik messages from +91-90000-00003. That number already belongs to client C3, so the chat greets him by name.", "rule": "One client record per phone number across the whole salon (D7). Simulated in the prototype: no real WhatsApp messages.", "refs": "D7 · PRD §13 · WhatsApp part: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "t0": {"title": "Stylist signs in on phone", "phase": 2, "lane": "Stylist (phone)", "what": "Stylists sign in on their phone to open the stylist page: a web page in the phone browser, not an installed app (the brief excludes mobile apps). They see their own schedule across all branches.", "example": "ST2 opens the stylist page on their phone and sees Wednesday at North and Saturday at Central.", "rule": "Stylists never see client phone numbers or other stylists' bookings, and cannot change bookings.", "refs": "PRD §5, §6, §14 (My schedule) · US-15, US-20 · phone page: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "m9": {"title": "Opens another branch? Blocked", "phase": 2, "lane": "Branch manager", "what": "If a staff member tries to open a branch that isn't theirs, nothing is shown. Inside the same salon they are told they don't have access (403). Anything from another salon looks as if it doesn't exist (404).", "example": "BM-North opens the Central calendar → 403. BM-North opens a booking ID from Other Salon Ltd. → 404.", "rule": "Both attempts are written to the access-denied log. No data is returned.", "refs": "PRD §6, §12, D3 · US-14 (AC-14.1, AC-14.2)"}, "r1": {"title": "Client phones or walks in", "phase": 3, "lane": "Receptionist", "what": "The front desk handles phone bookings and walk-ins the same way. A walk-in is simply booked for \"now\".", "example": "14:07 on Saturday: Karthik walks into Central and asks for a haircut.", "rule": "A start time in the past is refused (START_IN_PAST).", "refs": "PRD §9.2 check 2 · US-08"}, "r2": {"title": "Finds client by phone", "phase": 3, "lane": "Receptionist", "what": "The receptionist types the client's phone number. There is one client record per phone number for the whole salon, so a client found at North is the same client at Central.", "example": "Typing 9000000001 finds C1, who was first created at North (the number is normalised to +919000000001).", "rule": "Search by exact phone only. Creating a client whose phone already exists → DUPLICATE_PHONE, and the existing client is offered instead. Stylists never see phone numbers.", "refs": "PRD §13, D7 · US-17 (AC-17.3)"}, "r3": {"title": "Searches free slots", "phase": 3, "lane": "Receptionist", "what": "The receptionist searches for the next free slot for the service. If this branch is full, nearby branches come next, by the area name the client gives. This is the same search WhatsApp uses.", "example": "Typing \"Northtown\" lists North first: ST2 free at 14:30. Capitals and spaces are ignored; an unknown area such as \"Tambaram\" lists all branches.", "rule": "Results show branch, stylist and time only, never client names, phones or prices. A booking made at another branch shows to the booker as busy only.", "refs": "PRD §14, D6 · US-19 · AC-08"}, "r4": {"title": "Picks a slot and books", "phase": 3, "lane": "Receptionist", "what": "The receptionist submits. The button is disabled after the first click to avoid double-submits.", "example": "R-Central books Karthik with ST2 at North, 14:30.", "rule": "Every booking and every reschedule goes through the same checks.", "refs": "PRD §9.2, §10"}, "c1": {"title": "Customer messages the salon", "phase": 3, "lane": "Customer (WhatsApp)", "what": "The customer opens the salon's WhatsApp chat from home and says what they want: the service, the day and the area.", "example": "Thursday 13:50. Karthik types: \"Haircut today, Midtown\".", "rule": "In the prototype this is a SIMULATED chat screen with fake data. No real WhatsApp messages until Razeen approves a real integration.", "refs": "v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval · mentor rule: no live customer communication without founder approval"}, "c2": {"title": "Known phone number?", "phase": 3, "lane": "Customer (WhatsApp)", "what": "The chat checks the phone number the message came from against the salon's client records.", "example": "Karthik's number matches client C3, so he is a regular.", "rule": "One record per phone across all branches (D7).", "refs": "D7 · PRD §13 · US-17 · WhatsApp part: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "c2r": {"title": "Regular: greets by name", "phase": 3, "lane": "Customer (WhatsApp)", "what": "A known client is greeted by name and goes straight to choosing a service.", "example": "\"Hi Karthik! What would you like today?\"", "rule": "Uses the existing client record. Nothing new is created.", "refs": "v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval · from the developer's flowchart (2026-11-19)"}, "c2n": {"title": "New: asks name, saves client", "phase": 3, "lane": "Customer (WhatsApp)", "what": "For a number the salon has never seen, the chat asks for the customer's name and creates one new client record with that phone number.", "example": "\"Welcome! What's your name?\" → \"Arun\" → client C4 created with that number.", "rule": "Only the name and phone are collected. The front desk will find the same record by phone later (no duplicates).", "refs": "v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval · from the developer's flowchart (2026-11-19)"}, "c3": {"title": "Gets free slots + services", "phase": 3, "lane": "Customer (WhatsApp)", "what": "The chat shows free slots and services near the customer's area, each with time, branch, address and a map link. If the preferred branch is full, nearby branches come first. If nothing is free today, it suggests tomorrow's slots.", "example": "\"Midtown is full today. Nearby: North (Northtown) 14:30 or 15:15.\" If all were full: \"Tomorrow: Central 10:00 or 11:30.\"", "rule": "Same search as the front desk (D6). The customer sees times, branches and stylist labels only, never other customers.", "refs": "D6 · US-19 · Day 1 P7 · tomorrow suggestion: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval · from the developer's flowchart (2026-11-19)"}, "c4": {"title": "Taps a slot to book", "phase": 3, "lane": "Customer (WhatsApp)", "what": "The customer taps a slot to book it. No front desk approval: the booking is the customer's decision plus the safety check.", "example": "Karthik taps \"North 14:30\".", "rule": "The tap goes through exactly the same safety check as a front desk booking.", "refs": "v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "chk": {"title": "Same safety check for both doors", "phase": 3, "lane": "Receptionist + Customer (WhatsApp)", "what": "Every booking, from the front desk or WhatsApp, is checked the same way: allowed at that branch, not in the past, branch not closed, whole service inside opening hours, stylist not absent, stylist on shift at that branch, and stylist not booked at ANY branch at that time. Even if two people book the same stylist in the same second, only one booking is saved.", "example": "At 13:52:10 on Thursday, BM-North books ST2 at 14:30 for a walk-in. One second later Karthik taps the same slot on WhatsApp. Only one can win: Karthik's tap is refused, and he is offered other slots.", "rule": "START_IN_PAST · BRANCH_CLOSED · OUTSIDE_BRANCH_HOURS · STAFF_ABSENT · STAFF_NOT_ON_SHIFT_AT_BRANCH · STAFF_CONFLICT. The core rule: a stylist can never be double-booked.", "refs": "PRD §9.2, §10 (two users, same slot), D8 · US-05, US-06, US-07 · AC-01, AC-02"}, "r5": {"title": "Refused, reason shown", "phase": 3, "lane": "Receptionist", "what": "If the check fails at the desk, nothing is saved and the receptionist sees why, then offers another time or stylist.", "example": "403 (not your branch) · START_IN_PAST · BRANCH_CLOSED (\"Diwali\") · OUTSIDE_BRANCH_HOURS · STAFF_ABSENT · STAFF_NOT_ON_SHIFT_AT_BRANCH · STAFF_CONFLICT (with the clashing time).", "rule": "Nothing is saved. Rule errors are 422; conflicts are 409.", "refs": "PRD §12 · AC-01"}, "c5": {"title": "Customer gets other free slots now", "phase": 3, "lane": "Customer (WhatsApp)", "what": "If the slot was taken a moment earlier (or anything else fails), the chat doesn't just say no. It searches again and suggests what is free right now, with time, branch and map location.", "example": "\"Sorry, 14:30 was just taken. Free now: North 15:15 (ST2), South 15:15 (ST3).\"", "rule": "Suggestions come from the same search, so each one would pass the check at that moment.", "refs": "v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "r6": {"title": "Booked", "phase": 3, "lane": "Receptionist", "what": "The appointment is saved as booked, with who created it and a snapshot of the price, and appears on the branch day calendar straight away.", "example": "Karthik: Haircut, ST2, North, 14:30–15:15, created_by R-Central.", "rule": "price_at_booking is copied so later price changes never rewrite old weeks.", "refs": "PRD §7 (Appointment), §8 · US-04 (AC-04.1)"}, "m3": {"title": "Branch manager sees it on the branch calendar", "phase": 3, "lane": "Branch manager", "what": "Every booking, whether it came from the front desk or WhatsApp, appears immediately on that branch's day calendar, so the branch is never surprised by a WhatsApp booking.", "example": "BM-North's calendar shows \"15:15 ST2, Karthik (WhatsApp)\".", "rule": "One calendar, two doors. Receptionists see the same calendar.", "refs": "PRD §14 (Branch day view) · US-22 · WhatsApp label: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "c6": {"title": "Confirmation on WhatsApp", "phase": 3, "lane": "Customer (WhatsApp)", "what": "The customer receives a confirmation with the time, branch, stylist and a map pin to the branch.", "example": "\"Booked: Haircut, today 15:15, North branch with ST2. Map: (link)\".", "rule": "Simulated in the prototype. Real messages need Razeen's approval and a WhatsApp Business account.", "refs": "v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "t3": {"title": "On the stylist's phone", "phase": 3, "lane": "Stylist (phone)", "what": "The booking appears on the stylist's phone page with which branch it is at.", "example": "ST2's phone shows: 15:15 North, Karthik, Haircut.", "rule": "No client phone numbers are shown to stylists, and no other stylist's appointments.", "refs": "PRD §14 (My schedule) · US-20 · phone page: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "r7": {"title": "Moves the booking", "phase": 4, "lane": "Receptionist", "what": "Before the start time, the receptionist moves the booking in one step, not cancel + rebook. The old booking becomes rescheduled, the new one is booked, and they are linked. The new time passes the same safety check; if it fails, the original stays exactly as it was.", "example": "Moving C1 from 11:00 to 11:15 with the same stylist is allowed: the old booking stops blocking before the new one is saved.", "rule": "Not counted as a cancellation in the weekly summary.", "refs": "PRD §8, §10 · US-10 (AC-10.1, AC-10.3)"}, "r8": {"title": "Cancels", "phase": 4, "lane": "Receptionist", "what": "The system stores who cancelled, when and why, and works out whether it was late. Late = a client cancellation less than 24 hours before the start.", "example": "Cancelled 4 hours before → late. Cancelled 3 days before → not late. Salon-initiated → never late.", "rule": "A cancellation is never a delete. Late = client cancels less than 24 hours before (D4). Salon-initiated is never late. After the start time → CANCEL_AFTER_START.", "refs": "PRD §8, D4 · US-09 (AC-09.1–AC-09.3)"}, "r9": {"title": "Marks no-show", "phase": 4, "lane": "Receptionist", "what": "The booking is closed as no_show, a final state. It no longer blocks the stylist's time.", "example": "no_show saved with marked_by BM-Central, marked_at 15:20.", "rule": "Allowed only at or after the start time; too early → TOO_EARLY_FOR_NO_SHOW.", "refs": "PRD §8 · US-11 (AC-11.2)"}, "r10": {"title": "Marks completed", "phase": 4, "lane": "Receptionist", "what": "After the end time, the receptionist (or branch manager) marks the appointment completed. The stylist doesn't change bookings, they write the style note.", "example": "A Haircut 11:00–11:45 can be marked completed from 11:45.", "rule": "Before the end time → TOO_EARLY_TO_COMPLETE (new rule).", "refs": "PRD §8 · US-11 (AC-11.3)"}, "r11": {"title": "Final: never changes", "phase": 4, "lane": "Receptionist", "what": "completed, cancelled, no_show and rescheduled are final. Nothing is ever deleted, so history and reports stay true.", "example": "Cancelling an already-cancelled booking → refused. If two people cancel and mark no-show at the same moment, only one applies.", "rule": "409 INVALID_STATE_TRANSITION · every change writes a history event · no delete endpoints.", "refs": "PRD §8, §10 · AC-04, AC-12 · US-11 (AC-11.4, AC-11.5)"}, "c7": {"title": "Move / cancel on WhatsApp?", "phase": 4, "lane": "Customer (WhatsApp)", "what": "NOT DECIDED. Can a customer move or cancel their own booking in the chat, or must they call the front desk?", "example": "Karthik wants to move 15:15 to 17:00 from home. Can he do it on WhatsApp?", "rule": "If yes, it must follow the same rules as the front desk: one linked move, the same safety check, \"late\" if under 24 h.", "refs": "Open question for Razeen · v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "t4": {"title": "Client has style notes?", "phase": 4, "lane": "Stylist (phone)", "what": "Before starting, the stylist checks whether the client already has style notes, from any branch.", "example": "Karthik has a note from Central (regular). Arun is new, so there is none.", "rule": "Notes follow the client to every branch (D7). Stylists see notes only for clients on their own schedule.", "refs": "PRD §13, D7 · US-18 · v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval · from the developer's flowchart (2026-11-19)"}, "t4r": {"title": "Regular: opens the notes", "phase": 4, "lane": "Stylist (phone)", "what": "For a regular client, the stylist opens the existing notes and photos, even if the last visit was at another branch. This is why a full branch is not a problem: the client's style travels with them.", "example": "Karthik's last cut was at Central by ST1. ST2 at North sees ST1's note and photo and gives the same fade.", "rule": "Stylists see the style record only for clients on their own schedule.", "refs": "PRD §13, D7 · US-18 · photos: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "t4n": {"title": "New: starts new notes", "phase": 4, "lane": "Stylist (phone)", "what": "For a new client there are no notes yet, so the stylist starts a fresh note for them.", "example": "Arun's first visit: ST2 starts a note and fills it in after the cut.", "rule": "One note history per client, shared by all branches.", "refs": "v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval · from the developer's flowchart (2026-11-19)"}, "t5": {"title": "Does the service", "phase": 4, "lane": "Stylist (phone)", "what": "The stylist does the service. When it is finished, the front desk marks the booking completed.", "example": "ST2 gives Karthik the fade, 15:15–16:00.", "rule": "Stylists can't change bookings (PRD permissions).", "refs": "PRD §6 · US-15"}, "t6": {"title": "Writes or updates notes", "phase": 4, "lane": "Stylist (phone)", "what": "After the service, the stylist writes a new note or changes the old one, tagged with the client's ID, and can attach a photo.", "example": "ST2 updates: \"C3: skin fade #1, 3 cm on top, beard line-up\" + photo.", "rule": "Photo only if the client agrees (consent recorded). Prototype uses fake data and sample images only. The PRD currently allows text only, so photos are new.", "refs": "PRD §7 (StyleRecord) · US-18 · photos + client ID: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "t7": {"title": "Notes saved, used at every branch", "phase": 4, "lane": "Stylist (phone)", "what": "The note is saved on the client's single record, so the next stylist at any branch can repeat the look.", "example": "ST1 saves: \"Clipper 2 on sides, 0 at the bottom\".", "rule": "Stylists see notes only for clients on their own schedule. Photos only with consent.", "refs": "PRD §13, D7 · US-18 (AC-18.3) · photos: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "c8": {"title": "Asked for feedback", "phase": 5, "lane": "Customer (WhatsApp)", "what": "Once the booking is marked completed, the customer gets one WhatsApp message asking how it went.", "example": "15:50: \"How was your haircut with ST2 at North? Tap a star.\"", "rule": "Triggered by \"completed\", not by the style note, so feedback is still asked if a stylist forgets to write a note. Sent once per booking. Simulated in the prototype.", "refs": "Day 1 \"after-visit WhatsApp feedback\" (was Later) · v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "c9": {"title": "Taps ★1–5 (one click)", "phase": 5, "lane": "Customer (WhatsApp)", "what": "The customer rates with a single tap. A comment is optional.", "example": "Karthik taps ★★★★★ and adds \"Great fade\".", "rule": "Only the customer's own words, no pre-written reviews. Never made public without their separate consent; nothing posted to Google for them.", "refs": "Day 2 scope doc (after-visit feedback row) · v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "c10": {"title": "Gets a \"Thank you\" message", "phase": 5, "lane": "Customer (WhatsApp)", "what": "After rating, the customer gets a short thank-you message. Nothing else is sent.", "example": "\"Thanks, Karthik! See you next time.\"", "rule": "No marketing messages (marketing is out of scope).", "refs": "v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval · from the developer's flowchart (2026-11-19)"}, "t8": {"title": "Stylist sees own ratings", "phase": 5, "lane": "Stylist (phone)", "what": "On their phone page, a stylist sees the ratings for their own services only.", "example": "ST2 sees an average of 4.8 this month.", "rule": "Stylists never see other stylists' ratings.", "refs": "v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "m5": {"title": "Branch manager sees branch ratings", "phase": 5, "lane": "Branch manager", "what": "The branch manager sees ratings for their own branch, per stylist, to spot problems early.", "example": "BM-North sees North at 4.6 this week, ST2 at 4.8.", "rule": "Own branch only, like everything else a manager sees.", "refs": "v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "o5": {"title": "Adds a closure", "phase": 6, "lane": "Owner", "what": "The owner adds a closure after some bookings already exist on those days.", "example": "Central closes for Diwali next Tuesday; 2 bookings already exist that day.", "rule": "The closure saves; the 2 bookings stay booked and appear under Needs action.", "refs": "PRD §9.3, D5 · US-12"}, "m6": {"title": "Records stylist absence", "phase": 6, "lane": "Branch manager", "what": "The branch manager marks a stylist absent for whole days (for example, sick).", "example": "Friday 08:30: ST1 calls in sick with 3 bookings today.", "rule": "An absence applies at every branch the stylist works at.", "refs": "PRD §7 (Absence), §9.3 · US-13"}, "m7": {"title": "Needs action list", "phase": 6, "lane": "Branch manager", "what": "Existing bookings are never cancelled automatically, because the MVP doesn't message clients. Instead they appear on a Needs action list so a person contacts the client.", "example": "ST1's 3 bookings and Central's 2 Diwali bookings appear on the list with the reason.", "rule": "Needs action is worked out fresh from current data each time (not stored), so it can't get out of date.", "refs": "PRD §8, D5 · AC-06 · US-12, US-13"}, "c11": {"title": "Those times disappear from WhatsApp", "phase": 6, "lane": "Customer (WhatsApp)", "what": "Once a closure or absence is added, those times are no longer offered, on WhatsApp or at the front desk. Trying to book them anyway is refused.", "example": "Central is closed for Diwali, so the chat suggests North and South instead.", "rule": "BRANCH_CLOSED · STAFF_ABSENT. Existing bookings are not cancelled automatically (D5).", "refs": "D5 · PRD §9.3 · WhatsApp part: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "r12": {"title": "Works the list", "phase": 6, "lane": "Receptionist", "what": "The manager or receptionist resolves each item: move the booking, give it to another stylist on shift, or cancel it as salon-initiated.", "example": "BM-Central gives one of ST1's bookings to ST2 (on shift at Central) and cancels the other two.", "rule": "Giving a booking to another stylist is a move with reason salon_initiated. Salon-initiated cancellations are never counted as client late cancellations.", "refs": "PRD §8 · US-13 (AC-13.2, AC-13.3)"}, "o6": {"title": "Reviews Monday summary", "phase": 7, "lane": "Owner", "what": "The owner reads one honest page per branch. Booked value is shown as \"Booked value (not collected)\" because the system doesn't know what was actually paid.", "example": "Note on screen: \"Booked value is not money received. Check your billing tool for collections.\"", "rule": "No label, field or column may say \"revenue\". Branch managers see their own branches only (OQ-4). v2 adds the average review rating per branch and stylist.", "refs": "PRD §14, K5 · AC-07, AC-10 · US-21 · ratings: v2 draft (developer's answers, 2026-11-18) · not in the PRD yet · needs Razeen's approval"}, "m8": {"title": "Sees own branch summary", "phase": 7, "lane": "Branch manager", "what": "For each branch and week (Monday to Sunday, branch time): still booked, completed, no-show, rescheduled, and cancellations split into late / not late / salon-initiated.", "example": "Central this week: 6 completed, 2 cancelled late, 1 not late, 2 salon-initiated, 1 no-show, 3 rescheduled, 1 still booked.", "rule": "The seeded week must match a hand-calculated table cell for cell. Branch managers see their own branches only (OQ-4).", "refs": "PRD §14 (Weekly summary) · AC-07 · US-21"}}, "story": [["c1", "Thursday 13:50, at home. Karthik opens the salon's WhatsApp chat: \"Haircut today, Midtown\"."], ["c2", "The chat checks his number."], ["c2r", "He is a regular (client C3), so it greets him by name."], ["c3", "Central (Midtown) is full until 17:00, so nearby branches come first: North has ST2 free at 14:30 and 15:15."], ["c4", "He taps North 14:30. No front desk approval is needed."], ["chk", "But one second earlier, BM-North booked ST2 at 14:30 for a walk-in. The safety check sees ST2 is already taken. No double booking."], ["c5", "Instead of a dead end, the chat suggests what is free now: North 15:15 (ST2) or South 15:15 (ST3)."], ["c4", "Karthik taps North 15:15."], ["chk", "This time everything passes: North is open, ST2 is on shift, not absent, and free at every branch."], ["c6", "Karthik gets the confirmation with a map pin to North."], ["m3", "BM-North sees it straight away on North's calendar, marked as a WhatsApp booking."], ["t3", "ST2's phone shows the booking at North."], ["t4", "Before he arrives, ST2 checks for style notes."], ["t4r", "Karthik is a regular: ST2 opens the note and photo from his last cut at Central."], ["t5", "ST2 gives him the same fade."], ["r10", "At 16:00 BM-North marks the booking completed."], ["t6", "ST2 updates the style note with a photo (Karthik agreed)."], ["t7", "The note is saved and follows Karthik to every branch."], ["c8", "Because the booking is completed, WhatsApp asks how it went."], ["c9", "Karthik taps five stars. One click."], ["c10", "He gets a thank-you message."], ["o6", "On Monday, the owner sees one more completed haircut at North and the rating. A customer who would have gone elsewhere was kept by a nearby branch."]], "phases": {"1": "Set up", "2": "Who sees what", "3": "Book (2 doors)", "4": "The visit", "5": "Review", "6": "Salon changes", "7": "Weekly summary"}};
+const D = DATA.details, STORY = DATA.story;
+const wrap = document.getElementById('wrap'), chart = document.getElementById('chart');
+const panelBody = document.getElementById('panelBody');
+const BASE_W = chart.viewBox.baseVal.width;
+let zoom = 1, step = -1;
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+const HOWTO = `<div class="chips"><span class="chip">How to use</span></div>
+<h2>Explain the system one box at a time</h2>
+<ol class="howto">
+<li><b>Click any box</b> to see what happens, a salon example, the rule or error code, and where it is written in the PRD.</li>
+<li><b>Karthik on WhatsApp</b> follows one customer from a message at home, through a full branch and a slot taken a second earlier, to a booking at a nearby branch, a style note and a one-click review. Use Next / Back or the arrow keys.</li>
+<li><b>Phase buttons</b> jump to a part of the flow when someone asks a question.</li>
+<li>Columns show <b>who</b> does each step: owner, branch manager, receptionist, customer on WhatsApp, stylist on their phone. The receptionist and WhatsApp are <b>two doors</b> that share one search and <b>one safety check</b>.</li>
+</ol>
+<div class="sec"><h3>Colours</h3><p>Grey: someone does something · Purple: safety check · Teal: done / saved · Coral: refused / blocked · Amber: needs action or a suggestion · Dashed: not decided yet</p></div>
+<p class="disclaimer"><b>Draft for discussion with Razeen.</b> Steps marked "v2 draft" come from the developer's answers of 2026-11-18 and are not in the PRD yet. WhatsApp is simulated: no real messages are sent. This is not the salon software. All people, branches and clients are fictional.</p>`;
+
+function showHowto(){ panelBody.innerHTML = HOWTO; }
+function select(id, storyText){
+  const d = D[id]; if(!d) return;
+  document.querySelectorAll('.node.sel').forEach(n=>n.classList.remove('sel'));
+  const g = chart.querySelector(`.node[data-id="${id}"]`); g.classList.add('sel');
+  panelBody.innerHTML = `<button class="close" id="closeBtn" aria-label="Close details">&times;</button>
+  <div class="chips"><span class="chip">Phase ${d.phase} · ${esc(DATA.phases[d.phase])}</span><span class="chip">${esc(d.lane)}</span></div>
+  <h2>${esc(d.title)}</h2>
+  ${storyText ? `<div class="storytext">${esc(storyText)}</div>` : ''}
+  <div class="sec"><h3>What happens</h3><p>${esc(d.what)}</p></div>
+  <div class="sec"><h3>Salon example</h3><p>${esc(d.example)}</p></div>
+  <div class="sec rule"><h3>Rule / error code</h3><p>${esc(d.rule)}</p></div>
+  <div class="sec"><h3>Where it is written</h3><p>${esc(d.refs)}</p></div>`;
+  const cb = document.getElementById('closeBtn'); if(cb) cb.onclick = closePanel;
+  document.body.classList.add('open');
+  scrollToEl(g);
+}
+function closePanel(){ document.body.classList.remove('open'); document.querySelectorAll('.node.sel').forEach(n=>n.classList.remove('sel')); if(step<0) showHowto(); }
+function scrollToEl(el, top){
+  const r = el.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+  const narrow = window.innerWidth < 900;
+  const y = wrap.scrollTop + r.top - w.top - (top ? 8 : (narrow ? Math.min(60, wrap.clientHeight*0.12) : (wrap.clientHeight/2 - r.height/2)));
+  const x = wrap.scrollLeft + r.left - w.left - (wrap.clientWidth/2 - r.width/2);
+  wrap.scrollTo({top: Math.max(0,y), left: Math.max(0,x), behavior: 'smooth'});
+}
+function setZoom(z){ zoom = Math.min(2, Math.max(0.3, z)); chart.style.width = (BASE_W*zoom) + 'px'; }
+function fit(){ const avail = wrap.clientWidth - 26; let z = avail / BASE_W; if (window.innerWidth < 900) z = Math.max(z, 0.62); setZoom(z); }
+
+// phases
+const ph = document.getElementById('phases');
+Object.entries(DATA.phases).forEach(([n, name]) => {
+  const b = document.createElement('button'); b.innerHTML = `<span class="num">${n}</span>${esc(name)}`;
+  b.onclick = () => scrollToEl(document.getElementById('phase-' + n), true); ph.appendChild(b);
+});
+// nodes
+chart.querySelectorAll('.node').forEach(g => {
+  g.addEventListener('click', () => { if(step>=0) exitStory(); select(g.dataset.id); });
+  g.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); g.click(); } });
+});
+// story
+function goStep(i){
+  step = Math.max(0, Math.min(STORY.length-1, i));
+  document.body.classList.add('story');
+  chart.querySelectorAll('.node').forEach(n => n.classList.remove('done'));
+  STORY.slice(0, step+1).forEach(([id]) => chart.querySelector(`.node[data-id="${id}"]`).classList.add('done'));
+  document.getElementById('count').textContent = `Step ${step+1} of ${STORY.length}`;
+  document.getElementById('prev').disabled = step === 0;
+  document.getElementById('next').disabled = step === STORY.length-1;
+  select(STORY[step][0], STORY[step][1]);
+}
+function exitStory(){ step = -1; document.body.classList.remove('story'); chart.querySelectorAll('.node').forEach(n=>n.classList.remove('done')); }
+document.getElementById('storyStart').onclick = () => goStep(0);
+document.getElementById('next').onclick = () => goStep(step+1);
+document.getElementById('prev').onclick = () => goStep(step-1);
+document.getElementById('exit').onclick = () => { exitStory(); closePanel(); showHowto(); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if(step>=0) exitStory(); closePanel(); showHowto(); }
+  if (step >= 0 && e.key === 'ArrowRight') goStep(step+1);
+  if (step >= 0 && e.key === 'ArrowLeft') goStep(step-1);
+});
+document.getElementById('zin').onclick = () => setZoom(zoom*1.2);
+document.getElementById('zout').onclick = () => setZoom(zoom/1.2);
+document.getElementById('zfit').onclick = fit;
+window.addEventListener('resize', () => { if (Math.abs(chart.getBoundingClientRect().width - (wrap.clientWidth-26)) > 40 && window.innerWidth >= 900) fit(); });
+showHowto(); fit();
+</script>
+</body>
+</html>

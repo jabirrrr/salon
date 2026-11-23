@@ -1,0 +1,25 @@
+PostgreSQL install check — run by the developer on 2026-11-20 in Windows PowerShell, pasted in chat.
+(Passwords were typed at the prompts and do not appear here.)
+
+PS C:\WINDOWS\System32> psql --version
+psql (PostgreSQL) 19.0
+PS C:\WINDOWS\System32> psql -U postgres -c "SELECT version();"
+Password for user postgres:
+
+                                 version
+-------------------------------------------------------------------------
+ PostgreSQL 19.0 on x86_64-windows, compiled by msvc-19.44.35230, 64-bit
+(1 row)
+
+
+PS C:\WINDOWS\System32> createdb -U postgres salon_dev
+Password:
+
+PS C:\WINDOWS\System32> createdb -U postgres salon_test
+Password:
+
+PS C:\WINDOWS\System32> psql -U postgres -d salon_dev -c "CREATE EXTENSION IF NOT EXISTS btree_gist;"
+Password for user postgres:
+
+CREATE EXTENSION
+PS C:\WINDOWS\System32>

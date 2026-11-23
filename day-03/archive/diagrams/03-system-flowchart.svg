@@ -1,0 +1,279 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1510" height="2454" viewBox="0 -40 1510 2454" role="img">
+<title>How the multi-branch salon booking system works</title>
+<desc>Swimlane flowchart in six phases: setting up the salon, signing in with access checks, booking an appointment with client lookup, cross-branch search, seven safety checks and a database guard, what happens to each booking (reschedule, cancel, no-show, complete), salon changes that go to a Needs action list, and the weekly summary for the owner.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="-40" width="1510" height="2454" fill="#FFFFFF"/>
+<text x="20" y="-12" font-family="Segoe UI,Arial,sans-serif" font-size="22" font-weight="700" fill="#0F4F4A">How the salon booking system works</text>
+<text x="1490" y="-12" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" fill="#5F5E5A">Multi-Branch Salon Management MVP · end-to-end flow by role</text>
+<rect x="10" y="74" width="1490" height="430" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="260.0" r="13" fill="#0F6E56"/><text x="65" y="260.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">1</text>
+<text x="65" y="290.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Set up the salon</text>
+<text x="65" y="308.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">(once)</text>
+<rect x="10" y="514" width="1490" height="190" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="571.0" r="13" fill="#0F6E56"/><text x="65" y="571.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">2</text>
+<text x="65" y="601.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Sign in &amp;</text>
+<text x="65" y="619.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">access check</text>
+<text x="65" y="637.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">(every request)</text>
+<rect x="10" y="714" width="1490" height="680" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="1025.0" r="13" fill="#0F6E56"/><text x="65" y="1025.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">3</text>
+<text x="65" y="1055.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Book an</text>
+<text x="65" y="1073.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">appointment</text>
+<rect x="10" y="1404" width="1490" height="490" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="1611.0" r="13" fill="#0F6E56"/><text x="65" y="1611.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">4</text>
+<text x="65" y="1641.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">After booking:</text>
+<text x="65" y="1659.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">each booking ends</text>
+<text x="65" y="1677.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">in one final state</text>
+<rect x="10" y="1904" width="1490" height="280" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="2006.0" r="13" fill="#0F6E56"/><text x="65" y="2006.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">5</text>
+<text x="65" y="2036.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Salon changes</text>
+<text x="65" y="2054.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">(closure or</text>
+<text x="65" y="2072.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">stylist absent)</text>
+<rect x="10" y="2194" width="1490" height="150" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="2240.0" r="13" fill="#0F6E56"/><text x="65" y="2240.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">6</text>
+<text x="65" y="2270.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Weekly</text>
+<text x="65" y="2288.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">summary</text>
+<line x1="395" y1="58" x2="395" y2="2354" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="130" y="20" width="260" height="36" rx="6" fill="#0F4F4A"/>
+<text x="260.0" y="38" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Owner</text>
+<line x1="705" y1="58" x2="705" y2="2354" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="400" y="20" width="300" height="36" rx="6" fill="#0F4F4A"/>
+<text x="550.0" y="31" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Front desk</text>
+<text x="550.0" y="45" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="400" fill="#FFFFFF">(receptionist / branch manager)</text>
+<line x1="985" y1="58" x2="985" y2="2354" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="710" y="20" width="270" height="36" rx="6" fill="#0F4F4A"/>
+<text x="845.0" y="31" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">System</text>
+<text x="845.0" y="45" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="400" fill="#FFFFFF">(rules &amp; database)</text>
+<line x1="1255" y1="58" x2="1255" y2="2354" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="990" y="20" width="260" height="36" rx="6" fill="#0F4F4A"/>
+<text x="1120.0" y="31" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Rejected</text>
+<text x="1120.0" y="45" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="400" fill="#FFFFFF">(nothing saved)</text>
+
+<rect x="1260" y="20" width="240" height="36" rx="6" fill="#0F4F4A"/>
+<text x="1380.0" y="38" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Stylist</text>
+<rect x="140.0" y="81.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="260" y="98" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Create organization &amp; branches</text>
+<text x="260" y="114" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">weekly hours per day · timezone</text>
+<text x="260" y="130" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">area names for search</text>
+<rect x="140.0" y="174.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="260" y="191" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Add closures / holidays</text>
+<text x="260" y="207" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">per branch, e.g. Diwali</text>
+<rect x="140.0" y="249.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="260" y="266" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Add services</text>
+<text x="260" y="282" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">duration · buffer · price</text>
+<rect x="140.0" y="321.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="260" y="338" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Invite staff</text>
+<text x="260" y="354" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">one role + assigned branches</text>
+<text x="260" y="370" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(no branches = no access)</text>
+<rect x="420.0" y="406.0" width="260" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="423" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Set weekly shifts</text>
+<text x="550" y="439" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">per stylist, per branch</text>
+<text x="550" y="455" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(owner or branch manager)</text>
+<rect x="720.0" y="406.0" width="250" height="66" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="423" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Shift inside branch hours,</text>
+<text x="845" y="439" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">and no overlap with a shift</text>
+<text x="845" y="455" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">at another branch?</text>
+<rect x="1000.0" y="414.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="431" text-anchor="middle" dominant-baseline="central" font-family="Consolas,Courier New,monospace" font-size="13" font-weight="600" fill="#712B13">SHIFT_OUTSIDE_BRANCH_HOURS</text>
+<text x="1120" y="447" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">or SHIFT_OVERLAP</text>
+<rect x="1270.0" y="406.0" width="220" height="66" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1380" y="423" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Shift saved</text>
+<text x="1380" y="439" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">stylist can be booked</text>
+<text x="1380" y="455" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">only inside it</text>
+<path d="M260 147.0 L260 172.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M260 224.0 L260 247.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M260 299.0 L260 319.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M260 387.0 L260 396.5 L550 396.5 L550 404.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M680.0 439 L718.0 439" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 439 L998.0 439" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="433" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M845 472.0 L845 488.0 L1380 488.0 L1380 474.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="851" y="485.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes</text>
+<rect x="420.0" y="534.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="551" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Staff member signs in</text>
+<text x="550" y="567" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">owner · manager · receptionist · stylist</text>
+<rect x="720.0" y="534.0" width="250" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="845" y="551" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Session stores</text>
+<text x="845" y="567" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">organization + role + branches</text>
+<rect x="720.0" y="624.0" width="250" height="50" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="641" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Allowed for this role</text>
+<text x="845" y="657" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">and this branch?</text>
+<rect x="1000.0" y="624.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="641" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">403 own salon · 404 other salon</text>
+<text x="1120" y="657" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">attempt logged; no data shown</text>
+<path d="M680.0 559 L718.0 559" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M845 584.0 L845 622.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 649 L998.0 649" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="643" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<text x="712.0" y="653" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes → continue</text>
+<rect x="420.0" y="739.0" width="260" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="759" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Client phones or walks in</text>
+<rect x="420.0" y="806.0" width="260" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="823" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Find client by phone</text>
+<text x="550" y="839" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">one record per phone,</text>
+<text x="550" y="855" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">shared by all branches</text>
+<rect x="720.0" y="814.0" width="250" height="50" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="831" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">New client: phone already</text>
+<text x="845" y="847" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">in this salon?</text>
+<rect x="1000.0" y="814.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="831" text-anchor="middle" dominant-baseline="central" font-family="Consolas,Courier New,monospace" font-size="13" font-weight="600" fill="#712B13">DUPLICATE_PHONE</text>
+<text x="1120" y="847" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">existing client offered instead</text>
+<rect x="420.0" y="909.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="926" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Choose service, stylist,</text>
+<text x="550" y="942" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">start time</text>
+<rect x="420.0" y="999.0" width="260" height="40" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="550" y="1019" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Free slot at this branch?</text>
+<rect x="420.0" y="1076.0" width="260" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1093" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Search other branches</text>
+<text x="550" y="1109" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">by service + typed area</text>
+<text x="550" y="1125" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">free/busy only (no client data)</text>
+<rect x="420.0" y="1179.0" width="260" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1199" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Submit booking</text>
+<rect x="720.0" y="1147.0" width="250" height="104" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="1175" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">7 safety checks, in order</text>
+<text x="845" y="1191" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">access · not in past · not closed</text>
+<text x="845" y="1207" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">hours · not absent · on shift</text>
+<text x="845" y="1223" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">no overlap at any branch</text>
+<rect x="1000.0" y="1147.0" width="240" height="104" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1167" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Rejected with the reason</text>
+<text x="1120" y="1183" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">403 · START_IN_PAST · BRANCH_CLOSED</text>
+<text x="1120" y="1199" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">OUTSIDE_BRANCH_HOURS · STAFF_ABSENT</text>
+<text x="1120" y="1215" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">STAFF_NOT_ON_SHIFT_AT_BRANCH</text>
+<text x="1120" y="1231" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">STAFF_CONFLICT</text>
+<rect x="720.0" y="1289.0" width="250" height="50" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="1306" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Database: overlapping</text>
+<text x="845" y="1322" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">active booking? (final guard)</text>
+<rect x="1000.0" y="1289.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1306" text-anchor="middle" dominant-baseline="central" font-family="Consolas,Courier New,monospace" font-size="13" font-weight="600" fill="#712B13">409 STAFF_CONFLICT</text>
+<text x="1120" y="1322" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">same-second clash; rolled back</text>
+<rect x="720.0" y="1358.0" width="250" height="36" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="845" y="1376" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Saved as booked</text>
+<rect x="1270.0" y="1351.0" width="220" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1380" y="1368" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Appears on My schedule</text>
+<text x="1380" y="1384" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">all branches · no client phone</text>
+<path d="M550 779.0 L550 804.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M680.0 839 L718.0 839" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="685.0" y="833" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">new</text>
+<path d="M970.0 839 L998.0 839" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="833" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes</text>
+<path d="M845 864.0 L845 878.0 L710.0 878.0 L710.0 934 L682.0 934" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="851" y="876.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no → create</text>
+<path d="M550 872.0 L550 907.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="556" y="885.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">found</text>
+<path d="M550 959.0 L550 997.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M550 1039.0 L550 1074.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="556" y="1052.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no (branch full)</text>
+<path d="M420.0 1019 L406.0 1019 L406.0 1199 L418.0 1199" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="382.0" y="1059" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes</text>
+<path d="M550 1142.0 L550 1177.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="556" y="1155.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">pick a slot</text>
+<path d="M680.0 1199 L718.0 1199" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1199 L998.0 1199" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="1193" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M845 1251.0 L845 1287.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="851" y="1264.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">all pass</text>
+<path d="M970.0 1314 L998.0 1314" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="1308" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes</text>
+<path d="M845 1339.0 L845 1356.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="851" y="1352.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M970.0 1376 L1268.0 1376" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="712.0" y="1380" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">also on the branch day calendar</text>
+<rect x="420.0" y="1424.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1441" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Client wants another time</text>
+<text x="550" y="1457" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(before start)</text>
+<rect x="720.0" y="1416.0" width="250" height="66" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="1433" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">rescheduled → new booked</text>
+<text x="845" y="1449" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">same checks · one transaction</text>
+<text x="845" y="1465" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">old and new linked</text>
+<rect x="1000.0" y="1424.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1441" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Check fails:</text>
+<text x="1120" y="1457" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">original booking unchanged</text>
+<rect x="420.0" y="1514.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1531" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Client cancels</text>
+<text x="550" y="1547" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(before start)</text>
+<rect x="720.0" y="1506.0" width="250" height="66" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="845" y="1523" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">cancelled</text>
+<text x="845" y="1539" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">who · when · reason</text>
+<text x="845" y="1555" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">late if under 24 h (client only)</text>
+<rect x="1000.0" y="1514.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1531" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">After start time:</text>
+<text x="1120" y="1547" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">CANCEL_AFTER_START</text>
+<rect x="420.0" y="1609.0" width="260" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1629" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Client doesn't arrive</text>
+<rect x="720.0" y="1604.0" width="250" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="845" y="1621" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">no_show</text>
+<text x="845" y="1637" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">only at or after start · who + when</text>
+<rect x="1000.0" y="1604.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1621" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Too early:</text>
+<text x="1120" y="1637" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">TOO_EARLY_FOR_NO_SHOW</text>
+<rect x="1270.0" y="1684.0" width="220" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1380" y="1701" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Does the service</text>
+<text x="1380" y="1717" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">sees client's style record</text>
+<rect x="420.0" y="1759.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1776" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Mark completed</text>
+<text x="550" y="1792" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(at or after end time)</text>
+<rect x="720.0" y="1759.0" width="250" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="845" y="1776" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">completed</text>
+<text x="845" y="1792" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">who + when</text>
+<rect x="1270.0" y="1751.0" width="220" height="66" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1380" y="1768" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Updates style record</text>
+<text x="1380" y="1784" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">text; follows client to</text>
+<text x="1380" y="1800" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">any branch</text>
+<rect x="720.0" y="1839.0" width="250" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="845" y="1856" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Final states never change</text>
+<text x="845" y="1872" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">nothing is ever deleted</text>
+<path d="M680.0 1449 L718.0 1449" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1449 L998.0 1449" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="1443" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M680.0 1539 L718.0 1539" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1539 L998.0 1539" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="1533" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M680.0 1629 L718.0 1629" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1629 L998.0 1629" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="1623" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M1380 1734.0 L1380 1748.0 L550 1748.0 L550 1757.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1100" y="1743.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">service finished</text>
+<path d="M680.0 1784 L718.0 1784" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1784 L1268.0 1784" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="980.0" y="1868" font-family="Consolas,Courier New,monospace" font-size="11.5" font-weight="600" fill="#712B13">any change → INVALID_STATE_TRANSITION</text>
+<rect x="140.0" y="1929.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="260" y="1946" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Add a closure</text>
+<text x="260" y="1962" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">e.g. Central closed for Diwali</text>
+<rect x="420.0" y="2004.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="2021" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Record stylist absence</text>
+<text x="550" y="2037" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">e.g. sick today (branch manager)</text>
+<rect x="720.0" y="1954.0" width="250" height="70" rx="8" fill="#FDF3DC" stroke="#9A6B12" stroke-width="1"/>
+<text x="845" y="1973" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#6B4A0C">No automatic cancelling</text>
+<text x="845" y="1989" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">affected bookings stay booked</text>
+<text x="845" y="2005" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">and go to the Needs action list</text>
+<rect x="1000.0" y="1964.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1981" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">New bookings in that time blocked</text>
+<text x="1120" y="1997" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">BRANCH_CLOSED · STAFF_ABSENT</text>
+<rect x="420.0" y="2096.0" width="260" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="2113" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Work the Needs action list</text>
+<text x="550" y="2129" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">move / give to another stylist,</text>
+<text x="550" y="2145" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">or cancel as salon-initiated</text>
+<rect x="720.0" y="2104.0" width="250" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="845" y="2121" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Salon-initiated changes</text>
+<text x="845" y="2137" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">never counted as client late cancels</text>
+<path d="M380.0 1954 L690 1954 L690 1979 L718.0 1979" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M680.0 2029 L700.0 2029 L700.0 1989 L718.0 1989" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1989 L998.0 1989" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M845 2024.0 L845 2042.0 L720.0 2042.0 L720.0 2082.0 L550 2082.0 L550 2094.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M680.0 2129 L718.0 2129" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="720.0" y="2234.0" width="250" height="70" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="845" y="2253" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Weekly summary per branch</text>
+<text x="845" y="2269" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">booked · completed · no-show · rescheduled</text>
+<text x="845" y="2285" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">cancelled: late / not late / salon</text>
+<rect x="140.0" y="2234.0" width="240" height="70" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="260" y="2253" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Owner reviews Monday numbers</text>
+<text x="260" y="2269" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">"Booked value (not collected)"</text>
+<text x="260" y="2285" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">never called revenue</text>
+<path d="M720.0 2269 L382.0 2269" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="20" y="2384" font-family="Segoe UI,Arial,sans-serif" font-size="12" font-weight="600" fill="#2C2C2A">Key:</text>
+<rect x="60" y="2370" width="22" height="18" rx="4" fill="#F1EFE8" stroke="#5F5E5A"/><text x="88" y="2383" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">person does something</text>
+<rect x="254.4" y="2370" width="22" height="18" rx="4" fill="#EEEDFE" stroke="#534AB7"/><text x="282.4" y="2383" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">system check / decision</text>
+<rect x="461.6" y="2370" width="22" height="18" rx="4" fill="#E1F5EE" stroke="#0F6E56"/><text x="489.6" y="2383" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">saved / success</text>
+<rect x="617.6" y="2370" width="22" height="18" rx="4" fill="#FAECE7" stroke="#993C1D"/><text x="645.6" y="2383" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">rejected or lost booking</text>
+<rect x="831.2" y="2370" width="22" height="18" rx="4" fill="#FDF3DC" stroke="#9A6B12"/><text x="859.2" y="2383" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">needs a person to act</text>
+<text x="1490" y="2384" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#5F5E5A">Source: PRD SALON-PRD-001 §5–§14 · all names fictional</text>
+</svg>

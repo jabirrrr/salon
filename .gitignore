@@ -1,0 +1,17 @@
+# Dependencies and builds
+node_modules/
+dist/
+coverage/
+.vercel/
+
+# Secrets: never commit (database password, session secret, Meta keys)
+.env
+.env.*
+!.env.example
+
+# Local tool settings and old backups
+.claude/
+**/backup/
+*.log
+.DS_Store
+Thumbs.db

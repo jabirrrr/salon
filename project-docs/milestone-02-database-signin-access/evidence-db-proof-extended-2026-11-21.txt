@@ -1,0 +1,105 @@
+Extended database proof (db-proof.sql with T7-T9, audit S7) — run by the developer on 2026-11-21 against salon_test (PostgreSQL 19), pasted in chat.
+Result: T1-T4, T6, T7, T8a-c and T9 behaved exactly as expected; final table has the expected 5 rows. Times in DETAIL lines are UTC (06:30 UTC = 12:00 IST).
+
+PS E:\webverse files\claude\salon> psql -U postgres -d salon_test -f "E:\webverse files\claude\salon\project-docs\milestone-02\db-proof.sql"
+Password for user postgres:
+
+Pager usage is off.
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:11: NOTICE:  42710: extension "btree_gist" already exists, skipping
+LOCATION:  CreateExtension, extension.c:2305
+CREATE EXTENSION
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:12: NOTICE:  00000: drop cascades to 5 other objects
+DETAIL:  drop cascades to table proof.orgs
+drop cascades to table proof.branches
+drop cascades to table proof.staff
+drop cascades to table proof.customers
+drop cascades to table proof.appointments
+LOCATION:  reportDependentObjects, dependency.c:1187
+DROP SCHEMA
+CREATE SCHEMA
+SET
+SET
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+ALTER TABLE
+ALTER TABLE
+INSERT 0 2
+INSERT 0 2
+INSERT 0 2
+INSERT 0 4
+
+=== T1a: ST2 books Ravi 14:30-15:15 (Thu 26 Nov, IST).  EXPECT: INSERT 0 1
+INSERT 0 1
+
+=== T1b: ST2 again 15:00-15:45 for Karthik (overlaps 14:30-15:15).  EXPECT: ERROR 23P01 ... no_stylist_overlap
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:59: ERROR:  23P01: conflicting key value violates exclusion constraint "no_stylist_overlap"
+DETAIL:  Key (staff_id, tstzrange(start_at, block_end_at, '[)'::text))=(st2, ["2026-11-26 09:30:00+00","2026-11-26 10:15:00+00")) conflicts with existing key (staff_id, tstzrange(start_at, block_end_at, '[)'::text))=(st2, ["2026-11-26 09:00:00+00","2026-11-26 09:45:00+00")).
+SCHEMA NAME:  proof
+TABLE NAME:  appointments
+CONSTRAINT NAME:  no_stylist_overlap
+LOCATION:  check_exclusion_or_unique_constraint, execIndexing.c:964
+
+=== T2: ST2 15:15-16:00 for Karthik, right after 15:15 (back-to-back).  EXPECT: INSERT 0 1
+INSERT 0 1
+
+=== T3: a Demo Salon booking pointing at Other Salon's branch X-Main.  EXPECT: ERROR 23503 (foreign key)
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:69: ERROR:  23503: insert or update on table "appointments" violates foreign key constraint "appointments_org_id_branch_id_fkey"
+DETAIL:  Key (org_id, branch_id)=(demo, xmain) is not present in table "branches".
+SCHEMA NAME:  proof
+TABLE NAME:  appointments
+CONSTRAINT NAME:  appointments_org_id_branch_id_fkey
+LOCATION:  ri_ReportViolation, ri_triggers.c:3589
+
+=== T4a: cancel Ravi's 14:30 booking.  EXPECT: UPDATE 1
+UPDATE 1
+=== T4b: now book Asha with ST2 at 14:30-15:15 (the freed time).  EXPECT: INSERT 0 1
+INSERT 0 1
+
+=== T6: Karthik (already with ST2 15:15-16:00) also booked with ST1 15:30-16:15.  EXPECT: ERROR 23P01 ... no_customer_overlap
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:81: ERROR:  23P01: conflicting key value violates exclusion constraint "no_customer_overlap"
+DETAIL:  Key (customer_id, tstzrange(start_at, end_at, '[)'::text))=(c3, ["2026-11-26 10:00:00+00","2026-11-26 10:45:00+00")) conflicts with existing key (customer_id, tstzrange(start_at, end_at, '[)'::text))=(c3, ["2026-11-26 09:45:00+00","2026-11-26 10:30:00+00")).
+SCHEMA NAME:  proof
+TABLE NAME:  appointments
+CONSTRAINT NAME:  no_customer_overlap
+LOCATION:  check_exclusion_or_unique_constraint, execIndexing.c:964
+
+=== T7 (added after the audit, S7): a booking that ends before it starts.  EXPECT: ERROR 23514 (check constraint)
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:86: ERROR:  23514: new row for relation "appointments" violates check constraint "appointments_check"
+DETAIL:  Failing row contains (a7, demo, north, st1, c2, 2026-11-27 06:30:00+00, 2026-11-27 05:30:00+00, 2026-11-27 05:30:00+00, booked).
+SCHEMA NAME:  proof
+TABLE NAME:  appointments
+CONSTRAINT NAME:  appointments_check
+LOCATION:  ExecConstraints, execMain.c:2108
+
+=== T8a: ST1 books Ravi 12:00-12:45 with a 15-minute buffer (stylist busy until 13:00).  EXPECT: INSERT 0 1
+INSERT 0 1
+=== T8b: ST1 at 12:45 for Asha (inside the buffer).  EXPECT: ERROR 23P01 ... no_stylist_overlap
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:94: ERROR:  23P01: conflicting key value violates exclusion constraint "no_stylist_overlap"
+DETAIL:  Key (staff_id, tstzrange(start_at, block_end_at, '[)'::text))=(st1, ["2026-11-27 07:15:00+00","2026-11-27 08:00:00+00")) conflicts with existing key (staff_id, tstzrange(start_at, block_end_at, '[)'::text))=(st1, ["2026-11-27 06:30:00+00","2026-11-27 07:30:00+00")).
+SCHEMA NAME:  proof
+TABLE NAME:  appointments
+CONSTRAINT NAME:  no_stylist_overlap
+LOCATION:  check_exclusion_or_unique_constraint, execIndexing.c:964
+=== T8c: Ravi with ST2 at 12:45 (the buffer is the stylist's, not the customer's).  EXPECT: INSERT 0 1
+INSERT 0 1
+
+=== T9: a Demo Salon booking for Other Salon's customer X-C1.  EXPECT: ERROR 23503 (foreign key)
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:102: ERROR:  23503: insert or update on table "appointments" violates foreign key constraint "appointments_org_id_customer_id_fkey"
+DETAIL:  Key (org_id, customer_id)=(demo, xc1) is not present in table "customers".
+SCHEMA NAME:  proof
+TABLE NAME:  appointments
+CONSTRAINT NAME:  appointments_org_id_customer_id_fkey
+LOCATION:  ri_ReportViolation, ri_triggers.c:3589
+
+=== Final table.  EXPECT 5 rows: a1 cancelled; a3, a5, a8, a10 booked (a2, a4, a6, a7, a9, a11 were refused)
+ id  | stylist | customer | starts | ends  |  status
+-----+---------+----------+--------+-------+-----------
+ a1  | st2     | c2       | 14:30  | 15:15 | cancelled
+ a5  | st2     | c1       | 14:30  | 15:15 | booked
+ a3  | st2     | c3       | 15:15  | 16:00 | booked
+ a8  | st1     | c2       | 12:00  | 12:45 | booked
+ a10 | st2     | c2       | 12:45  | 13:30 | booked
+(5 rows)

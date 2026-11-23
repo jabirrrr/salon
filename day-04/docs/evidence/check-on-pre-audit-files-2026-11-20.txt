@@ -1,0 +1,78 @@
+# Current check script run against the PRE-AUDIT design files (backups *.before-audit-critical)
+# Run by the AI assistant on 2026-11-20. Purpose: show the checks catch the mistakes the audits found.
+
+[PASS] Required file exists: docs\design\salon-wireframes.md
+[PASS] Required file exists: docs\architecture\salon-architecture.md
+[PASS] Required file exists: docs\architecture\salon-erd.mmd
+[PASS] Required file exists: docs\architecture\salon-api-contracts.md
+[PASS] At least 7 named screens or flows -> 12 found
+[PASS] Screens numbered W1..Wn without gaps
+[PASS] Brief screen present: sign-in
+[PASS] Brief screen present: onboarding
+[PASS] Brief screen present: branch selector
+[PASS] Brief screen present: staff and services
+[PASS] Brief screen present: working hours
+[PASS] Brief screen present: branch calendar
+[PASS] Brief screen present: appointment creation
+[PASS] Brief screen present: cancellation
+[FAIL] Mobile booking layout complete (lookup, new customer, service, stylist, time, confirm, note, errors) -> note, no free times
+[PASS] Mobile and desktop calendar layouts present (W6)
+[PASS] Every wireframe block exists and is non-empty -> 21 blocks
+[PASS] Every phone frame is exactly phone-width (37 characters, or two side by side) -> 9 phone blocks measured
+[PASS] ERD has all 10 brief tables -> all present
+[PASS] ERD is a Mermaid erDiagram
+[PASS] Every ERD table has a primary key -> all have PK
+[PASS] ERD marks foreign keys (FK) -> 55 FK markers
+[FAIL] Every reference between tenant tables is a composite (org_id, x) foreign key -> actor_customer_id, actor_membership_id, appointment_id, branch_id, cancelled_by, created_by, customer_id, marked_by, recorded_by, rescheduled_from_id, staff_id, updated_by, uploaded_by
+[PASS] ERD lists indexes
+[PASS] ERD states the isolation strategy (org_id + composite FKs)
+[PASS] Every tenant table has org_id -> all tenant tables
+[PASS] Every relationship names known tables
+[PASS] Exclusion constraint for stylist overlap (with btree_gist)
+[PASS] Half-open range '[)' allows back-to-back bookings
+[PASS] Only booked/completed occupy time
+[PASS] Transaction strategy for create, reschedule and cancel
+[PASS] 23P01 mapped by constraint name
+[PASS] Isolation level choice explained
+[PASS] Architecture section: Tenant scoping
+[PASS] Architecture section: Authorization
+[PASS] Architecture section: Booking strategy
+[PASS] Architecture section: Stack and authentication
+[PASS] ADRs present and numbered (>= 5) -> 11 ADRs
+[FAIL] Every ADR has Status, Context, Decision, Alternatives, Consequences -> ADR-01, ADR-02, ADR-03, ADR-04, ADR-05, ADR-06, ADR-07, ADR-08, ADR-09, ADR-10, ADR-11
+[FAIL] Founder summary and glossary present
+[PASS] Chosen auth documented
+[PASS] Founder sign-off requested before implementation
+[PASS] Every document says it awaits sign-off
+[FAIL] No unproven claim that something was built, run, installed or verified (all files) -> report: - If D15 is confirmed: first small deploy on Vercel + Neon.
+[PASS] API: error shape documented
+[PASS] API: org_id never accepted from the client
+[PASS] Every error name is in PRD §12 or the new-names list
+[FAIL] New error names listed in API §3
+[PASS] Only fake-range phone numbers (all files)
+[PASS] 'revenue', 'sales', 'income' only in a warning context (all files)
+[FAIL] W5 hours match the seed (Central Tue–Sun 10:00–20:00, Monday closed)
+[FAIL] Day-view examples close at 20:00 (seed)
+[FAIL] Closure name matches the seed ('Diwali (test label)')
+[FAIL] W3 never shows BM-North with Central (seed: North only)
+[FAIL] Reschedule reason is customer or salon_initiated (PRD §24.14)
+[FAIL] Slot search returns exactly the AC-19.3 keys
+[FAIL] A1: reschedule refuses a booking that has started
+[FAIL] A1: W8 offers Reschedule only before the start
+[FAIL] A2: shifts saved per branch, never all branches at once
+[FAIL] A3: online cookie works behind Vercel's proxy (trust proxy)
+[FAIL] A4: slot tokens stored and single use (PRD §9.5 rule 8)
+[FAIL] Wireframe boxes are straight -> | Welcome, Owner · Demo Salon Co.                         Se
+[FAIL] M1: sign-off list asks Razeen about F1-F9
+[FAIL] M3: a moved booking is recorded as Desk by the mover
+[FAIL] M3: WhatsApp bookings show 'WhatsApp bot' as creator (label, no account)
+[FAIL] M4: fixed test clock never freezes token expiry or sign-in counting
+[FAIL] M5: both databases run in UTC
+[FAIL] M6: archived branch / inactive stylist or service cannot be booked
+[FAIL] M7: moves are same-branch only (no slot_token on reschedule)
+[FAIL] M8: a double tap by one customer answers 'already booked'
+[FAIL] M9: PUT /api/customers/:id restored
+[FAIL] M10: first sign-in forces a password change (W1b + server rule)
+[FAIL] Stylists don't see prices (PRD §24.9)
+
+44/73 checks passed

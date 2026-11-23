@@ -1,0 +1,46 @@
+// One error shape for everything: { error, message, details } (PRD §38.0, architecture §8).
+export class ApiError extends Error {
+  constructor(status, name, message, details) {
+    super(message);
+    this.status = status;
+    this.name = name;
+    this.details = details;
+  }
+}
+
+export const MESSAGES = {
+  VALIDATION_FAILED: "Please check the highlighted fields.",
+  START_IN_PAST: "That time has already passed.",
+  BRANCH_CLOSED: "The branch is closed on that day.",
+  OUTSIDE_BRANCH_HOURS: "The appointment would run outside the branch's opening hours.",
+  STAFF_ABSENT: "The stylist is absent that day.",
+  STAFF_NOT_ON_SHIFT_AT_BRANCH: "The stylist is not on shift at this branch for the whole appointment.",
+  STAFF_CONFLICT: "The stylist already has a booking at that time.",
+  CUSTOMER_CONFLICT: "This customer already has a booking at that time.",
+  INVALID_STATE_TRANSITION: "This booking can't be changed any more.",
+  CANCEL_AFTER_START: "The appointment has already started, so it can't be cancelled.",
+  MOVE_AFTER_START: "The appointment has already started, so it can't be moved.",
+  TOO_EARLY_FOR_NO_SHOW: "You can mark a no-show only after the start time.",
+  TOO_EARLY_TO_COMPLETE: "You can mark it completed only after it ends.",
+  STAFF_NOT_ASSIGNED_TO_BRANCH: "That stylist doesn't work at this branch.",
+  DUPLICATE_PHONE: "A customer with this phone number already exists.",
+};
+
+const STATUS = {
+  VALIDATION_FAILED: 400, STAFF_CONFLICT: 409, CUSTOMER_CONFLICT: 409, INVALID_STATE_TRANSITION: 409, DUPLICATE_PHONE: 409,
+};
+export const fail = (name, details) => new ApiError(STATUS[name] ?? 422, name, MESSAGES[name] ?? name, details);
+export const forbidden = () => new ApiError(403, "403", "You don't have access to this.");
+export const notFound = () => new ApiError(404, "404", "Not found.");
+export const unauthenticated = () => new ApiError(401, "401", "Please sign in.");
+
+/** Map database errors by constraint name (architecture §6.3, §8). */
+export function fromDb(e) {
+  if (e instanceof ApiError) return e;
+  if (e.code === "23P01" && e.constraint === "no_stylist_overlap") return fail("STAFF_CONFLICT");
+  if (e.code === "23P01" && e.constraint === "no_customer_overlap") return fail("CUSTOMER_CONFLICT");
+  if (e.code === "23505" && e.constraint === "customers_org_id_phone_e164_key") return fail("DUPLICATE_PHONE");
+  if (e.code === "23505" && e.constraint === "appointments_rescheduled_from_id_key") return fail("INVALID_STATE_TRANSITION");
+  if (e.code === "40P01" || e.code === "40001") return fail("STAFF_CONFLICT");
+  return null; // anything else is a bug → 500 (logged)
+}

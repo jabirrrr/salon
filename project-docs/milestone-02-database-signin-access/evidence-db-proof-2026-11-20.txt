@@ -1,0 +1,70 @@
+Database proof (db-proof.sql) run by the developer on 2026-11-20 against salon_test (PostgreSQL 19.0), pasted in chat.
+Result: T1, T2, T3, T4, T6 behaved exactly as expected. Times in DETAIL lines are UTC (09:00 UTC = 14:30 IST).
+
+PS C:\Users\moham> psql -U postgres -d salon_test -f "E:\webverse files\claude\salon\project-docs\milestone-02\db-proof.sql"
+Password for user postgres:
+
+Pager usage is off.
+CREATE EXTENSION
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:11: NOTICE:  00000: schema "proof" does not exist, skipping
+LOCATION:  does_not_exist_skipping, dropcmds.c:522
+DROP SCHEMA
+CREATE SCHEMA
+SET
+SET
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+ALTER TABLE
+ALTER TABLE
+INSERT 0 2
+INSERT 0 2
+INSERT 0 2
+INSERT 0 4
+
+=== T1a: ST2 books Ravi 14:30-15:15 (Thu 26 Nov, IST).  EXPECT: INSERT 0 1
+INSERT 0 1
+
+=== T1b: ST2 again 15:00-15:45 for Karthik (overlaps 14:30-15:15).  EXPECT: ERROR 23P01 ... no_stylist_overlap
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:56: ERROR:  23P01: conflicting key value violates exclusion constraint "no_stylist_overlap"
+DETAIL:  Key (staff_id, tstzrange(start_at, block_end_at, '[)'::text))=(st2, ["2026-11-26 09:30:00+00","2026-11-26 10:15:00+00")) conflicts with existing key (staff_id, tstzrange(start_at, block_end_at, '[)'::text))=(st2, ["2026-11-26 09:00:00+00","2026-11-26 09:45:00+00")).
+SCHEMA NAME:  proof
+TABLE NAME:  appointments
+CONSTRAINT NAME:  no_stylist_overlap
+LOCATION:  check_exclusion_or_unique_constraint, execIndexing.c:964
+
+=== T2: ST2 15:15-16:00 for Karthik, right after 15:15 (back-to-back).  EXPECT: INSERT 0 1
+INSERT 0 1
+
+=== T3: a Demo Salon booking pointing at Other Salon's branch X-Main.  EXPECT: ERROR 23503 (foreign key)
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:66: ERROR:  23503: insert or update on table "appointments" violates foreign key constraint "appointments_org_id_branch_id_fkey"
+DETAIL:  Key (org_id, branch_id)=(demo, xmain) is not present in table "branches".
+SCHEMA NAME:  proof
+TABLE NAME:  appointments
+CONSTRAINT NAME:  appointments_org_id_branch_id_fkey
+LOCATION:  ri_ReportViolation, ri_triggers.c:3589
+
+=== T4a: cancel Ravi's 14:30 booking.  EXPECT: UPDATE 1
+UPDATE 1
+=== T4b: now book Asha with ST2 at 14:30-15:15 (the freed time).  EXPECT: INSERT 0 1
+INSERT 0 1
+
+=== T6: Karthik (already with ST2 15:15-16:00) also booked with ST1 15:30-16:15.  EXPECT: ERROR 23P01 ... no_customer_overlap
+psql:E:/webverse files/claude/salon/project-docs/milestone-02/db-proof.sql:78: ERROR:  23P01: conflicting key value violates exclusion constraint "no_customer_overlap"
+DETAIL:  Key (customer_id, tstzrange(start_at, end_at, '[)'::text))=(c3, ["2026-11-26 10:00:00+00","2026-11-26 10:45:00+00")) conflicts with existing key (customer_id, tstzrange(start_at, end_at, '[)'::text))=(c3, ["2026-11-26 09:45:00+00","2026-11-26 10:30:00+00")).
+SCHEMA NAME:  proof
+TABLE NAME:  appointments
+CONSTRAINT NAME:  no_customer_overlap
+LOCATION:  check_exclusion_or_unique_constraint, execIndexing.c:964
+
+=== Final table.  EXPECT 3 rows: a1 cancelled, a3 booked, a5 booked (a2, a4, a6 were refused)
+ id | stylist | customer | starts | ends  |  status
+----+---------+----------+--------+-------+-----------
+ a1 | st2     | c2       | 14:30  | 15:15 | cancelled
+ a5 | st2     | c1       | 14:30  | 15:15 | booked
+ a3 | st2     | c3       | 15:15  | 16:00 | booked
+(3 rows)
+
+PS C:\Users\moham>

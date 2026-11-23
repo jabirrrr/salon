@@ -1,0 +1,354 @@
+%% Salon MVP — Entity relationship diagram (Day 4, 2026-11-20)
+%% Status: DRAFT — awaiting founder sign-off (see salon-architecture.md §12). Not yet built.
+%% Source: PRD day-03/docs/prd/salon-mvp-prd-v1.md §7 and §24; table names follow the Day 4 brief.
+%% ---
+%% KEY LEGEND: PK = primary key, FK = foreign key, UK = unique key.
+%% ---
+%% ISOLATION STRATEGY (salon-architecture.md §4, ADR-04)
+%%  1. Every tenant table has org_id NOT NULL (only `users`, `login_attempts` and `session` are global).
+%%  2. Parent tables have UNIQUE (org_id, id). EVERY reference from one tenant table to another uses a
+%%     COMPOSITE foreign key, e.g. FOREIGN KEY (org_id, branch_id) REFERENCES branches (org_id, id),
+%%     including who-did-it columns (created_by, cancelled_by, marked_by, updated_by, recorded_by …)
+%%     -> memberships (org_id, id). The database refuses any link to another organization's row.
+%%     Nullable columns are fine: a NULL skips the check (MATCH SIMPLE). Only users, login_attempts and session are global.
+%%  3. org_id always comes from the signed-in membership, never from the request.
+%%  4. Every query on a tenant table filters WHERE org_id = $1.
+%% ---
+%% CONFLICT PREVENTION (salon-architecture.md §6, ADR-05)
+%%  appointments: EXCLUDE USING gist (staff_id WITH =, tstzrange(start_at, block_end_at,'[)') WITH &&)
+%%                WHERE (status IN ('booked','completed'))           -- constraint no_stylist_overlap
+%%  appointments: EXCLUDE USING gist (customer_id WITH =, tstzrange(start_at, end_at,'[)') WITH &&)
+%%                WHERE (status IN ('booked','completed'))           -- constraint no_customer_overlap (OQ-19)
+%%  Requires: CREATE EXTENSION btree_gist;
+%% ---
+%% CHECK CONSTRAINTS (main ones)
+%%  appointments: end_at > start_at; block_end_at >= end_at;
+%%                status IN ('booked','completed','cancelled','no_show','rescheduled');
+%%                source IN ('front_desk','whatsapp'); cancel_reason IN ('customer','salon_initiated');
+%%                reschedule_reason IN ('customer','salon_initiated'), NOT NULL when status = 'rescheduled';
+%%                (status = 'cancelled') = (cancelled_at IS NOT NULL);
+%%                (source = 'whatsapp') = (created_by IS NULL);
+%%                (status IN ('no_show','completed')) = (marked_at IS NOT NULL)
+%%  services:     duration_minutes BETWEEN 5 AND 600; buffer_minutes BETWEEN 0 AND 60; price >= 0
+%%  shifts:       end_time > start_time; weekday BETWEEN 1 AND 7 (ISO)
+%%  branch_hours: closed NOT NULL; CHECK (closed OR (open_time IS NOT NULL AND close_time IS NOT NULL
+%%                AND close_time > open_time)); weekday BETWEEN 1 AND 7  -- no NULL hole (audit B5)
+%%  closures/absences: end_date >= start_date
+%%  memberships:  role IN ('owner','branch_manager','receptionist','stylist')
+%%  customers:    phone_e164 ~ '^\+91[0-9]{10}$' (digits only, e.g. +919000000003; PRD §24.10, BR-067)
+%% ---
+%% INDEXES (beyond PK / UK / the GiST indexes created by the exclusion constraints)
+%%  idx_appointments_branch_day   ON appointments (org_id, branch_id, start_at)      -- branch calendar
+%%  idx_appointments_customer     ON appointments (org_id, customer_id, start_at)    -- my bookings, WhatsApp limit
+%%  idx_appointments_booked       ON appointments (org_id, start_at) WHERE status = 'booked'  -- Needs action
+%%  uq_events_seq                 UNIQUE appointment_events (appointment_id, seq)  -- history order (audit R5)
+%%  idx_shifts_staff_day          ON shifts (staff_id, weekday)
+%%  idx_shifts_branch_day         ON shifts (branch_id, weekday)
+%%  idx_closures_branch           ON branch_closures (branch_id, start_date)
+%%  idx_absences_staff            ON staff_absences (staff_id, start_date)
+%%  idx_access_branch             ON branch_access (branch_id)
+%%  idx_session_expire            ON session (expire)
+%%  idx_login_attempts           ON login_attempts (kind, email_lower, at)          -- sign-in delay + lookups (audit round 3)
+%%  idx_slot_tokens_expiry        ON slot_tokens (expires_at)                       -- clean-up script
+
+erDiagram
+    orgs {
+        uuid id PK
+        text name
+        text default_timezone "IANA, e.g. Asia/Kolkata"
+        int late_cancel_window_hours "default 24 (D4)"
+        int booking_horizon_days "default 14 (OQ-10)"
+        int min_notice_minutes "default 30 (OQ-11)"
+        text whatsapp_number UK "salon WhatsApp number shown to customers (display)"
+        text meta_phone_number_id UK "Meta Cloud API phone_number_id; finds the salon for a webhook call (D10-R2, audit D6); null until set up"
+        timestamptz created_at
+    }
+
+    users {
+        uuid id PK
+        text email UK "stored lower-case; sign-in name"
+        text password_hash "bcrypt"
+        boolean must_change_password "true until first sign-in change"
+        text display_name
+        timestamptz created_at
+    }
+
+    memberships {
+        uuid id PK
+        uuid org_id FK "orgs.id; UK (org_id, id)"
+        uuid user_id FK,UK "users.id; one org per user in MVP"
+        text role "owner | branch_manager | receptionist | stylist"
+        boolean active "the ONLY active flag for people: false = signed out on next request, and not bookable if a stylist"
+        timestamptz created_at
+    }
+
+    branches {
+        uuid id PK
+        uuid org_id FK "orgs.id; UK (org_id, id); UK (org_id, name)"
+        text name
+        text timezone "IANA"
+        text_array area_names "used by slot search"
+        text address
+        text map_url "optional"
+        text phone "fictional in seed"
+        timestamptz archived_at "archived, never deleted"
+    }
+
+    branch_access {
+        uuid org_id FK "composite FKs below"
+        uuid membership_id PK,FK "(org_id, membership_id) -> memberships"
+        uuid branch_id PK,FK "(org_id, branch_id) -> branches"
+        timestamptz granted_at
+    }
+
+    branch_hours {
+        uuid org_id FK
+        uuid branch_id PK,FK "(org_id, branch_id) -> branches"
+        int weekday PK "ISO 1-7"
+        time open_time
+        time close_time
+        boolean closed "NOT NULL"
+    }
+
+    branch_closures {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK "(org_id, branch_id) -> branches"
+        text name "e.g. Diwali (test label)"
+        date start_date
+        date end_date "inclusive"
+        uuid created_by FK "(org_id, created_by) -> memberships"
+        timestamptz withdrawn_at "withdrawn, never deleted"
+    }
+
+    staff {
+        uuid id PK
+        uuid org_id FK "UK (org_id, id)"
+        uuid membership_id FK,UK "(org_id, membership_id) -> memberships; role = stylist"
+        text display_name "e.g. ST2"
+    }
+
+    staff_absences {
+        uuid id PK
+        uuid org_id FK
+        uuid staff_id FK "(org_id, staff_id) -> staff"
+        date start_date
+        date end_date "inclusive, whole days"
+        text reason "optional, staff only"
+        uuid created_by FK "(org_id, created_by) -> memberships"
+    }
+
+    services {
+        uuid id PK
+        uuid org_id FK "UK (org_id, id); UK (org_id, name)"
+        text name
+        int duration_minutes "5-600"
+        int buffer_minutes "0-60, Should"
+        numeric price "numeric(10,2); booked value, not revenue"
+        boolean bookable_on_whatsapp
+        boolean active
+    }
+
+    shifts {
+        uuid id PK
+        uuid org_id FK
+        uuid staff_id FK "(org_id, staff_id) -> staff"
+        uuid branch_id FK "(org_id, branch_id) -> branches; must be in branch_access"
+        int weekday "ISO 1-7"
+        time start_time
+        time end_time "within branch hours; no overlap across branches"
+    }
+
+    customers {
+        uuid id PK
+        uuid org_id FK "UK (org_id, id); UK (org_id, phone_e164)"
+        text display_name
+        text phone_e164 "digits only, +919000000003"
+        text created_via "front_desk | whatsapp"
+        timestamptz whatsapp_opt_in_at "cleared by STOP"
+        timestamptz created_at
+    }
+
+    appointments {
+        uuid id PK
+        uuid org_id FK "UK (org_id, id)"
+        uuid branch_id FK "(org_id, branch_id) -> branches"
+        uuid staff_id FK "(org_id, staff_id) -> staff; EXCLUDE no_stylist_overlap"
+        uuid customer_id FK "(org_id, customer_id) -> customers; EXCLUDE no_customer_overlap"
+        uuid service_id FK "(org_id, service_id) -> services"
+        timestamptz start_at "UTC"
+        timestamptz end_at "start + duration"
+        timestamptz block_end_at "end + buffer"
+        text status "booked | completed | cancelled | no_show | rescheduled"
+        text source "front_desk | whatsapp"
+        numeric price_at_booking "copied from service"
+        uuid created_by FK "(org_id, created_by) -> memberships; null for WhatsApp, shown as WhatsApp bot"
+        timestamptz created_at
+        timestamptz cancelled_at
+        uuid cancelled_by FK "(org_id, cancelled_by) -> memberships"
+        text cancel_reason "customer | salon_initiated"
+        boolean is_late "customer cancel inside window"
+        uuid marked_by FK "(org_id, marked_by) -> memberships; no-show or completed"
+        timestamptz marked_at
+        uuid rescheduled_from_id FK,UK "(org_id, rescheduled_from_id) -> appointments"
+        text reschedule_reason "customer | salon_initiated; required when moved"
+        text note "staff only"
+    }
+
+    appointment_events {
+        uuid id PK
+        uuid org_id FK
+        uuid appointment_id FK "(org_id, appointment_id) -> appointments"
+        text from_status "null when created"
+        text to_status
+        text actor_type "staff | customer | system"
+        uuid actor_membership_id FK "(org_id, actor_membership_id) -> memberships"
+        uuid actor_customer_id FK "(org_id, actor_customer_id) -> customers"
+        text note "a move's optional note is stored here"
+        int seq "1, 2, 3... per appointment; history is listed by seq (audit R5)"
+        timestamptz at "$now (the rule clock)"
+    }
+
+    style_notes {
+        uuid id PK
+        uuid org_id FK
+        uuid customer_id FK "(org_id, customer_id) -> customers"
+        int version "UK (customer_id, version); highest = current"
+        text text "max 1000 characters"
+        uuid updated_by FK "(org_id, updated_by) -> memberships"
+        timestamptz updated_at
+    }
+
+    photo_consents {
+        uuid id PK
+        uuid org_id FK
+        uuid customer_id FK "(org_id, customer_id) -> customers"
+        timestamptz granted_at
+        uuid recorded_by FK "(org_id, recorded_by) -> memberships"
+        timestamptz withdrawn_at
+    }
+
+    style_photos {
+        uuid id PK
+        uuid org_id FK
+        uuid customer_id FK "(org_id, customer_id) -> customers"
+        uuid appointment_id FK "(org_id, appointment_id) -> appointments"
+        text file_ref "sample images only in prototype"
+        uuid uploaded_by FK "(org_id, uploaded_by) -> memberships"
+        timestamptz uploaded_at
+        timestamptz hidden_at "hidden, never deleted"
+    }
+
+    reviews {
+        uuid id PK
+        uuid org_id FK
+        uuid appointment_id FK,UK "(org_id, appointment_id) -> appointments; one review per completed appointment"
+        uuid customer_id FK "(org_id, customer_id) -> customers"
+        uuid staff_id FK "(org_id, staff_id) -> staff"
+        uuid branch_id FK "(org_id, branch_id) -> branches"
+        int rating "1-5"
+        text comment "max 500, optional"
+        boolean public_consent "default false"
+        timestamptz created_at
+    }
+
+    message_log {
+        uuid id PK
+        uuid org_id FK
+        uuid customer_id FK "(org_id, customer_id) -> customers; nullable before the name is known"
+        text sender_phone_e164
+        uuid appointment_id FK "(org_id, appointment_id) -> appointments; nullable"
+        text type "greeting | slot_list | confirmation | chat | ..."
+        text channel "simulated"
+        text body
+        timestamptz at
+    }
+
+    whatsapp_inbound {
+        uuid id PK
+        uuid org_id FK "UK (org_id, wamid)"
+        text wamid "Meta's message id; a repeat is skipped (audit S2)"
+        timestamptz received_at "$real_now"
+    }
+
+    chat_sessions {
+        uuid id PK
+        uuid org_id FK "UK (org_id, sender_phone_e164)"
+        text sender_phone_e164
+        uuid customer_id FK "(org_id, customer_id) -> customers; nullable"
+        text state "W-01 ... W-91"
+        jsonb context
+        timestamptz updated_at
+    }
+
+    access_denied_log {
+        uuid id PK
+        uuid org_id FK
+        uuid user_id FK "nullable for customers"
+        text sender_phone_e164 "customers only"
+        text resource_type
+        uuid resource_id
+        int code "403 or 404"
+        timestamptz at
+    }
+
+    slot_tokens {
+        uuid id PK "the slot_token sent to the screen"
+        uuid org_id FK "UK (org_id, id)"
+        uuid searched_by FK "(org_id, searched_by) -> memberships"
+        uuid branch_id FK "(org_id, branch_id) -> branches"
+        uuid staff_id FK "(org_id, staff_id) -> staff"
+        uuid service_id FK "(org_id, service_id) -> services"
+        timestamptz start_at
+        timestamptz expires_at "$real_now + 10 minutes (real clock, audit R5)"
+        timestamptz used_at "$real_now when booked; single use"
+        uuid appointment_id FK "(org_id, appointment_id) -> appointments; set when used (audit R4)"
+    }
+
+    login_attempts {
+        uuid id PK
+        text kind "sign_in | customer_lookup"
+        text email_lower "global: sign-in happens before the org is known; for lookups, the staff user's email"
+        text ip
+        boolean succeeded
+        timestamptz at "$real_now; index (kind, email_lower, at); the row is written before counting"
+    }
+
+    session {
+        text sid PK "connect-pg-simple store"
+        json sess "holds only user_id; created by the library SQL"
+        timestamp expire "timestamp(6), as in connect-pg-simple table.sql; indexed"
+    }
+
+    orgs ||--o{ memberships : "has"
+    users ||--|| memberships : "has one (MVP)"
+    orgs ||--o{ branches : "has"
+    memberships ||--o{ branch_access : "may use"
+    branches ||--o{ branch_access : "is used by"
+    branches ||--o{ branch_hours : "opens (7 rows once set up)"
+    branches ||--o{ branch_closures : "closes on"
+    memberships ||--o| staff : "is bookable as"
+    staff ||--o{ staff_absences : "is absent"
+    staff ||--o{ shifts : "works"
+    branches ||--o{ shifts : "hosts"
+    orgs ||--o{ services : "offers"
+    orgs ||--o{ customers : "serves"
+    branches ||--o{ appointments : "holds"
+    staff ||--o{ appointments : "performs"
+    customers ||--o{ appointments : "books"
+    services ||--o{ appointments : "is booked as"
+    appointments ||--o{ appointment_events : "history"
+    appointments |o--o| appointments : "rescheduled from"
+    customers ||--o{ style_notes : "versions"
+    customers ||--o{ photo_consents : "grants"
+    customers ||--o{ style_photos : "has"
+    appointments ||--o| reviews : "rated in"
+    customers ||--o{ message_log : "chats"
+    orgs ||--o{ chat_sessions : "runs"
+    orgs ||--o{ whatsapp_inbound : "received"
+    orgs ||--o{ access_denied_log : "logs"
+    memberships ||--o{ slot_tokens : "searched"
+    branches ||--o{ slot_tokens : "offers"
+    staff ||--o{ slot_tokens : "for stylist"
+    services ||--o{ slot_tokens : "for service"
+    appointments |o--o| slot_tokens : "booked with"

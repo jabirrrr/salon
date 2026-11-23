@@ -1,0 +1,217 @@
+import { useState } from "react";
+import { ChevronLeft, ChevronRight, Plus, CalendarDays, Eye, EyeOff, Moon } from "lucide-react";
+import Shell from "../components/Shell.jsx";
+import BookingModal from "../components/BookingModal.jsx";
+import AppointmentPanel from "../components/AppointmentPanel.jsx";
+import { useStore } from "../store.jsx";
+import { absenceOn, ACTIVE, closureOn, endOf, hoursOn, shiftOn, stylistsAt } from "../lib/rules.js";
+import { addDays, fmtDate, fmtDateLong, stamp, toHHMM, toMin } from "../lib/time.js";
+import { Avatar, Button, Empty, SourceTag, StatePill, STATE_LABEL } from "../components/ui.jsx";
+
+const PX = 1.3; // pixels per minute
+
+// W6 Branch calendar (day view): one column per stylist on shift at this branch.
+export default function DayView() {
+  const { db, branchId, now, nowStamp, api, t } = useStore();
+  const [date, setDate] = useState(now.date);
+  const [hide, setHide] = useState(true);
+  const [booking, setBooking] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [mobileStylist, setMobileStylist] = useState(null);
+
+  const branch = db.branches.find((b) => b.id === branchId);
+  const hours = hoursOn(db, branchId, date);
+  const closure = closureOn(db, branchId, date);
+  const cols = stylistsAt(db, branchId)
+    .map((st) => ({ st, shift: shiftOn(db, st, branchId, date), absence: absenceOn(db, st, date) }))
+    .filter((c) => c.shift);
+  const visible = (x) => x.branch === branchId && x.date === date && (!hide || ACTIVE.includes(x.state));
+  const appts = db.appointments.filter(visible);
+  const activeCount = db.appointments.filter((x) => x.branch === branchId && x.date === date && x.state === "booked").length;
+  const open0 = hours ? toMin(hours.open) : 600;
+  const close0 = hours ? toMin(hours.close) : 1200;
+  const height = (close0 - open0) * PX;
+  const marks = [];
+  for (let m = Math.ceil(open0 / 60) * 60; m <= close0; m += 60) marks.push(m);
+  const nowLine = date === now.date && stamp(now.date, now.time) >= stamp(date, toHHMM(open0)) && toMin(now.time) <= close0 ? (toMin(now.time) - open0) * PX : null;
+  const mSel = mobileStylist && cols.some((c) => c.st === mobileStylist) ? mobileStylist : cols[0]?.st;
+
+  const clickCell = (st, shift, e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const min = open0 + Math.floor((e.clientY - rect.top) / PX / 15) * 15;
+    if (min < toMin(shift.start) || min >= toMin(shift.end)) return api.notify(`${st} is off shift then`, "error"); // shaded time (W6)
+    if (stamp(date, toHHMM(min)) < nowStamp) return api.notify("That time has already passed — pick a later time", "error");
+    setBooking({ stylist: st, date, start: toHHMM(min) });
+  };
+
+  return (
+    <Shell
+      title="Day view"
+      subtitle={`${branch.name} · ${branch.address}`}
+      actions={<Button variant="accent" icon={Plus} onClick={() => setBooking({ date })}>New booking</Button>}
+    >
+      {/* Toolbar */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1 rounded-full bg-white p-1 shadow-sm">
+          <button aria-label="Previous day" onClick={() => setDate(addDays(date, -1))} className="focus-ring grid h-8 w-8 place-items-center rounded-full hover:bg-panel"><ChevronLeft size={16} /></button>
+          <span className="flex items-center gap-2 px-2 text-sm font-medium"><CalendarDays size={15} className="text-muted" /> {fmtDateLong(date)}</span>
+          <button aria-label="Next day" onClick={() => setDate(addDays(date, 1))} className="focus-ring grid h-8 w-8 place-items-center rounded-full hover:bg-panel"><ChevronRight size={16} /></button>
+        </div>
+        {date !== now.date && <Button variant="soft" onClick={() => setDate(now.date)}>Back to today</Button>}
+        <span className="inline-flex items-center gap-2 py-1 pl-1 pr-3 text-sm text-muted">
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent">{activeCount}</span>
+          still booked
+        </span>
+        <button onClick={() => setHide(!hide)} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-muted hover:bg-white">
+          {hide ? <EyeOff size={15} /> : <Eye size={15} />} {hide ? "Cancelled and moved hidden" : "Showing all states"}
+        </button>
+      </div>
+
+      {closure || !hours ? (
+        <Empty icon={Moon} title={closure ? `Closed: ${closure.label}` : `${branch.name} is closed on ${fmtDate(date).slice(0, 3)}days`}>
+          {closure ? "Bookings already made for this day are listed under Needs action. Nothing is cancelled automatically." : "Choose another day."}
+        </Empty>
+      ) : !cols.length ? (
+        <Empty title={`No stylists on shift at ${branch.name} today.`} />
+      ) : (
+        <>
+          {/* Desktop / tablet grid */}
+          <div className="card hidden overflow-hidden p-4 md:block">
+            <div className="scroll-thin overflow-x-auto">
+              <div className="grid min-w-[560px] gap-3" style={{ gridTemplateColumns: `52px repeat(${cols.length}, minmax(220px, 1fr))` }}>
+                <div />
+                {cols.map(({ st, shift, absence }) => (
+                  <div key={st} className="flex items-center gap-3 rounded-2xl bg-panel px-3 py-2.5">
+                    <Avatar name={st} size="sm" />
+                    <div className="flex-1">
+                      <div className="text-sm font-semibold">{st}</div>
+                      <div className="label">{absence ? `Absent (${absence.reason})` : `On shift ${t(shift.start)}–${t(shift.end)}`}</div>
+                    </div>
+                    <span className="pill-badge">{appts.filter((x) => x.stylist === st && ACTIVE.includes(x.state)).length}</span>
+                  </div>
+                ))}
+
+                {/* time axis */}
+                <div className="relative" style={{ height }}>
+                  {marks.map((m) => (
+                    <div key={m} className="absolute -translate-y-1/2 text-[11px] text-muted" style={{ top: (m - open0) * PX }}>{t(toHHMM(m))}</div>
+                  ))}
+                </div>
+                {cols.map(({ st, shift, absence }) => {
+                  const sS = toMin(shift.start), sE = toMin(shift.end);
+                  return (
+                    <div
+                      key={st}
+                      className={`relative rounded-2xl ${absence ? "" : "cursor-copy"}`}
+                      style={{ height }}
+                      onClick={(e) => !absence && e.target === e.currentTarget && clickCell(st, shift, e)}
+                      title={absence ? "" : "Click a free time to book"}
+                    >
+                      {marks.map((m) => <div key={m} className="pointer-events-none absolute inset-x-0 h-px bg-line" style={{ top: (m - open0) * PX }} />)}
+                      {/* off-shift shading */}
+                      {sS > open0 && <Shade top={0} h={(sS - open0) * PX} label="Off shift" />}
+                      {sE < close0 && <Shade top={(sE - open0) * PX} h={(close0 - sE) * PX} label={`Off shift (branch open until ${t(hours.close)})`} />}
+                      {absence && <Shade top={0} h={height} label={`${st} absent — ${absence.reason}`} />}
+                      {appts.filter((x) => x.stylist === st).map((x) => {
+                        const c = db.customers.find((k) => k.id === x.customer);
+                        const svc = db.services.find((k) => k.id === x.service);
+                        const top = (toMin(x.start) - open0) * PX;
+                        const h = Math.max(svc.minutes * PX - 4, 34);
+                        return (
+                          <button
+                            key={x.id}
+                            onClick={() => setOpen(x.id)}
+                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-2xl p-2.5 text-left shadow-sm transition hover:-translate-y-px hover:shadow-md pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
+                            style={{ top: top + 2, height: h, display: "block" }}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-sm font-semibold text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span>
+                              <span className="ml-auto text-[10px] text-ink/60">{t(x.start)}–{t(endOf(db, x))}</span>
+                            </div>
+                            {h >= 46 && (
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink/70">
+                                {svc.name} · <b className="font-medium">{({ booked: "Booked", completed: "Completed", cancelled: "Cancelled", no_show: "No-show", rescheduled: "Moved" })[x.state]}</b>
+                                <SourceTag source={x.source} />
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                      {nowLine != null && (
+                        <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: nowLine }}>
+                          <span className="h-2 w-2 rounded-full bg-[#f2508f]" />
+                          <span className="h-px flex-1 bg-[#f2508f]" />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
+              Legend:{" "}
+              {["booked", "completed", "cancelled", "no_show", "rescheduled"].map((s) => (
+                <span key={s} className="inline-flex items-center gap-1.5">
+                  <span className={`pill-${s} h-3 w-3 rounded-full`} />
+                  {STATE_LABEL[s]}
+                </span>
+              ))}
+              <span className="ml-auto">Click a free time to book · times are branch-local</span>
+            </div>
+          </div>
+
+          {/* Phone agenda (375 px) */}
+          <div className="md:hidden">
+            <div className="mb-3 flex gap-2 overflow-x-auto">
+              {cols.map(({ st }) => (
+                <button key={st} onClick={() => setMobileStylist(st)} className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ${mSel === st ? "bg-ink text-white" : "bg-white"}`}>
+                  <Avatar name={st} size="xs" /> {st}
+                </button>
+              ))}
+            </div>
+            {cols.filter((c) => c.st === mSel).map(({ st, shift, absence }) => {
+              const list = appts.filter((x) => x.stylist === st).sort((p, q) => toMin(p.start) - toMin(q.start));
+              return (
+                <div key={st} className="card space-y-2 p-3">
+                  <div className="label px-1">{absence ? `Absent (${absence.reason})` : `On shift ${t(shift.start)}–${t(shift.end)}`}</div>
+                  {list.map((x) => {
+                    const c = db.customers.find((k) => k.id === x.customer);
+                    const svc = db.services.find((k) => k.id === x.service);
+                    return (
+                      <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel p-3 text-left">
+                        <div className="w-16 text-xs font-semibold">{t(x.start)}<div className="font-normal text-muted">{t(endOf(db, x))}</div></div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-medium">{c.name}</div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-muted">{svc.name} <SourceTag source={x.source} /></div>
+                        </div>
+                        <StatePill state={x.state} />
+                      </button>
+                    );
+                  })}
+                  {!list.length && <div className="px-1 py-4 text-center text-sm text-muted">No bookings.</div>}
+                  {!absence && stamp(date, shift.end) > nowStamp && (
+                    <Button variant="soft" icon={Plus} className="w-full" onClick={() => setBooking({ stylist: st, date })}>Book {st}</Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {booking && <BookingModal initial={{ ...booking, branch: branchId }} onClose={() => setBooking(null)} />}
+      {open && <AppointmentPanel key={open} apptId={open} onClose={() => setOpen(null)} onOpen={setOpen} />}
+    </Shell>
+  );
+}
+
+function Shade({ top, h, label }) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-0 grid place-items-center rounded-2xl bg-[repeating-linear-gradient(135deg,#eef0f8_0,#eef0f8_6px,#f7f8fd_6px,#f7f8fd_12px)] text-[10px] text-muted"
+      style={{ top, height: h }}
+    >
+      {h > 24 && label}
+    </div>
+  );
+}

@@ -1,0 +1,140 @@
+// Milestones 3–5 (today's scope) — booking rules (AC-01), concurrency (AC-02), states (AC-04, AC-05),
+// Needs action data (AC-06), one customer per phone (AC-09), weekly summary (AC-07), branch-manager rules (R-1).
+import { freshDb, pool, signIn, post, EMAIL } from "./helpers.js";
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+
+before(freshDb);
+after(() => pool.end());
+
+// Demo clock: Sunday 29 Nov 2026, 18:00 IST.
+const book = (agent, over = {}) => post(agent, "/api/appointments", {
+  branch_id: "central", stylist_id: "ST1", customer_id: "C1", service_id: "haircut", local_date: "2026-12-02", local_time: "11:00", ...over,
+});
+
+test("AC-01: each rule refuses with its exact name and saves nothing", async () => {
+  const { agent } = await signIn(EMAIL.O1);
+  const count = async () => (await pool.query("SELECT count(*)::int n FROM appointments")).rows[0].n;
+  const n0 = await count();
+  const cases = [
+    [{ local_date: "2026-11-29", local_time: "17:45" }, "START_IN_PAST"],
+    [{ local_time: "11:10" }, "VALIDATION_FAILED"],                                        // 15-minute grid
+    [{ local_date: "2026-12-01" }, "BRANCH_CLOSED"],                                        // Diwali (test label)
+    [{ branch_id: "south", stylist_id: "ST3", service_id: "colour", local_date: "2026-12-02", local_time: "19:30" }, "OUTSIDE_BRANCH_HOURS"],
+    [{ local_date: "2026-12-04" }, "STAFF_ABSENT"],                                         // added below
+    [{ stylist_id: "ST2", local_date: "2026-12-02" }, "STAFF_NOT_ON_SHIFT_AT_BRANCH"],      // ST2 is at North on Wednesdays
+  ];
+  await pool.query("INSERT INTO staff_absences (org_id, staff_id, start_date, end_date, reason) VALUES ('demo','ST1','2026-12-04','2026-12-04','training')");
+  for (const [over, name] of cases) {
+    const r = await book(agent, over);
+    assert.equal(r.body.error, name, JSON.stringify(over));
+  }
+  assert.equal(await count(), n0);
+});
+
+test("Booking works, ends exactly at closing are fine, and a clash is refused", async () => {
+  const { agent } = await signIn(EMAIL.RC);
+  assert.equal((await book(agent)).status, 201);
+  const clash = await book(agent, { customer_id: "C2", local_time: "11:30" });
+  assert.equal(clash.status, 409); assert.equal(clash.body.error, "STAFF_CONFLICT");
+  const { agent: o } = await signIn(EMAIL.O1);
+  assert.equal((await book(o, { branch_id: "south", stylist_id: "ST3", service_id: "colour", local_time: "19:00", customer_id: "C2" })).status, 201);
+});
+
+test("OQ-19: one customer cannot be in two chairs (CUSTOMER_CONFLICT)", async () => {
+  const { agent } = await signIn(EMAIL.O1);
+  const r = await book(agent, { branch_id: "north", stylist_id: "ST2", local_time: "11:15" });   // Asha is with ST1 at Central 11:00–11:45
+  assert.equal(r.body.error, "CUSTOMER_CONFLICT");
+});
+
+test("AC-02: 10 parallel requests for one slot -> exactly 1 success", async () => {
+  const { agent } = await signIn(EMAIL.BMC);
+  const customers = ["C1", "C2", "C3"];
+  const results = await Promise.all(Array.from({ length: 10 }, (_, i) =>
+    book(agent, { local_date: "2026-12-03", local_time: "15:00", customer_id: customers[i % 3] })));
+  assert.equal(results.filter((r) => r.status === 201).length, 1, results.map((r) => r.status).join(","));
+  const overlaps = (await pool.query(`SELECT count(*)::int n FROM appointments a JOIN appointments b ON a.staff_id=b.staff_id AND a.id<b.id
+     AND a.status IN ('booked','completed') AND b.status IN ('booked','completed') AND tstzrange(a.start_at,a.block_end_at,'[)') && tstzrange(b.start_at,b.block_end_at,'[)')`)).rows[0].n;
+  assert.equal(overlaps, 0);
+});
+
+test("Stylists and other branches cannot book (403); other salon gets 404", async () => {
+  assert.equal((await book((await signIn(EMAIL.ST1)).agent)).status, 403);
+  assert.equal((await book((await signIn(EMAIL.BMN)).agent)).status, 403);
+  assert.equal((await book((await signIn(EMAIL.XO)).agent)).status, 404);
+});
+
+test("AC-04: cancel (late flag), no-show and complete follow the state rules and write history", async () => {
+  const { agent } = await signIn(EMAIL.O1);
+  const id = (await book(agent, { local_date: "2026-11-30", branch_id: "south", stylist_id: "ST3", local_time: "11:00", customer_id: "C2" })).body.id;
+  const c = await post(agent, `/api/appointments/${id}/cancel`, { reason: "customer" });
+  assert.equal(c.status, 200); assert.equal(c.body.is_late, true);                       // 17 h before → late (24 h window)
+  assert.equal((await post(agent, `/api/appointments/${id}/cancel`, { reason: "customer" })).body.error, "INVALID_STATE_TRANSITION");
+  const hist = (await agent.get(`/api/appointments/${id}/history`)).body;
+  assert.deepEqual(hist.map((h) => h.to_status), ["booked", "cancelled"]);
+  // A16: Sun 29 Nov 17:00–17:45 (booked) — started and ended before 18:00
+  assert.equal((await post(agent, "/api/appointments/A16/complete")).body.status, "completed");
+  const fut = (await book(agent, { local_date: "2026-12-02", local_time: "14:00", customer_id: "C3" })).body.id;
+  assert.equal((await post(agent, `/api/appointments/${fut}/no-show`)).body.error, "TOO_EARLY_FOR_NO_SHOW");
+  assert.equal((await post(agent, `/api/appointments/${fut}/complete`)).body.error, "TOO_EARLY_TO_COMPLETE");
+  assert.equal((await post(agent, `/api/appointments/${fut}/cancel`, { reason: "salon_initiated" })).body.is_late, false);
+});
+
+test("AC-05: reschedule is all-or-nothing; a failed move leaves the original unchanged", async () => {
+  const { agent } = await signIn(EMAIL.O1);
+  const id = (await book(agent, { local_date: "2026-12-05", local_time: "12:00", customer_id: "C3" })).body.id;
+  const ok = await post(agent, `/api/appointments/${id}/reschedule`, { stylist_id: "ST1", local_date: "2026-12-05", local_time: "12:15", reason: "customer" });
+  assert.equal(ok.status, 201); assert.equal(ok.body.new.rescheduled_from_id, id);
+  const newId = ok.body.new.id;
+  const before = (await pool.query("SELECT * FROM appointments WHERE id=$1", [newId])).rows[0];
+  const bad = await post(agent, `/api/appointments/${newId}/reschedule`, { stylist_id: "ST1", local_date: "2026-12-01", local_time: "12:00", reason: "customer" });
+  assert.equal(bad.body.error, "BRANCH_CLOSED");
+  const afterRow = (await pool.query("SELECT * FROM appointments WHERE id=$1", [newId])).rows[0];
+  assert.deepEqual(afterRow, before);
+  assert.equal((await post(agent, `/api/appointments/${newId}/reschedule`, { stylist_id: "ST4", local_date: "2026-12-05", local_time: "13:00", reason: "salon_initiated" })).body.error, "STAFF_NOT_ASSIGNED_TO_BRANCH");
+  assert.equal((await post(agent, "/api/appointments/A15/reschedule", { stylist_id: "ST1", local_date: "2026-12-05", local_time: "16:00", reason: "customer" })).body.error, "INVALID_STATE_TRANSITION");
+});
+
+test("AC-09: one customer per phone in a salon (DUPLICATE_PHONE); fake numbers only", async () => {
+  const { agent } = await signIn(EMAIL.RC);
+  const dup = await post(agent, "/api/customers", { display_name: "Someone", phone: "90000 00003" });
+  assert.equal(dup.body.error, "DUPLICATE_PHONE"); assert.equal(dup.body.details.existing_customer_id, "C3");
+  assert.equal((await post(agent, "/api/customers", { display_name: "Meena", phone: "+91 90000-00020" })).status, 201);
+  assert.equal((await post(agent, "/api/customers", { display_name: "Real?", phone: "98765 43210" })).body.error, "VALIDATION_FAILED");
+});
+
+test("AC-06 + R-1: a branch manager adds a closure at their own branch only; affected bookings are counted, none changed", async () => {
+  const { agent } = await signIn(EMAIL.BMC);
+  const bookedBefore = (await pool.query("SELECT count(*)::int n FROM appointments WHERE status='booked'")).rows[0].n;
+  const r = await post(agent, "/api/branches/central/closures", { name: "Staff training (test label)", start_date: "2026-12-02", end_date: "2026-12-02" });
+  assert.equal(r.status, 201); assert.ok(r.body.affected_bookings >= 1);
+  assert.equal((await pool.query("SELECT count(*)::int n FROM appointments WHERE status='booked'")).rows[0].n, bookedBefore);
+  assert.equal((await post(agent, "/api/branches/north/closures", { name: "x", start_date: "2026-12-02", end_date: "2026-12-02" })).status, 403);
+});
+
+test("R-1a: a branch manager can record an absence for a shared stylist; other branches' bookings are reported", async () => {
+  const { agent: o } = await signIn(EMAIL.O1);
+  await book(o, { stylist_id: "ST2", local_date: "2026-12-04", local_time: "12:00", customer_id: "C1" });   // Friday: ST2 at Central
+  const { agent } = await signIn(EMAIL.BMN);
+  const r = await post(agent, "/api/absences", { stylist_id: "ST2", start_date: "2026-12-04", end_date: "2026-12-04", reason: "sick" });
+  assert.equal(r.status, 201);
+  assert.ok(r.body.affected_bookings.some((x) => x.branch_id === "central" && x.n >= 1));
+});
+
+test("AC-07: weekly summary from the database equals PRD §30.8", async () => {
+  const { agent } = await signIn(EMAIL.O1);
+  const s = (await agent.get("/api/summary/weekly?week_start=2026-11-23")).body.branches;
+  const byId = Object.fromEntries(s.map((b) => [b.branch_id, b]));
+  const pick = (b) => [b.still_booked, b.completed, b.cancelled_late, b.cancelled_not_late, b.cancelled_salon, b.no_show, b.rescheduled, b.total, b.desk, b.whatsapp, b.booked_value_not_collected];
+  // A16 was marked completed in an earlier test (17:00, ended before 18:00): still_booked 1 -> 0, completed 6 -> 7
+  assert.deepEqual(pick(byId.central), [0, 7, 2, 1, 2, 1, 3, 16, 13, 3, 4200]);
+  assert.deepEqual(pick(byId.north), [0, 3, 0, 0, 0, 1, 0, 4, 2, 2, 1200]);
+  assert.deepEqual(pick(byId.south), [0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 400]);
+  assert.equal((await (await signIn(EMAIL.RC)).agent.get("/api/summary/weekly?week_start=2026-11-23")).status, 403);
+});
+
+test("AC-10: 'revenue' appears in no API field", async () => {
+  const { agent } = await signIn(EMAIL.O1);
+  const text = JSON.stringify((await agent.get("/api/bootstrap")).body) + JSON.stringify((await agent.get("/api/summary/weekly?week_start=2026-11-23")).body);
+  assert.ok(!/revenue/i.test(text));
+});

@@ -1,0 +1,17 @@
+﻿Run by the AI assistant on 2026-11-21 (PowerShell), for milestone-02 gates G3 and G4.
+
+> Get-Service postgresql*
+Name               Status
+----               ------
+postgresql-x64-19 Running
+
+> git -C salon-app config --local user.name
+jabirrrr
+> git -C salon-app branch --show-current
+main
+> git -C salon-app log --oneline (no commits yet expected)
+0
+> git -C salon-app check-ignore client/node_modules client/dist .env
+client/node_modules
+client/dist
+.env

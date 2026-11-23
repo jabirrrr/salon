@@ -1,0 +1,108 @@
+// Milestone 1 self-check: the prototype's seed and rules must reproduce the PRD's hand-calculated
+// numbers (PRD §30.8) and the worked examples of §9.2. Run: npm run check
+import * as seed from "../src/data/seed.js";
+import { weeklySummary } from "../src/lib/summary.js";
+import { checkBooking, needsAction, findSlots } from "../src/lib/rules.js";
+import { isFakePhone } from "../src/lib/time.js";
+
+const db = {
+  orgs: seed.ORGS, branches: seed.BRANCHES, users: seed.USERS, shifts: seed.SHIFTS, services: seed.SERVICES,
+  customers: seed.CUSTOMERS, absences: seed.ABSENCES, closures: seed.CLOSURES, appointments: seed.APPOINTMENTS,
+};
+const user = (id) => seed.USERS.find((u) => u.id === id);
+let pass = 0, fail = 0;
+const check = (name, ok, info = "") => {
+  ok ? pass++ : fail++;
+  console.log(`[${ok ? "PASS" : "FAIL"}] ${name}${ok || !info ? "" : `  -> ${info}`}`);
+};
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// 1. Weekly summary equals PRD §30.8
+const expected = {
+  north: { stillBooked: 0, completed: 3, cancelledLate: 0, cancelledNotLate: 0, cancelledSalon: 0, noShow: 1, rescheduled: 0, total: 4, desk: 2, whatsapp: 2, bookedValue: 1200 },
+  central: { stillBooked: 1, completed: 6, cancelledLate: 2, cancelledNotLate: 1, cancelledSalon: 2, noShow: 1, rescheduled: 3, total: 16, desk: 13, whatsapp: 3, bookedValue: 4200 },
+  south: { stillBooked: 0, completed: 1, cancelledLate: 0, cancelledNotLate: 0, cancelledSalon: 0, noShow: 0, rescheduled: 0, total: 1, desk: 1, whatsapp: 0, bookedValue: 400 },
+};
+for (const [b, exp] of Object.entries(expected)) {
+  const got = weeklySummary(db, b, "2026-11-23");
+  const picked = Object.fromEntries(Object.keys(exp).map((k) => [k, got[k]]));
+  check(`Weekly summary ${b} matches PRD §30.8`, same(picked, exp), JSON.stringify(picked));
+}
+const c = weeklySummary(db, "central", "2026-11-23");
+check("Central rating 4.5 from 2 (PRD §30.8)", c.ratingAvg === 4.5 && c.ratingCount === 2);
+
+// 2. Needs action: B01 and B02 because of the Diwali (test label) closure
+const na = needsAction(db, ["north", "central", "south"]).map((n) => n.appt.id);
+check("Needs action lists exactly B01 and B02", same(na, ["B01", "B02"]), na.join(","));
+
+// 3. Worked examples of PRD §9.2 that fit the prototype clock (Sun 29 Nov 18:00)
+const base = { org: "demo", service: "haircut", customer: "C1", door: "desk" };
+const code = (u, r) => checkBooking(db, user(u), { ...base, ...r }).code ?? "OK";
+check("R-Central at North -> 403", code("R-Central", { branch: "north", stylist: "ST2", date: "2026-12-01", start: "11:00" }) === "FORBIDDEN");
+check("Central Tue 1 Dec -> BRANCH_CLOSED", code("O1", { branch: "central", stylist: "ST1", date: "2026-12-01", start: "14:00" }) === "BRANCH_CLOSED");
+check("Hair colour 19:00 South ends at closing -> OK", code("O1", { branch: "south", stylist: "ST3", date: "2026-12-02", start: "19:00", service: "colour" }) === "OK");
+check("Hair colour 19:30 South -> OUTSIDE_BRANCH_HOURS", code("O1", { branch: "south", stylist: "ST3", date: "2026-12-02", start: "19:30", service: "colour" }) === "OUTSIDE_BRANCH_HOURS");
+check("Desk booking in the past -> START_IN_PAST", code("O1", { branch: "central", stylist: "ST2", date: "2026-11-29", start: "17:45" }) === "START_IN_PAST");
+check("ST2 at Central on a Wednesday -> STAFF_NOT_ON_SHIFT_AT_BRANCH", code("O1", { branch: "central", stylist: "ST2", date: "2026-12-02", start: "11:00" }) === "STAFF_NOT_ON_SHIFT_AT_BRANCH");
+check("WhatsApp bridal makeup -> SERVICE_NOT_ON_WHATSAPP",
+  checkBooking(db, null, { ...base, door: "whatsapp", service: "bridal", branch: "south", stylist: "ST3", date: "2026-12-02", start: "12:00" }).code === "SERVICE_NOT_ON_WHATSAPP");
+check("WhatsApp 20 minutes ahead -> OUTSIDE_BOOKING_WINDOW",
+  checkBooking(db, null, { ...base, door: "whatsapp", branch: "south", stylist: "ST3", date: "2026-11-29", start: "18:15" }).code === "OUTSIDE_BOOKING_WINDOW");
+// Stylist conflict across branches: ST2 booked at North, then the same time elsewhere is refused
+const db2 = { ...db, appointments: [...db.appointments, { id: "T1", org: "demo", branch: "north", date: "2026-12-02", start: "11:00", stylist: "ST2", customer: "C2", service: "haircut", state: "booked" }] };
+check("Overlap for one stylist -> STAFF_CONFLICT", checkBooking(db2, user("O1"), { ...base, branch: "north", stylist: "ST2", date: "2026-12-02", start: "11:30" }).code === "STAFF_CONFLICT");
+check("Back-to-back is fine ([) ranges)", checkBooking(db2, user("O1"), { ...base, branch: "north", stylist: "ST2", date: "2026-12-02", start: "11:45" }).ok);
+
+// 4. Five demo branches and branch-manager scope (decisions S-1, R-1)
+check("Demo Salon has 5 branches", seed.BRANCHES.filter((b) => b.org === "demo").length === 5);
+check("BM-East may book at East, not at Central",
+  code("BM-East", { branch: "east", stylist: "ST4", date: "2026-12-02", start: "14:00" }) === "OK" &&
+  code("BM-East", { branch: "central", stylist: "ST1", date: "2026-12-02", start: "14:00" }) === "FORBIDDEN");
+check("East is closed on Sundays -> BRANCH_CLOSED", code("O1", { branch: "east", stylist: "ST4", date: "2026-12-06", start: "11:00" }) === "BRANCH_CLOSED");
+check("New East/West rows don't overlap for any customer",
+  ["E01", "E02", "E03", "W01", "W02"].every((id) => {
+    const x = seed.APPOINTMENTS.find((r) => r.id === id);
+    return checkBooking({ ...db, appointments: db.appointments.filter((r) => r.id !== id) }, null,
+      { org: "demo", branch: x.branch, stylist: x.stylist, service: x.service, customer: x.customer, date: x.date, start: x.start, door: "desk" }).code !== "CUSTOMER_CONFLICT";
+  }));
+
+// 5. Audit 2026-11-20 fixes (K2, U1, U2, U3, U4) stay fixed
+import { readFileSync } from "node:fs";
+import { canTransition, suggestSlots } from "../src/lib/rules.js";
+const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+check("K2: new ids use 'NEW-' and no seed id does, so they can never clash",
+  src("store.jsx").includes("`NEW-${kind}-${n}`") && [...seed.APPOINTMENTS, ...seed.CUSTOMERS, ...seed.CLOSURES].every((x) => !x.id.startsWith("NEW-")));
+const at1730 = { id: "T", org: "demo", branch: "central", date: "2026-11-29", start: "17:30", stylist: "ST2", customer: "C3", service: "haircut", state: "booked" };
+check("U1: 'completed' refused before the end (17:30-18:15 at 18:00) -> TOO_EARLY_TO_COMPLETE",
+  canTransition(db, at1730, "complete").code === "TOO_EARLY_TO_COMPLETE" && canTransition(db, at1730, "no_show").ok);
+check("U1: 'completed' allowed after the end (A16 17:00-17:45 at 18:00)",
+  canTransition(db, seed.APPOINTMENTS.find((x) => x.id === "A16"), "complete").ok);
+check("U2: customers cannot cancel in the WhatsApp chat (OQ-9 / W-31: 'please call {branch} on {phone}')",
+  !src("pages/WhatsApp.jsx").includes('step: "cancel"') && src("pages/WhatsApp.jsx").includes("To change or cancel, please call ${who}"));
+check("C-PHONE: every branch has its own fake phone number (+91-90000-001xx)",
+  seed.BRANCHES.every((b) => isFakePhone(b.phone)) && new Set(seed.BRANCHES.map((b) => b.phone)).size === seed.BRANCHES.length
+  && seed.BRANCHES.every((b) => !seed.CUSTOMERS.some((c) => c.phone === b.phone)));
+check("U3: simulator messages are tagged with the salon and filtered by it",
+  src("store.jsx").includes("entry: { org: user?.org, ...entry }") && src("pages/WhatsApp.jsx").includes("log.filter((m) => m.org === org.id)"));
+const any = suggestSlots(db, { org: "demo", preferred: null, service: "haircut", customer: "C2" });
+const perStylist = Object.values(any.reduce((m, x) => ({ ...m, [x.stylist]: (m[x.stylist] ?? 0) + 1 }), {}));
+check("U4: at most 5 suggestions and at most 2 per stylist (PRD §9.5 rule 3)",
+  any.length > 0 && any.length <= 5 && perStylist.every((n) => n <= 2), JSON.stringify(any.map((x) => `${x.branch} ${x.stylist} ${x.date} ${x.start}`)));
+const pairs = any.filter((x, i) => any.some((y, j) => j !== i && y.stylist === x.stylist && y.branch === x.branch));
+check("U4: a stylist's second slot is back-to-back (first + service length)",
+  pairs.length === 0 || pairs.some((x) => pairs.some((y) => y.stylist === x.stylist && y.date === x.date && y.start === `${String(Math.floor((+x.start.slice(0, 2) * 60 + +x.start.slice(3) + 45) / 60)).padStart(2, "0")}:${String((+x.start.slice(3) + 45) % 60).padStart(2, "0")}`)));
+const north = suggestSlots(db, { org: "demo", preferred: "north", service: "haircut", customer: "C2" });
+check("U4: preferred branch with nothing in 2 hours (North, closed on Sunday) is not listed first",
+  north.length > 0 && north[0].branch !== "north", north.map((x) => x.branch).join(","));
+check("U4: every suggestion passes the booking rules for WhatsApp",
+  [...any, ...north].every((x) => checkBooking(db, null, x).ok));
+
+// 6. Isolation and fake data
+check("Other Salon Ltd. rows never reach Demo slot search",
+  findSlots(db, user("O1"), { org: "demo", branches: ["north", "central", "south"], service: "haircut", limit: 20 }).every((s) => s.branch !== "xmain"));
+check("Every phone is in the fake range", seed.CUSTOMERS.every((x) => isFakePhone(x.phone)));
+const words = JSON.stringify(seed).toLowerCase();
+check("No 'revenue' in the seed", !words.includes("revenue"));
+
+console.log(`\n${pass}/${pass + fail} checks passed`);
+process.exit(fail ? 1 : 0);

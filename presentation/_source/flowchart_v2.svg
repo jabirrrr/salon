@@ -1,0 +1,400 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1510" height="2884" viewBox="0 -40 1510 2884" role="img">
+<title>How the salon system would work (v2 draft)</title>
+<desc>Draft user-journey flowchart with one column per role: owner, branch manager, receptionist, customer on WhatsApp, stylist on their phone. Seven phases: set up, who can see what, booking through two doors (front desk and WhatsApp) with one shared safety check so a stylist is never double-booked, the visit and style notes, a one-click review, salon changes, and the weekly summary.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="-40" width="1510" height="2884" fill="#FFFFFF"/>
+<text x="20" y="-12" font-family="Segoe UI,Arial,sans-serif" font-size="22" font-weight="700" fill="#0F4F4A">How the salon system would work</text>
+<rect x="388" y="-31" width="150" height="24" rx="12" fill="#FDF3DC" stroke="#9A6B12"/><text x="463" y="-19" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="#6B4A0C">DRAFT v2 · to discuss</text>
+<text x="1490" y="-12" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" fill="#5F5E5A">Five roles · WhatsApp booking (simulated) · stylist phone page · one-click review</text>
+<rect id="phase-1" x="10" y="74" width="1490" height="480" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="285.0" r="13" fill="#0F6E56"/><text x="65" y="285.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">1</text>
+<text x="65" y="315.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Set up the salon</text>
+<text x="65" y="333.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">(once)</text>
+<rect id="phase-2" x="10" y="564" width="1490" height="230" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="650.0" r="13" fill="#0F6E56"/><text x="65" y="650.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">2</text>
+<text x="65" y="680.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Who can</text>
+<text x="65" y="698.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">see what</text>
+<rect id="phase-3" x="10" y="804" width="1490" height="730" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="1131.0" r="13" fill="#0F6E56"/><text x="65" y="1131.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">3</text>
+<text x="65" y="1161.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Book an</text>
+<text x="65" y="1179.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">appointment:</text>
+<text x="65" y="1197.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">two doors</text>
+<rect id="phase-4" x="10" y="1544" width="1490" height="480" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="1746.0" r="13" fill="#0F6E56"/><text x="65" y="1746.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">4</text>
+<text x="65" y="1776.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">The visit and</text>
+<text x="65" y="1794.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">what happens</text>
+<text x="65" y="1812.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">to each booking</text>
+<rect id="phase-5" x="10" y="2034" width="1490" height="280" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="2145.0" r="13" fill="#0F6E56"/><text x="65" y="2145.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">5</text>
+<text x="65" y="2175.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">One-click</text>
+<text x="65" y="2193.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">review</text>
+<rect id="phase-6" x="10" y="2324" width="1490" height="290" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="2431.0" r="13" fill="#0F6E56"/><text x="65" y="2431.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">6</text>
+<text x="65" y="2461.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Salon changes</text>
+<text x="65" y="2479.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">(closure or</text>
+<text x="65" y="2497.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">stylist absent)</text>
+<rect id="phase-7" x="10" y="2624" width="1490" height="150" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="2670.0" r="13" fill="#0F6E56"/><text x="65" y="2670.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">7</text>
+<text x="65" y="2700.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Weekly</text>
+<text x="65" y="2718.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">summary</text>
+<line x1="405" y1="58" x2="405" y2="2784" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="130" y="20" width="270" height="36" rx="6" fill="#0F4F4A"/>
+<text x="265.0" y="38" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Owner</text>
+<line x1="685" y1="58" x2="685" y2="2784" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="410" y="20" width="270" height="36" rx="6" fill="#1E5F74"/>
+<text x="545.0" y="38" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Branch manager</text>
+<line x1="965" y1="58" x2="965" y2="2784" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="690" y="20" width="270" height="36" rx="6" fill="#3C4E8C"/>
+<text x="825.0" y="38" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Receptionist</text>
+<line x1="1245" y1="58" x2="1245" y2="2784" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="970" y="20" width="270" height="36" rx="6" fill="#25803A"/>
+<text x="1105.0" y="31" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Customer</text>
+<text x="1105.0" y="45" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="400" fill="#FFFFFF">(on WhatsApp)</text>
+<rect x="1250" y="20" width="250" height="36" rx="6" fill="#7A4A8C"/>
+<text x="1375.0" y="31" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Stylist</text>
+<text x="1375.0" y="45" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="400" fill="#FFFFFF">(on their phone)</text>
+<g class="node" data-id="o1" tabindex="0" role="button" aria-label="Creates the branches opening hours · address + map pin area names for nearby search">
+<rect x="145.0" y="86.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="103" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Creates the branches</text>
+<text x="265" y="119" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">opening hours · address + map pin</text>
+<text x="265" y="135" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">area names for nearby search</text>
+</g>
+<g class="node" data-id="o2" tabindex="0" role="button" aria-label="Adds closures / holidays per branch, e.g. Diwali">
+<rect x="145.0" y="184.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="201" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Adds closures / holidays</text>
+<text x="265" y="217" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">per branch, e.g. Diwali</text>
+</g>
+<g class="node" data-id="o3" tabindex="0" role="button" aria-label="Adds services duration · price">
+<rect x="145.0" y="259.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="276" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Adds services</text>
+<text x="265" y="292" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">duration · price</text>
+</g>
+<g class="node" data-id="o4" tabindex="0" role="button" aria-label="Invites staff one role each + their branches (no branch = no access)">
+<rect x="145.0" y="331.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="348" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Invites staff</text>
+<text x="265" y="364" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">one role each + their branches</text>
+<text x="265" y="380" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(no branch = no access)</text>
+</g>
+<g class="node" data-id="m1" tabindex="0" role="button" aria-label="Sets stylists&#x27; weekly shifts own branch (owner can too) fits hours? no clash elsewhere?">
+<rect x="425.0" y="411.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="545" y="428" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Sets stylists' weekly shifts</text>
+<text x="545" y="444" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">own branch (owner can too)</text>
+<text x="545" y="460" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">fits hours? no clash elsewhere?</text>
+</g>
+<g class="node" data-id="m2" tabindex="0" role="button" aria-label="Shift refused, reason shown outside opening hours, or clashes with a shift at another branch">
+<rect x="425.0" y="494.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="545" y="503" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Shift refused, reason shown</text>
+<text x="545" y="519" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">outside opening hours, or clashes</text>
+<text x="545" y="535" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">with a shift at another branch</text>
+</g>
+<g class="node" data-id="t1" tabindex="0" role="button" aria-label="Shift saved can only be booked inside it">
+<rect x="1260.0" y="419.0" width="230" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1375" y="436" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Shift saved</text>
+<text x="1375" y="452" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">can only be booked inside it</text>
+</g>
+<path d="M265 152.0 L265 182.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M265 234.0 L265 257.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M265 309.0 L265 329.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M265 397.0 L265 404.0 L545 404.0 L545 409.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M545 477.0 L545 492.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="551" y="490.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M665.0 444 L1258.0 444" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="673.0" y="438" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes</text>
+<g class="node" data-id="o0" tabindex="0" role="button" aria-label="Sees and edits every branch all calendars · all bookings all summaries">
+<rect x="145.0" y="601.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="618" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Sees and edits every branch</text>
+<text x="265" y="634" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">all calendars · all bookings</text>
+<text x="265" y="650" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">all summaries</text>
+</g>
+<g class="node" data-id="m0" tabindex="0" role="button" aria-label="Manages own branch only calendar · shifts · absences edits own branch bookings">
+<rect x="425.0" y="601.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="545" y="618" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Manages own branch only</text>
+<text x="545" y="634" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">calendar · shifts · absences</text>
+<text x="545" y="650" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">edits own branch bookings</text>
+</g>
+<g class="node" data-id="r0" tabindex="0" role="button" aria-label="Books at own branch finds clients · books · moves · cancels cannot change hours or staff">
+<rect x="705.0" y="601.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="618" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Books at own branch</text>
+<text x="825" y="634" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">finds clients · books · moves · cancels</text>
+<text x="825" y="650" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">cannot change hours or staff</text>
+</g>
+<g class="node" data-id="c0" tabindex="0" role="button" aria-label="No login needed known by WhatsApp number sees only own bookings">
+<rect x="985.0" y="601.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="618" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">No login needed</text>
+<text x="1105" y="634" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">known by WhatsApp number</text>
+<text x="1105" y="650" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">sees only own bookings</text>
+</g>
+<g class="node" data-id="t0" tabindex="0" role="button" aria-label="Signs in on phone own schedule + branch only no client phone numbers">
+<rect x="1260.0" y="601.0" width="230" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1375" y="618" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Signs in on phone</text>
+<text x="1375" y="634" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">own schedule + branch only</text>
+<text x="1375" y="650" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">no client phone numbers</text>
+</g>
+<g class="node" data-id="m9" tabindex="0" role="button" aria-label="Opens another branch? blocked · attempt logged">
+<rect x="425.0" y="719.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="545" y="736" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Opens another branch?</text>
+<text x="545" y="752" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">blocked · attempt logged</text>
+</g>
+<g class="node" data-id="r1" tabindex="0" role="button" aria-label="Client walks in or phones">
+<rect x="705.0" y="834.0" width="240" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="854" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Client walks in or phones</text>
+</g>
+<g class="node" data-id="r2" tabindex="0" role="button" aria-label="Finds client by phone one record per phone, all branches new number → creates client">
+<rect x="705.0" y="901.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="918" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Finds client by phone</text>
+<text x="825" y="934" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">one record per phone, all branches</text>
+<text x="825" y="950" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">new number → creates client</text>
+</g>
+<g class="node" data-id="r3" tabindex="0" role="button" aria-label="Searches free slots own branch first nearby branches if full">
+<rect x="705.0" y="1021.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1038" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Searches free slots</text>
+<text x="825" y="1054" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">own branch first</text>
+<text x="825" y="1070" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">nearby branches if full</text>
+</g>
+<g class="node" data-id="r4" tabindex="0" role="button" aria-label="Picks a slot and books">
+<rect x="705.0" y="1159.0" width="240" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1179" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Picks a slot and books</text>
+</g>
+<g class="node" data-id="c1" tabindex="0" role="button" aria-label="Messages the salon opens the salon&#x27;s chat">
+<rect x="985.0" y="829.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="846" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Messages the salon</text>
+<text x="1105" y="862" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">opens the salon's chat</text>
+</g>
+<g class="node" data-id="c2" tabindex="0" role="button" aria-label="Known phone number?">
+<rect x="1005.0" y="914.0" width="200" height="40" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.6"/>
+<text x="1105" y="934" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Known phone number?</text>
+</g>
+<g class="node" data-id="c2r" tabindex="0" role="button" aria-label="Greets by name regular">
+<rect x="987.0" y="989.0" width="112" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1043" y="1006" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Greets by name</text>
+<text x="1043" y="1022" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">regular</text>
+</g>
+<g class="node" data-id="c2n" tabindex="0" role="button" aria-label="Asks name, saves new client">
+<rect x="1114.0" y="989.0" width="112" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1170" y="1006" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Asks name, saves</text>
+<text x="1170" y="1022" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">new client</text>
+</g>
+<g class="node" data-id="c3" tabindex="0" role="button" aria-label="Gets free slots + services near their area · time · branch · map nothing today → tomorrow&#x27;s slots">
+<rect x="985.0" y="1066.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="1083" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Gets free slots + services</text>
+<text x="1105" y="1099" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">near their area · time · branch · map</text>
+<text x="1105" y="1115" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">nothing today → tomorrow's slots</text>
+</g>
+<g class="node" data-id="c4" tabindex="0" role="button" aria-label="Taps a slot to book no front desk approval">
+<rect x="985.0" y="1154.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="1171" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Taps a slot to book</text>
+<text x="1105" y="1187" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">no front desk approval</text>
+</g>
+<path d="M825 874.0 L825 899.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M825 967.0 L825 1019.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M825 1087.0 L825 1157.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1105 879.0 L1105 912.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1043 954.0 L1043 987.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1049" y="967.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">regular</text>
+<path d="M1170 954.0 L1170 987.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1176" y="967.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">new</text>
+<path d="M1043 1039.0 L1043 1064.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1170 1039.0 L1170 1064.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1105 1132.0 L1105 1152.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="chk" tabindex="0" role="button" aria-label="Same safety check for both doors branch open · stylist on shift and not absent · not in the past stylist free at EVERY branch → never double-booked">
+<rect x="695.0" y="1246.0" width="540" height="66" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.6"/>
+<text x="965" y="1263" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Same safety check for both doors</text>
+<text x="965" y="1279" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">branch open · stylist on shift and not absent · not in the past</text>
+<text x="965" y="1295" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">stylist free at EVERY branch → never double-booked</text>
+</g>
+<path d="M825 1199.0 L825 1244.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1105 1204.0 L1105 1244.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="r5" tabindex="0" role="button" aria-label="Refused, reason shown picks another slot">
+<rect x="805.0" y="1359.0" width="150" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="880" y="1376" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Refused, reason shown</text>
+<text x="880" y="1392" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">picks another slot</text>
+</g>
+<g class="node" data-id="c5" tabindex="0" role="button" aria-label="Gets other free slots now time · branch · map">
+<rect x="1060.0" y="1359.0" width="176" height="50" rx="8" fill="#FDF3DC" stroke="#9A6B12" stroke-width="1"/>
+<text x="1148" y="1376" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#6B4A0C">Gets other free slots now</text>
+<text x="1148" y="1392" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">time · branch · map</text>
+</g>
+<g class="node" data-id="m3" tabindex="0" role="button" aria-label="Sees it on the branch calendar WhatsApp bookings too">
+<rect x="425.0" y="1449.0" width="240" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="545" y="1466" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Sees it on the branch calendar</text>
+<text x="545" y="1482" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">WhatsApp bookings too</text>
+</g>
+<g class="node" data-id="r6" tabindex="0" role="button" aria-label="Booked on the branch day calendar">
+<rect x="705.0" y="1449.0" width="240" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="825" y="1466" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Booked</text>
+<text x="825" y="1482" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">on the branch day calendar</text>
+</g>
+<g class="node" data-id="c6" tabindex="0" role="button" aria-label="Confirmation on WhatsApp time · branch · stylist · map pin">
+<rect x="985.0" y="1449.0" width="240" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1105" y="1466" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Confirmation on WhatsApp</text>
+<text x="1105" y="1482" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">time · branch · stylist · map pin</text>
+</g>
+<g class="node" data-id="t3" tabindex="0" role="button" aria-label="On the stylist&#x27;s phone schedule + which branch">
+<rect x="1260.0" y="1449.0" width="230" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1375" y="1466" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">On the stylist's phone</text>
+<text x="1375" y="1482" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">schedule + which branch</text>
+</g>
+<path d="M880 1312.0 L880 1357.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="886" y="1325.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">taken / not allowed</text>
+<path d="M1148 1312.0 L1148 1357.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1154" y="1325.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">taken</text>
+<path d="M750 1312.0 L750 1447.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="756" y="1325.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">free</text>
+<path d="M1015 1312.0 L1015 1447.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1021" y="1325.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">free</text>
+<path d="M1236.0 1384 L1243 1384 L1243 1179 L1227.0 1179" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1237" y="1218.0" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">taps another</text>
+<path d="M705.0 1474 L667.0 1474" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1225.0 1474 L1258.0 1474" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="r7" tabindex="0" role="button" aria-label="Moves the booking client wants another time same checks · old + new linked">
+<rect x="705.0" y="1561.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1578" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Moves the booking</text>
+<text x="825" y="1594" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">client wants another time</text>
+<text x="825" y="1610" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">same checks · old + new linked</text>
+</g>
+<g class="node" data-id="r8" tabindex="0" role="button" aria-label="Cancels who · when · reason &quot;late&quot; if under 24 h">
+<rect x="705.0" y="1651.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1668" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Cancels</text>
+<text x="825" y="1684" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">who · when · reason</text>
+<text x="825" y="1700" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">"late" if under 24 h</text>
+</g>
+<g class="node" data-id="r9" tabindex="0" role="button" aria-label="Marks no-show only after the start time">
+<rect x="705.0" y="1744.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1761" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Marks no-show</text>
+<text x="825" y="1777" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">only after the start time</text>
+</g>
+<g class="node" data-id="r10" tabindex="0" role="button" aria-label="Marks completed at or after the end time">
+<rect x="705.0" y="1829.0" width="240" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="825" y="1846" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Marks completed</text>
+<text x="825" y="1862" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">at or after the end time</text>
+</g>
+<g class="node" data-id="r11" tabindex="0" role="button" aria-label="Final: never changes nothing is ever deleted">
+<rect x="705.0" y="1934.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="1951" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Final: never changes</text>
+<text x="825" y="1967" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">nothing is ever deleted</text>
+</g>
+<g class="node" data-id="c7" tabindex="0" role="button" aria-label="Move / cancel on WhatsApp? NOT DECIDED — ask Razeen">
+<rect x="985.0" y="1614.0" width="240" height="50" rx="8" fill="#FDF3DC" stroke="#9A6B12" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1105" y="1631" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#6B4A0C">Move / cancel on WhatsApp?</text>
+<text x="1105" y="1647" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">NOT DECIDED — ask Razeen</text>
+</g>
+<g class="node" data-id="t4" tabindex="0" role="button" aria-label="Client has style notes?">
+<rect x="1275.0" y="1574.0" width="200" height="40" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.6"/>
+<text x="1375" y="1594" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Client has style notes?</text>
+</g>
+<g class="node" data-id="t4r" tabindex="0" role="button" aria-label="Opens notes regular">
+<rect x="1260.0" y="1649.0" width="112" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1316" y="1666" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Opens notes</text>
+<text x="1316" y="1682" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">regular</text>
+</g>
+<g class="node" data-id="t4n" tabindex="0" role="button" aria-label="Starts new notes new client">
+<rect x="1384.0" y="1649.0" width="112" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1440" y="1666" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Starts new notes</text>
+<text x="1440" y="1682" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">new client</text>
+</g>
+<g class="node" data-id="t5" tabindex="0" role="button" aria-label="Does the service">
+<rect x="1260.0" y="1744.0" width="230" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1375" y="1764" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Does the service</text>
+</g>
+<g class="node" data-id="t6" tabindex="0" role="button" aria-label="Writes or updates notes client ID + text + photo (photo only with consent)">
+<rect x="1260.0" y="1821.0" width="230" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1375" y="1838" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Writes or updates notes</text>
+<text x="1375" y="1854" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">client ID + text + photo</text>
+<text x="1375" y="1870" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(photo only with consent)</text>
+</g>
+<g class="node" data-id="t7" tabindex="0" role="button" aria-label="Notes saved used at every branch">
+<rect x="1260.0" y="1934.0" width="230" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1375" y="1951" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Notes saved</text>
+<text x="1375" y="1967" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">used at every branch</text>
+</g>
+<path d="M1316 1614.0 L1316 1647.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1322" y="1627.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">regular</text>
+<path d="M1440 1614.0 L1440 1647.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1446" y="1627.0" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">new</text>
+<path d="M1316 1699.0 L1316 1742.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1440 1699.0 L1440 1742.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1375 1784.0 L1375 1819.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1375 1887.0 L1375 1932.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1260.0 1764 L1105 1764 L1105 1854 L947.0 1854" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1111" y="1810" text-anchor="start" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">service finished</text>
+<path d="M825 1879.0 L825 1932.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M985.0 1639 L975 1639 L975 1594 L947.0 1594" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<g class="node" data-id="c8" tabindex="0" role="button" aria-label="Asked for feedback on WhatsApp once the visit is marked completed">
+<rect x="985.0" y="2046.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="2063" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Asked for feedback</text>
+<text x="1105" y="2079" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">on WhatsApp once the visit</text>
+<text x="1105" y="2095" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">is marked completed</text>
+</g>
+<g class="node" data-id="c9" tabindex="0" role="button" aria-label="Taps ★1–5 (one click) comment optional">
+<rect x="985.0" y="2144.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1105" y="2161" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Taps ★1–5 (one click)</text>
+<text x="1105" y="2177" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">comment optional</text>
+</g>
+<g class="node" data-id="c10" tabindex="0" role="button" aria-label="Gets a &quot;Thank you&quot; message">
+<rect x="985.0" y="2234.0" width="240" height="40" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1105" y="2254" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Gets a "Thank you" message</text>
+</g>
+<g class="node" data-id="t8" tabindex="0" role="button" aria-label="Sees own ratings">
+<rect x="1260.0" y="2149.0" width="230" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1375" y="2169" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Sees own ratings</text>
+</g>
+<g class="node" data-id="m5" tabindex="0" role="button" aria-label="Sees branch ratings">
+<rect x="425.0" y="2149.0" width="240" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="545" y="2169" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Sees branch ratings</text>
+</g>
+<path d="M1105 2112.0 L1105 2142.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1105 2194.0 L1105 2232.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1225.0 2169 L1258.0 2169" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M985.0 2169 L667.0 2169" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="o5" tabindex="0" role="button" aria-label="Adds a closure e.g. Central closed for Diwali">
+<rect x="145.0" y="2349.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="265" y="2366" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Adds a closure</text>
+<text x="265" y="2382" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">e.g. Central closed for Diwali</text>
+</g>
+<g class="node" data-id="m6" tabindex="0" role="button" aria-label="Records stylist absence e.g. ST1 sick today">
+<rect x="425.0" y="2349.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="545" y="2366" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Records stylist absence</text>
+<text x="545" y="2382" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">e.g. ST1 sick today</text>
+</g>
+<g class="node" data-id="m7" tabindex="0" role="button" aria-label="Needs action list affected bookings stay booked: never cancelled automatically">
+<rect x="425.0" y="2436.0" width="240" height="66" rx="8" fill="#FDF3DC" stroke="#9A6B12" stroke-width="1"/>
+<text x="545" y="2453" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#6B4A0C">Needs action list</text>
+<text x="545" y="2469" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">affected bookings stay booked:</text>
+<text x="545" y="2485" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">never cancelled automatically</text>
+</g>
+<g class="node" data-id="c11" tabindex="0" role="button" aria-label="Those times disappear WhatsApp suggests other branches instead">
+<rect x="985.0" y="2436.0" width="240" height="66" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1105" y="2453" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Those times disappear</text>
+<text x="1105" y="2469" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">WhatsApp suggests other</text>
+<text x="1105" y="2485" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">branches instead</text>
+</g>
+<g class="node" data-id="r12" tabindex="0" role="button" aria-label="Works the list moves · gives to another stylist · or cancels as salon-initiated">
+<rect x="705.0" y="2531.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="825" y="2548" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Works the list</text>
+<text x="825" y="2564" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">moves · gives to another stylist ·</text>
+<text x="825" y="2580" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">or cancels as salon-initiated</text>
+</g>
+<path d="M265 2399.0 L265 2469 L423.0 2469" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M545 2399.0 L545 2434.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M545 2502.0 L545 2564 L703.0 2564" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M665.0 2374 L1105 2374 L1105 2434.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="o6" tabindex="0" role="button" aria-label="Reviews Monday summary all branches · ratings booked value (not collected)">
+<rect x="145.0" y="2666.0" width="240" height="66" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="265" y="2683" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Reviews Monday summary</text>
+<text x="265" y="2699" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">all branches · ratings</text>
+<text x="265" y="2715" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">booked value (not collected)</text>
+</g>
+<g class="node" data-id="m8" tabindex="0" role="button" aria-label="Sees own branch summary booked · completed · no-show · cancelled">
+<rect x="425.0" y="2674.0" width="240" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="545" y="2691" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Sees own branch summary</text>
+<text x="545" y="2707" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">booked · completed · no-show · cancelled</text>
+</g>
+<text x="20" y="2814" font-family="Segoe UI,Arial,sans-serif" font-size="12" font-weight="600" fill="#2C2C2A">Key:</text>
+<rect x="60" y="2800" width="22" height="18" rx="4" fill="#F1EFE8" stroke="#5F5E5A"/><text x="88" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">someone does something</text>
+<rect x="260.8" y="2800" width="22" height="18" rx="4" fill="#EEEDFE" stroke="#534AB7"/><text x="288.8" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">safety check</text>
+<rect x="397.6" y="2800" width="22" height="18" rx="4" fill="#E1F5EE" stroke="#0F6E56"/><text x="425.6" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">done / saved</text>
+<rect x="534.4000000000001" y="2800" width="22" height="18" rx="4" fill="#FAECE7" stroke="#993C1D"/><text x="562.4000000000001" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">refused / blocked</text>
+<rect x="703.2" y="2800" width="22" height="18" rx="4" fill="#FDF3DC" stroke="#9A6B12"/><text x="731.2" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">needs action / suggestion</text>
+<rect x="923.2" y="2800" width="22" height="18" rx="4" fill="#FFFFFF" stroke="#9A6B12" stroke-dasharray="4 3"/><text x="951.2" y="2813" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">not decided yet</text>
+<text x="1490" y="2814" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#5F5E5A">DRAFT v2 for discussion · not approved · all names fictional</text>
+</svg>

@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="640" viewBox="0 0 680 640" role="img">
+<title>System architecture (proposed)</title>
+<desc>Three kinds of screen (staff browser, stylist phone page, WhatsApp simulator) call one Express server. Every request passes the session, the permission check and input validation, then reaches shared services. Both booking doors use the same bookability and booking services. PostgreSQL stores all data and its exclusion constraint guarantees no double booking. No real WhatsApp provider is connected in the prototype.</desc>
+<style>
+.th{font:600 13px "Segoe UI",Arial,sans-serif;fill:#2C2C2A}
+.th2{font:700 14px "Segoe UI",Arial,sans-serif;fill:#0F4F4A}
+.ts{font:400 11px "Segoe UI",Arial,sans-serif;fill:#444441}
+.tl{font:italic 400 10.5px "Segoe UI",Arial,sans-serif;fill:#5F5E5A}
+.tc{font:600 10.5px Consolas,"Courier New",monospace;fill:#2C2C2A}
+.arr{stroke:#5F5E5A;stroke-width:1.5;fill:none}
+.arrd{stroke:#9A6B12;stroke-width:1.5;fill:none;stroke-dasharray:5 4}
+.life{stroke:#9C9A92;stroke-width:1;stroke-dasharray:4 4}
+.lbl{paint-order:stroke;stroke:#FFFFFF;stroke-width:5px;stroke-linejoin:round}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#9A6B12" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="680" height="640" fill="#FFFFFF"/>
+<text class="tl" x="20" y="18" text-anchor="start" dominant-baseline="central">Clients: one React app (Vite + Tailwind CSS) in a browser, on the developer&#x27;s machine</text>
+<rect x="20" y="30" width="200" height="62" rx="8" fill="#E6EEF8" stroke="#3C4E8C" stroke-width="1.0"/>
+<text class="th" x="120.0" y="46.0" text-anchor="middle" dominant-baseline="central">Staff screens (React)</text>
+<text class="ts" x="120.0" y="61.0" text-anchor="middle" dominant-baseline="central">owner · branch manager</text>
+<text class="ts" x="120.0" y="75.0" text-anchor="middle" dominant-baseline="central">receptionist (front desk)</text>
+<rect x="240" y="30" width="200" height="62" rx="8" fill="#E6EEF8" stroke="#3C4E8C" stroke-width="1.0"/>
+<text class="th" x="340.0" y="46.0" text-anchor="middle" dominant-baseline="central">Stylist phone page</text>
+<text class="ts" x="340.0" y="61.0" text-anchor="middle" dominant-baseline="central">React page at 375 px width</text>
+<text class="ts" x="340.0" y="75.0" text-anchor="middle" dominant-baseline="central">schedule · notes · ratings</text>
+<rect x="460" y="30" width="200" height="62" rx="8" fill="#E3F4E1" stroke="#25803A" stroke-width="1.0"/>
+<text class="th" x="560.0" y="46.0" text-anchor="middle" dominant-baseline="central">WhatsApp simulator</text>
+<text class="ts" x="560.0" y="61.0" text-anchor="middle" dominant-baseline="central">React chat screen (simulated)</text>
+<text class="ts" x="560.0" y="75.0" text-anchor="middle" dominant-baseline="central">no real messages sent</text>
+<path d="M120 92 L120 124" class="arr" marker-end="url(#a)"/>
+<path d="M340 92 L340 124" class="arr" marker-end="url(#a)"/>
+<path d="M560 92 L560 124" class="arr" marker-end="url(#a)"/>
+<text class="tl" x="128" y="108" text-anchor="start" dominant-baseline="central">HTTPS-style JSON + session cookie</text>
+<text class="tl" x="552" y="108" text-anchor="end" dominant-baseline="central">POST /api/whatsapp/inbound</text>
+<rect x="20" y="126" width="640" height="330" rx="10" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1.0"/>
+<text class="th2" x="34" y="142" text-anchor="start" dominant-baseline="central">Node.js + Express server (one app)</text>
+<rect x="36" y="156" width="608" height="44" rx="8" fill="#FFFFFF" stroke="#C8C6BE" stroke-width="1.0"/>
+<text class="th" x="340.0" y="170.5" text-anchor="middle" dominant-baseline="central">Routes  /api/…</text>
+<text class="ts" x="340.0" y="185.5" text-anchor="middle" dominant-baseline="central">auth · setup · appointments · search · day-view · stylist · needs-action · summary · ratings · whatsapp</text>
+<path d="M340 200 L340 214" class="arr" marker-end="url(#a)"/>
+<rect x="36" y="216" width="608" height="44" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.0"/>
+<text class="th" x="340.0" y="230.5" text-anchor="middle" dominant-baseline="central">Every request:  session  →  can(user, action, target)  →  input validation</text>
+<text class="ts" x="340.0" y="245.5" text-anchor="middle" dominant-baseline="central">staff: organization, role, branches from the session · customer: from the sender number · refusals logged</text>
+<path d="M340 260 L340 274" class="arr" marker-end="url(#a)"/>
+<text class="tl" x="44" y="284" text-anchor="start" dominant-baseline="central">Services: each rule lives in exactly one place</text>
+<rect x="36" y="296" width="144" height="46" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1.0"/>
+<text class="th" x="108.0" y="311.5" text-anchor="middle" dominant-baseline="central">bookability</text>
+<text class="ts" x="108.0" y="326.5" text-anchor="middle" dominant-baseline="central">7 checks, §9.2</text>
+<rect x="190" y="296" width="144" height="46" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text class="th" x="262.0" y="311.5" text-anchor="middle" dominant-baseline="central">booking</text>
+<text class="ts" x="262.0" y="326.5" text-anchor="middle" dominant-baseline="central">transactions, §8</text>
+<rect x="344" y="296" width="144" height="46" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text class="th" x="416.0" y="311.5" text-anchor="middle" dominant-baseline="central">suggestions</text>
+<text class="ts" x="416.0" y="326.5" text-anchor="middle" dominant-baseline="central">slot search, §9.5</text>
+<rect x="498" y="296" width="144" height="46" rx="8" fill="#E3F4E1" stroke="#25803A" stroke-width="1.0"/>
+<text class="th" x="570.0" y="311.5" text-anchor="middle" dominant-baseline="central">chat</text>
+<text class="ts" x="570.0" y="326.5" text-anchor="middle" dominant-baseline="central">states W-01…, §22</text>
+<rect x="36" y="352" width="144" height="46" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text class="th" x="108.0" y="367.5" text-anchor="middle" dominant-baseline="central">feedback</text>
+<text class="ts" x="108.0" y="382.5" text-anchor="middle" dominant-baseline="central">rating · thank-you</text>
+<rect x="190" y="352" width="144" height="46" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text class="th" x="262.0" y="367.5" text-anchor="middle" dominant-baseline="central">notes</text>
+<text class="ts" x="262.0" y="382.5" text-anchor="middle" dominant-baseline="central">notes · photos · consent</text>
+<rect x="344" y="352" width="144" height="46" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text class="th" x="416.0" y="367.5" text-anchor="middle" dominant-baseline="central">summary</text>
+<text class="ts" x="416.0" y="382.5" text-anchor="middle" dominant-baseline="central">weekly counts</text>
+<rect x="498" y="352" width="144" height="46" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.0"/>
+<text class="th" x="570.0" y="367.5" text-anchor="middle" dominant-baseline="central">clock</text>
+<text class="ts" x="570.0" y="382.5" text-anchor="middle" dominant-baseline="central">&quot;now&quot; (fixed in tests)</text>
+<rect x="36" y="408" width="608" height="36" rx="8" fill="#FDF3DC" stroke="#9A6B12" stroke-width="1.0"/>
+<text class="ts" x="340.0" y="426.0" text-anchor="middle" dominant-baseline="central">One function for both doors: front desk and WhatsApp call the same bookability + booking services (AC-13)</text>
+<path d="M340 456 L340 486" class="arr" marker-end="url(#a)"/>
+<text class="tl" x="348" y="471" text-anchor="start" dominant-baseline="central">parameterised SQL inside transactions</text>
+<rect x="20" y="488" width="640" height="112" rx="10" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1.0"/>
+<text class="th2" x="34" y="504" text-anchor="start" dominant-baseline="central">PostgreSQL database</text>
+<rect x="36" y="518" width="196" height="70" rx="8" fill="#FFFFFF" stroke="#C8C6BE" stroke-width="1.0"/>
+<text class="th" x="134.0" y="530.5" text-anchor="middle" dominant-baseline="central">Business data</text>
+<text class="ts" x="134.0" y="545.5" text-anchor="middle" dominant-baseline="central">organization · branches · staff</text>
+<text class="ts" x="134.0" y="559.5" text-anchor="middle" dominant-baseline="central">shifts · customers · appointments</text>
+<text class="ts" x="134.0" y="573.5" text-anchor="middle" dominant-baseline="central">reviews · notes · photos</text>
+<rect x="242" y="518" width="196" height="70" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1.0"/>
+<text class="th" x="340.0" y="530.5" text-anchor="middle" dominant-baseline="central">Exclusion constraint</text>
+<text class="ts" x="340.0" y="545.5" text-anchor="middle" dominant-baseline="central">no two active bookings for one</text>
+<text class="ts" x="340.0" y="559.5" text-anchor="middle" dominant-baseline="central">stylist overlap — at any branch</text>
+<text class="ts" x="340.0" y="573.5" text-anchor="middle" dominant-baseline="central">error 23P01 → STAFF_CONFLICT</text>
+<rect x="448" y="518" width="196" height="70" rx="8" fill="#FFFFFF" stroke="#C8C6BE" stroke-width="1.0"/>
+<text class="th" x="546.0" y="530.5" text-anchor="middle" dominant-baseline="central">Logs and audit</text>
+<text class="ts" x="546.0" y="545.5" text-anchor="middle" dominant-baseline="central">AppointmentEvent (history)</text>
+<text class="ts" x="546.0" y="559.5" text-anchor="middle" dominant-baseline="central">AccessDeniedLog · MessageLog</text>
+<text class="ts" x="546.0" y="573.5" text-anchor="middle" dominant-baseline="central">(channel = simulated)</text>
+<rect x="20" y="606" width="640" height="28" rx="8" fill="#FDF3DC" stroke="#9A6B12" stroke-width="1.0" stroke-dasharray="6 4"/>
+<text class="ts" x="340.0" y="620.0" text-anchor="middle" dominant-baseline="central">Not in the prototype: a real WhatsApp Business connection (needs Razeen&#x27;s approval; a webhook would replace the simulator)</text>
+</svg>

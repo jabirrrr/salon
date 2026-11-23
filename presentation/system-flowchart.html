@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salon System Flow</title>
+<style>
+:root{--ink:#2C2C2A;--muted:#5F5E5A;--line:#E2E0D8;--bg:#F5F4EF;--card:#FFFFFF;--brand:#0F4F4A;--brand2:#0F6E56;--hi:#E8A317}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Arial,sans-serif}
+header{background:var(--brand);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+header h1{font-size:19px;margin:0;font-weight:700}
+header p{margin:0;font-size:12.5px;opacity:.85}
+.toolbar{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar .group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.toolbar .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer;min-height:32px}
+button:hover{border-color:var(--brand2)}
+button:focus-visible,.node:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button.primary{background:var(--brand2);color:#fff;border-color:var(--brand2);font-weight:600}
+button .num{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--brand2);color:#fff;font-size:11px;font-weight:700;margin-right:5px}
+.storybar{display:none;gap:6px;align-items:center}
+body.story .storybar{display:flex}
+body.story .story-start{display:none}
+.storybar .count{font-size:12.5px;color:var(--muted);min-width:78px;text-align:center}
+.layout{display:grid;grid-template-columns:1fr 390px;height:calc(100vh - 104px)}
+.chart-wrap{overflow:auto;padding:12px}
+#chart{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;height:auto}
+.node{cursor:pointer}
+.node rect{transition:stroke-width .15s,opacity .2s,filter .2s}
+.node:hover rect{stroke-width:2.2}
+.node.sel rect{stroke:var(--hi)!important;stroke-width:3.5!important;filter:drop-shadow(0 0 6px rgba(232,163,23,.55))}
+body.story .node{opacity:.28}
+body.story .node.done,body.story .node.sel{opacity:1}
+.node.done rect{stroke-width:2.2}
+aside{border-left:1px solid var(--line);background:var(--card);overflow:auto;padding:18px 20px}
+aside .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{font-size:11.5px;padding:2px 8px;border-radius:99px;background:#EEF4F2;color:var(--brand);font-weight:600}
+aside h2{font-size:18px;margin:4px 0 12px;color:var(--brand)}
+.storytext{background:#FDF3DC;border:1px solid #E9D3A0;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.5;margin-bottom:14px}
+.sec{margin-bottom:14px}
+.sec h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 4px}
+.sec p{margin:0;font-size:14px;line-height:1.55}
+.sec.rule p{font-family:Consolas,"Courier New",monospace;font-size:13px;background:#F6F5F1;border-radius:6px;padding:8px 10px}
+.howto li{margin:0 0 8px;font-size:14px;line-height:1.5}
+.close{display:none}
+.disclaimer{font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:18px;padding-top:10px}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr;height:auto}
+  .chart-wrap{height:calc(100vh - 150px)}
+  aside{position:fixed;left:0;right:0;bottom:0;max-height:58vh;border-left:0;border-top:2px solid var(--brand2);border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.15);transform:translateY(105%);transition:transform .25s;z-index:10}
+  body.open aside{transform:none}
+  .close{display:inline-block;float:right}
+  header h1{font-size:16px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>How the salon booking system works</h1>
+  <p>Click any box for details · presentation aid for PRD SALON-PRD-001 (Day 3) · not the product · all names fictional</p>
+</header>
+<div class="toolbar" role="toolbar" aria-label="Flowchart controls">
+  <div class="group" id="phases" aria-label="Jump to phase"></div>
+  <span class="sep"></span>
+  <button class="primary story-start" id="storyStart">&#9654; Walk-in story</button>
+  <div class="storybar" aria-live="polite">
+    <button id="prev">&#9664; Back</button><span class="count" id="count"></span><button class="primary" id="next">Next &#9654;</button><button id="exit">Exit story</button>
+  </div>
+  <span class="sep"></span>
+  <div class="group"><button id="zout" aria-label="Zoom out">&minus;</button><button id="zfit">Fit width</button><button id="zin" aria-label="Zoom in">+</button></div>
+</div>
+<div class="layout">
+  <div class="chart-wrap" id="wrap"><svg xmlns="http://www.w3.org/2000/svg" id="chart" viewBox="0 -40 1510 2454" role="img">
+<title>How the multi-branch salon booking system works</title>
+<desc>Swimlane flowchart in six phases: setting up the salon, signing in with access checks, booking an appointment with client lookup, cross-branch search, seven safety checks and a database guard, what happens to each booking (reschedule, cancel, no-show, complete), salon changes that go to a Needs action list, and the weekly summary for the owner.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="-40" width="1510" height="2454" fill="#FFFFFF"/>
+<text x="20" y="-12" font-family="Segoe UI,Arial,sans-serif" font-size="22" font-weight="700" fill="#0F4F4A">How the salon booking system works</text>
+<text x="1490" y="-12" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" fill="#5F5E5A">Multi-Branch Salon Management MVP · end-to-end flow by role</text>
+<rect id="phase-1" x="10" y="74" width="1490" height="430" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="260.0" r="13" fill="#0F6E56"/><text x="65" y="260.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">1</text>
+<text x="65" y="290.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Set up the salon</text>
+<text x="65" y="308.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">(once)</text>
+<rect id="phase-2" x="10" y="514" width="1490" height="190" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="571.0" r="13" fill="#0F6E56"/><text x="65" y="571.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">2</text>
+<text x="65" y="601.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Sign in &amp;</text>
+<text x="65" y="619.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">access check</text>
+<text x="65" y="637.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">(every request)</text>
+<rect id="phase-3" x="10" y="714" width="1490" height="680" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="1025.0" r="13" fill="#0F6E56"/><text x="65" y="1025.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">3</text>
+<text x="65" y="1055.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Book an</text>
+<text x="65" y="1073.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">appointment</text>
+<rect id="phase-4" x="10" y="1404" width="1490" height="490" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="1611.0" r="13" fill="#0F6E56"/><text x="65" y="1611.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">4</text>
+<text x="65" y="1641.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">After booking:</text>
+<text x="65" y="1659.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">each booking ends</text>
+<text x="65" y="1677.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">in one final state</text>
+<rect id="phase-5" x="10" y="1904" width="1490" height="280" fill="#F8F7F3" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="2006.0" r="13" fill="#0F6E56"/><text x="65" y="2006.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">5</text>
+<text x="65" y="2036.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Salon changes</text>
+<text x="65" y="2054.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">(closure or</text>
+<text x="65" y="2072.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">stylist absent)</text>
+<rect id="phase-6" x="10" y="2194" width="1490" height="150" fill="#FFFFFF" stroke="#E2E0D8" stroke-width="1"/>
+<circle cx="65" cy="2240.0" r="13" fill="#0F6E56"/><text x="65" y="2240.0" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">6</text>
+<text x="65" y="2270.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">Weekly</text>
+<text x="65" y="2288.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#2C2C2A">summary</text>
+<line x1="395" y1="58" x2="395" y2="2354" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="130" y="20" width="260" height="36" rx="6" fill="#0F4F4A"/>
+<text x="260.0" y="38" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Owner</text>
+<line x1="705" y1="58" x2="705" y2="2354" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="400" y="20" width="300" height="36" rx="6" fill="#0F4F4A"/>
+<text x="550.0" y="31" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Front desk</text>
+<text x="550.0" y="45" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="400" fill="#FFFFFF">(receptionist / branch manager)</text>
+<line x1="985" y1="58" x2="985" y2="2354" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="710" y="20" width="270" height="36" rx="6" fill="#0F4F4A"/>
+<text x="845.0" y="31" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">System</text>
+<text x="845.0" y="45" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="400" fill="#FFFFFF">(rules &amp; database)</text>
+<line x1="1255" y1="58" x2="1255" y2="2354" stroke="#E2E0D8" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="990" y="20" width="260" height="36" rx="6" fill="#0F4F4A"/>
+<text x="1120.0" y="31" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Rejected</text>
+<text x="1120.0" y="45" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="400" fill="#FFFFFF">(nothing saved)</text>
+
+<rect x="1260" y="20" width="240" height="36" rx="6" fill="#0F4F4A"/>
+<text x="1380.0" y="38" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Stylist</text>
+<g class="node" data-id="o1" tabindex="0" role="button" aria-label="Create organization &amp; branches weekly hours per day · timezone area names for search">
+<rect x="140.0" y="81.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="260" y="98" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Create organization &amp; branches</text>
+<text x="260" y="114" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">weekly hours per day · timezone</text>
+<text x="260" y="130" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">area names for search</text>
+</g>
+<g class="node" data-id="o2" tabindex="0" role="button" aria-label="Add closures / holidays per branch, e.g. Diwali">
+<rect x="140.0" y="174.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="260" y="191" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Add closures / holidays</text>
+<text x="260" y="207" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">per branch, e.g. Diwali</text>
+</g>
+<g class="node" data-id="o3" tabindex="0" role="button" aria-label="Add services duration · buffer · price">
+<rect x="140.0" y="249.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="260" y="266" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Add services</text>
+<text x="260" y="282" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">duration · buffer · price</text>
+</g>
+<g class="node" data-id="o4" tabindex="0" role="button" aria-label="Invite staff one role + assigned branches (no branches = no access)">
+<rect x="140.0" y="321.0" width="240" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="260" y="338" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Invite staff</text>
+<text x="260" y="354" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">one role + assigned branches</text>
+<text x="260" y="370" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(no branches = no access)</text>
+</g>
+<g class="node" data-id="f1" tabindex="0" role="button" aria-label="Set weekly shifts per stylist, per branch (owner or branch manager)">
+<rect x="420.0" y="406.0" width="260" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="423" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Set weekly shifts</text>
+<text x="550" y="439" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">per stylist, per branch</text>
+<text x="550" y="455" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(owner or branch manager)</text>
+</g>
+<g class="node" data-id="s1" tabindex="0" role="button" aria-label="Shift inside branch hours, and no overlap with a shift at another branch?">
+<rect x="720.0" y="406.0" width="250" height="66" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="423" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Shift inside branch hours,</text>
+<text x="845" y="439" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">and no overlap with a shift</text>
+<text x="845" y="455" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">at another branch?</text>
+</g>
+<g class="node" data-id="e1" tabindex="0" role="button" aria-label="SHIFT_OUTSIDE_BRANCH_HOURS or SHIFT_OVERLAP">
+<rect x="1000.0" y="414.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="431" text-anchor="middle" dominant-baseline="central" font-family="Consolas,Courier New,monospace" font-size="13" font-weight="600" fill="#712B13">SHIFT_OUTSIDE_BRANCH_HOURS</text>
+<text x="1120" y="447" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">or SHIFT_OVERLAP</text>
+</g>
+<g class="node" data-id="t1" tabindex="0" role="button" aria-label="Shift saved stylist can be booked only inside it">
+<rect x="1270.0" y="406.0" width="220" height="66" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1380" y="423" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Shift saved</text>
+<text x="1380" y="439" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">stylist can be booked</text>
+<text x="1380" y="455" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">only inside it</text>
+</g>
+<path d="M260 147.0 L260 172.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M260 224.0 L260 247.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M260 299.0 L260 319.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M260 387.0 L260 396.5 L550 396.5 L550 404.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M680.0 439 L718.0 439" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 439 L998.0 439" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="433" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M845 472.0 L845 488.0 L1380 488.0 L1380 474.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="851" y="485.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes</text>
+<g class="node" data-id="f2" tabindex="0" role="button" aria-label="Staff member signs in owner · manager · receptionist · stylist">
+<rect x="420.0" y="534.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="551" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Staff member signs in</text>
+<text x="550" y="567" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">owner · manager · receptionist · stylist</text>
+</g>
+<g class="node" data-id="s2" tabindex="0" role="button" aria-label="Session stores organization + role + branches">
+<rect x="720.0" y="534.0" width="250" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="845" y="551" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Session stores</text>
+<text x="845" y="567" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">organization + role + branches</text>
+</g>
+<g class="node" data-id="s3" tabindex="0" role="button" aria-label="Allowed for this role and this branch?">
+<rect x="720.0" y="624.0" width="250" height="50" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="641" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Allowed for this role</text>
+<text x="845" y="657" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">and this branch?</text>
+</g>
+<g class="node" data-id="e3" tabindex="0" role="button" aria-label="403 own salon · 404 other salon attempt logged; no data shown">
+<rect x="1000.0" y="624.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="641" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">403 own salon · 404 other salon</text>
+<text x="1120" y="657" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">attempt logged; no data shown</text>
+</g>
+<path d="M680.0 559 L718.0 559" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M845 584.0 L845 622.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 649 L998.0 649" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="643" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<text x="712.0" y="653" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes → continue</text>
+<g class="node" data-id="f3" tabindex="0" role="button" aria-label="Client phones or walks in">
+<rect x="420.0" y="739.0" width="260" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="759" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Client phones or walks in</text>
+</g>
+<g class="node" data-id="f4" tabindex="0" role="button" aria-label="Find client by phone one record per phone, shared by all branches">
+<rect x="420.0" y="806.0" width="260" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="823" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Find client by phone</text>
+<text x="550" y="839" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">one record per phone,</text>
+<text x="550" y="855" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">shared by all branches</text>
+</g>
+<g class="node" data-id="s4" tabindex="0" role="button" aria-label="New client: phone already in this salon?">
+<rect x="720.0" y="814.0" width="250" height="50" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="831" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">New client: phone already</text>
+<text x="845" y="847" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">in this salon?</text>
+</g>
+<g class="node" data-id="e4" tabindex="0" role="button" aria-label="DUPLICATE_PHONE existing client offered instead">
+<rect x="1000.0" y="814.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="831" text-anchor="middle" dominant-baseline="central" font-family="Consolas,Courier New,monospace" font-size="13" font-weight="600" fill="#712B13">DUPLICATE_PHONE</text>
+<text x="1120" y="847" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">existing client offered instead</text>
+</g>
+<g class="node" data-id="f5" tabindex="0" role="button" aria-label="Choose service, stylist, start time">
+<rect x="420.0" y="909.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="926" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Choose service, stylist,</text>
+<text x="550" y="942" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">start time</text>
+</g>
+<g class="node" data-id="f6" tabindex="0" role="button" aria-label="Free slot at this branch?">
+<rect x="420.0" y="999.0" width="260" height="40" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="550" y="1019" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Free slot at this branch?</text>
+</g>
+<g class="node" data-id="f7" tabindex="0" role="button" aria-label="Search other branches by service + typed area free/busy only (no client data)">
+<rect x="420.0" y="1076.0" width="260" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1093" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Search other branches</text>
+<text x="550" y="1109" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">by service + typed area</text>
+<text x="550" y="1125" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">free/busy only (no client data)</text>
+</g>
+<g class="node" data-id="f8" tabindex="0" role="button" aria-label="Submit booking">
+<rect x="420.0" y="1179.0" width="260" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1199" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Submit booking</text>
+</g>
+<g class="node" data-id="s5" tabindex="0" role="button" aria-label="7 safety checks, in order access · not in past · not closed hours · not absent · on shift no overlap at any branch">
+<rect x="720.0" y="1147.0" width="250" height="104" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="1175" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">7 safety checks, in order</text>
+<text x="845" y="1191" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">access · not in past · not closed</text>
+<text x="845" y="1207" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">hours · not absent · on shift</text>
+<text x="845" y="1223" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">no overlap at any branch</text>
+</g>
+<g class="node" data-id="e5" tabindex="0" role="button" aria-label="Rejected with the reason 403 · START_IN_PAST · BRANCH_CLOSED OUTSIDE_BRANCH_HOURS · STAFF_ABSENT STAFF_NOT_ON_SHIFT_AT_BRANCH STAFF_CONFLICT">
+<rect x="1000.0" y="1147.0" width="240" height="104" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1167" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Rejected with the reason</text>
+<text x="1120" y="1183" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">403 · START_IN_PAST · BRANCH_CLOSED</text>
+<text x="1120" y="1199" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">OUTSIDE_BRANCH_HOURS · STAFF_ABSENT</text>
+<text x="1120" y="1215" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">STAFF_NOT_ON_SHIFT_AT_BRANCH</text>
+<text x="1120" y="1231" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">STAFF_CONFLICT</text>
+</g>
+<g class="node" data-id="s6" tabindex="0" role="button" aria-label="Database: overlapping active booking? (final guard)">
+<rect x="720.0" y="1289.0" width="250" height="50" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="1306" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">Database: overlapping</text>
+<text x="845" y="1322" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">active booking? (final guard)</text>
+</g>
+<g class="node" data-id="e6" tabindex="0" role="button" aria-label="409 STAFF_CONFLICT same-second clash; rolled back">
+<rect x="1000.0" y="1289.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1306" text-anchor="middle" dominant-baseline="central" font-family="Consolas,Courier New,monospace" font-size="13" font-weight="600" fill="#712B13">409 STAFF_CONFLICT</text>
+<text x="1120" y="1322" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">same-second clash; rolled back</text>
+</g>
+<g class="node" data-id="s7" tabindex="0" role="button" aria-label="Saved as booked">
+<rect x="720.0" y="1358.0" width="250" height="36" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="845" y="1376" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Saved as booked</text>
+</g>
+<g class="node" data-id="t3" tabindex="0" role="button" aria-label="Appears on My schedule all branches · no client phone">
+<rect x="1270.0" y="1351.0" width="220" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1380" y="1368" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Appears on My schedule</text>
+<text x="1380" y="1384" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">all branches · no client phone</text>
+</g>
+<path d="M550 779.0 L550 804.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M680.0 839 L718.0 839" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="685.0" y="833" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">new</text>
+<path d="M970.0 839 L998.0 839" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="833" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes</text>
+<path d="M845 864.0 L845 878.0 L710.0 878.0 L710.0 934 L682.0 934" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="851" y="876.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no → create</text>
+<path d="M550 872.0 L550 907.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="556" y="885.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">found</text>
+<path d="M550 959.0 L550 997.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M550 1039.0 L550 1074.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="556" y="1052.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no (branch full)</text>
+<path d="M420.0 1019 L406.0 1019 L406.0 1199 L418.0 1199" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="382.0" y="1059" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes</text>
+<path d="M550 1142.0 L550 1177.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="556" y="1155.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">pick a slot</text>
+<path d="M680.0 1199 L718.0 1199" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1199 L998.0 1199" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="1193" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M845 1251.0 L845 1287.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="851" y="1264.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">all pass</text>
+<path d="M970.0 1314 L998.0 1314" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="1308" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">yes</text>
+<path d="M845 1339.0 L845 1356.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="851" y="1352.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M970.0 1376 L1268.0 1376" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="712.0" y="1380" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">also on the branch day calendar</text>
+<g class="node" data-id="f9" tabindex="0" role="button" aria-label="Client wants another time (before start)">
+<rect x="420.0" y="1424.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1441" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Client wants another time</text>
+<text x="550" y="1457" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(before start)</text>
+</g>
+<g class="node" data-id="s8" tabindex="0" role="button" aria-label="rescheduled → new booked same checks · one transaction old and new linked">
+<rect x="720.0" y="1416.0" width="250" height="66" rx="18" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="845" y="1433" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#3C3489">rescheduled → new booked</text>
+<text x="845" y="1449" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">same checks · one transaction</text>
+<text x="845" y="1465" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#3C3489">old and new linked</text>
+</g>
+<g class="node" data-id="e8" tabindex="0" role="button" aria-label="Check fails: original booking unchanged">
+<rect x="1000.0" y="1424.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1441" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Check fails:</text>
+<text x="1120" y="1457" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">original booking unchanged</text>
+</g>
+<g class="node" data-id="f10" tabindex="0" role="button" aria-label="Client cancels (before start)">
+<rect x="420.0" y="1514.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1531" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Client cancels</text>
+<text x="550" y="1547" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(before start)</text>
+</g>
+<g class="node" data-id="s9" tabindex="0" role="button" aria-label="cancelled who · when · reason late if under 24 h (client only)">
+<rect x="720.0" y="1506.0" width="250" height="66" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="845" y="1523" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">cancelled</text>
+<text x="845" y="1539" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">who · when · reason</text>
+<text x="845" y="1555" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">late if under 24 h (client only)</text>
+</g>
+<g class="node" data-id="e9" tabindex="0" role="button" aria-label="After start time: CANCEL_AFTER_START">
+<rect x="1000.0" y="1514.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1531" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">After start time:</text>
+<text x="1120" y="1547" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">CANCEL_AFTER_START</text>
+</g>
+<g class="node" data-id="f11" tabindex="0" role="button" aria-label="Client doesn&#x27;t arrive">
+<rect x="420.0" y="1609.0" width="260" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1629" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Client doesn't arrive</text>
+</g>
+<g class="node" data-id="s10" tabindex="0" role="button" aria-label="no_show only at or after start · who + when">
+<rect x="720.0" y="1604.0" width="250" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="845" y="1621" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">no_show</text>
+<text x="845" y="1637" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">only at or after start · who + when</text>
+</g>
+<g class="node" data-id="e10" tabindex="0" role="button" aria-label="Too early: TOO_EARLY_FOR_NO_SHOW">
+<rect x="1000.0" y="1604.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1621" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">Too early:</text>
+<text x="1120" y="1637" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">TOO_EARLY_FOR_NO_SHOW</text>
+</g>
+<g class="node" data-id="t4" tabindex="0" role="button" aria-label="Does the service sees client&#x27;s style record">
+<rect x="1270.0" y="1684.0" width="220" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1380" y="1701" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Does the service</text>
+<text x="1380" y="1717" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">sees client's style record</text>
+</g>
+<g class="node" data-id="f12" tabindex="0" role="button" aria-label="Mark completed (at or after end time)">
+<rect x="420.0" y="1759.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="1776" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Mark completed</text>
+<text x="550" y="1792" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">(at or after end time)</text>
+</g>
+<g class="node" data-id="s11" tabindex="0" role="button" aria-label="completed who + when">
+<rect x="720.0" y="1759.0" width="250" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="845" y="1776" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">completed</text>
+<text x="845" y="1792" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">who + when</text>
+</g>
+<g class="node" data-id="t5" tabindex="0" role="button" aria-label="Updates style record text; follows client to any branch">
+<rect x="1270.0" y="1751.0" width="220" height="66" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="1380" y="1768" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Updates style record</text>
+<text x="1380" y="1784" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">text; follows client to</text>
+<text x="1380" y="1800" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">any branch</text>
+</g>
+<g class="node" data-id="s12" tabindex="0" role="button" aria-label="Final states never change nothing is ever deleted">
+<rect x="720.0" y="1839.0" width="250" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="845" y="1856" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Final states never change</text>
+<text x="845" y="1872" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">nothing is ever deleted</text>
+</g>
+<path d="M680.0 1449 L718.0 1449" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1449 L998.0 1449" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="1443" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M680.0 1539 L718.0 1539" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1539 L998.0 1539" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="1533" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M680.0 1629 L718.0 1629" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1629 L998.0 1629" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="975.0" y="1623" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">no</text>
+<path d="M1380 1734.0 L1380 1748.0 L550 1748.0 L550 1757.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1100" y="1743.0" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-style="italic" fill="#5F5E5A">service finished</text>
+<path d="M680.0 1784 L718.0 1784" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1784 L1268.0 1784" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="980.0" y="1868" font-family="Consolas,Courier New,monospace" font-size="11.5" font-weight="600" fill="#712B13">any change → INVALID_STATE_TRANSITION</text>
+<g class="node" data-id="o5" tabindex="0" role="button" aria-label="Add a closure e.g. Central closed for Diwali">
+<rect x="140.0" y="1929.0" width="240" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="260" y="1946" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Add a closure</text>
+<text x="260" y="1962" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">e.g. Central closed for Diwali</text>
+</g>
+<g class="node" data-id="f13" tabindex="0" role="button" aria-label="Record stylist absence e.g. sick today (branch manager)">
+<rect x="420.0" y="2004.0" width="260" height="50" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="2021" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Record stylist absence</text>
+<text x="550" y="2037" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">e.g. sick today (branch manager)</text>
+</g>
+<g class="node" data-id="s13" tabindex="0" role="button" aria-label="No automatic cancelling affected bookings stay booked and go to the Needs action list">
+<rect x="720.0" y="1954.0" width="250" height="70" rx="8" fill="#FDF3DC" stroke="#9A6B12" stroke-width="1"/>
+<text x="845" y="1973" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#6B4A0C">No automatic cancelling</text>
+<text x="845" y="1989" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">affected bookings stay booked</text>
+<text x="845" y="2005" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#8A5F10">and go to the Needs action list</text>
+</g>
+<g class="node" data-id="e13" tabindex="0" role="button" aria-label="New bookings in that time blocked BRANCH_CLOSED · STAFF_ABSENT">
+<rect x="1000.0" y="1964.0" width="240" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="1120" y="1981" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#712B13">New bookings in that time blocked</text>
+<text x="1120" y="1997" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#993C1D">BRANCH_CLOSED · STAFF_ABSENT</text>
+</g>
+<g class="node" data-id="f14" tabindex="0" role="button" aria-label="Work the Needs action list move / give to another stylist, or cancel as salon-initiated">
+<rect x="420.0" y="2096.0" width="260" height="66" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="550" y="2113" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#2C2C2A">Work the Needs action list</text>
+<text x="550" y="2129" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">move / give to another stylist,</text>
+<text x="550" y="2145" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#444441">or cancel as salon-initiated</text>
+</g>
+<g class="node" data-id="s14" tabindex="0" role="button" aria-label="Salon-initiated changes never counted as client late cancels">
+<rect x="720.0" y="2104.0" width="250" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="845" y="2121" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Salon-initiated changes</text>
+<text x="845" y="2137" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">never counted as client late cancels</text>
+</g>
+<path d="M380.0 1954 L690 1954 L690 1979 L718.0 1979" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M680.0 2029 L700.0 2029 L700.0 1989 L718.0 1989" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970.0 1989 L998.0 1989" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M845 2024.0 L845 2042.0 L720.0 2042.0 L720.0 2082.0 L550 2082.0 L550 2094.0" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M680.0 2129 L718.0 2129" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<g class="node" data-id="s15" tabindex="0" role="button" aria-label="Weekly summary per branch booked · completed · no-show · rescheduled cancelled: late / not late / salon">
+<rect x="720.0" y="2234.0" width="250" height="70" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="845" y="2253" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Weekly summary per branch</text>
+<text x="845" y="2269" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">booked · completed · no-show · rescheduled</text>
+<text x="845" y="2285" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">cancelled: late / not late / salon</text>
+</g>
+<g class="node" data-id="o6" tabindex="0" role="button" aria-label="Owner reviews Monday numbers &quot;Booked value (not collected)&quot; never called revenue">
+<rect x="140.0" y="2234.0" width="240" height="70" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="260" y="2253" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#085041">Owner reviews Monday numbers</text>
+<text x="260" y="2269" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">"Booked value (not collected)"</text>
+<text x="260" y="2285" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#0F6E56">never called revenue</text>
+</g>
+<path d="M720.0 2269 L382.0 2269" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="20" y="2384" font-family="Segoe UI,Arial,sans-serif" font-size="12" font-weight="600" fill="#2C2C2A">Key:</text>
+<rect x="60" y="2370" width="22" height="18" rx="4" fill="#F1EFE8" stroke="#5F5E5A"/><text x="88" y="2383" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">person does something</text>
+<rect x="254.4" y="2370" width="22" height="18" rx="4" fill="#EEEDFE" stroke="#534AB7"/><text x="282.4" y="2383" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">system check / decision</text>
+<rect x="461.6" y="2370" width="22" height="18" rx="4" fill="#E1F5EE" stroke="#0F6E56"/><text x="489.6" y="2383" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">saved / success</text>
+<rect x="617.6" y="2370" width="22" height="18" rx="4" fill="#FAECE7" stroke="#993C1D"/><text x="645.6" y="2383" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">rejected or lost booking</text>
+<rect x="831.2" y="2370" width="22" height="18" rx="4" fill="#FDF3DC" stroke="#9A6B12"/><text x="859.2" y="2383" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#444441">needs a person to act</text>
+<text x="1490" y="2384" text-anchor="end" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" fill="#5F5E5A">Source: PRD SALON-PRD-001 §5–§14 · all names fictional</text>
+</svg>
+</div>
+  <aside id="panel" aria-live="polite">
+    <div id="panelBody"></div>
+  </aside>
+</div>
+<script>
+const DATA = {"details": {"o1": {"title": "Create organization & branches", "phase": 1, "lane": "Owner", "what": "The owner creates the salon (one organization) and each branch with its timezone, its opening hours for each weekday, and the area names it serves (used later by the cross-branch search).", "example": "Demo Salon Co. has North (Northtown), Central (Midtown) and South (Southside). North and Central open Tue–Sun 10:00–20:00 and are closed Monday; South opens every day 11:00–21:00.", "rule": "Every record carries the organization's ID. A branch is archived, never deleted. Hours are stored as local times; instants are stored in UTC.", "refs": "PRD §7 (Branch, BranchWeeklyHours), §11 · US-01"}, "o2": {"title": "Add closures / holidays", "phase": 1, "lane": "Owner", "what": "The owner marks whole days when a branch is closed, such as a festival. Closures are per branch, so one branch can close while others stay open.", "example": "Central closes Monday–Tuesday for Diwali. North and South stay open.", "rule": "New bookings on a closed date are refused with BRANCH_CLOSED (the closure name is shown). Adding a closure never cancels existing bookings (D5).", "refs": "PRD §9.3, D5 · US-05 (AC-05.4), US-12 · open question OQ-3 (may branch managers add closures?)"}, "o3": {"title": "Add services", "phase": 1, "lane": "Owner", "what": "Each service has a name, a duration, an optional buffer (cleanup time) and one price for the whole organization.", "example": "Haircut 45 min · Hair colour 120 min · Bridal makeup 180 min. Buffer is 0 by default.", "rule": "The appointment ends at start + duration. The buffer only counts for the stylist-conflict check and may run past closing time (buffers are a Should item).", "refs": "PRD §7 (Service), §9.1 · OQ-5"}, "o4": {"title": "Invite staff", "phase": 1, "lane": "Owner", "what": "The owner invites each person with exactly one role (owner, branch manager, receptionist, stylist) and a list of branches they may work in.", "example": "BM-North gets [North]. R-Central gets [Central]. ST2 works at North and Central.", "rule": "Deny by default: a user with no branches sees no branch at all.", "refs": "PRD §5, §6 (permissions matrix), D1 · US-02"}, "f1": {"title": "Set weekly shifts", "phase": 1, "lane": "Front desk", "what": "The owner, or a branch manager for their own branch, sets when each stylist works at each branch on each weekday.", "example": "ST2 works at North Tue–Thu and at Central Fri–Sun, 10:00–19:00.", "rule": "A stylist can only be booked inside their shift at that branch (check 6).", "refs": "PRD §7 (Shift), §9.3 · US-03"}, "s1": {"title": "Shift check", "phase": 1, "lane": "System", "what": "Before a shift is saved, the system checks it fits inside the branch's opening hours and does not overlap the same stylist's shift at another branch on that weekday.", "example": "Central opens at 10:00, so a 09:00–19:00 Friday shift for ST2 is refused.", "rule": "SHIFT_OUTSIDE_BRANCH_HOURS (422) · SHIFT_OVERLAP (409, new rule)", "refs": "PRD §7 (Shift), §12 · US-03 (AC-03.1, AC-03.2)"}, "e1": {"title": "Shift refused", "phase": 1, "lane": "Rejected", "what": "The shift is not saved and the user is told why.", "example": "BM-Central sees: \"Shift is outside Central's hours (opens 10:00).\"", "rule": "SHIFT_OUTSIDE_BRANCH_HOURS or SHIFT_OVERLAP. Nothing is saved.", "refs": "PRD §12 · US-03"}, "t1": {"title": "Shift saved", "phase": 1, "lane": "Stylist", "what": "The stylist now has bookable time at that branch on those days, and only then.", "example": "ST2 can be booked at Central on Saturday 11:00, but not on Wednesday.", "rule": "Booking outside a shift → STAFF_NOT_ON_SHIFT_AT_BRANCH.", "refs": "PRD §9.2 check 6 · US-05 (AC-05.3)"}, "f2": {"title": "Staff member signs in", "phase": 2, "lane": "Front desk", "what": "Every person signs in with their own account. Stylists sign in too, to see their own schedule.", "example": "R-Central signs in at the Central front desk at 09:45.", "rule": "Server-side sessions; passwords stored only as salted hashes.", "refs": "PRD §5 · NFR-05"}, "s2": {"title": "Session stores organization, role, branches", "phase": 2, "lane": "System", "what": "After sign-in, the session remembers which salon the person belongs to, their role and their branches. Every later request uses this, not anything typed into the request.", "example": "If BM-North edits a request to say it belongs to Other Salon Ltd., the system ignores it and uses the session.", "rule": "organization_id always comes from the session, never from the request.", "refs": "PRD §5 · NFR-01 · US-14 (AC-14.3)"}, "s3": {"title": "Access check on every request", "phase": 2, "lane": "System", "what": "Each action is checked against the permissions matrix: is this role allowed to do this, at this branch?", "example": "R-Central may book at Central, but may not edit Central's opening hours.", "rule": "One shared authorization function, tested for every role and every action.", "refs": "PRD §6 · AC-03 · US-14, US-15, US-16"}, "e3": {"title": "403 or 404", "phase": 2, "lane": "Rejected", "what": "Inside your own salon, a forbidden branch gives 403 (\"you don't have access\"). Anything from another salon gives 404, exactly like a record that doesn't exist, so nobody can tell it exists.", "example": "BM-North opens the Central calendar → 403. BM-North opens a booking ID from Other Salon Ltd. → 404.", "rule": "Both attempts are written to the access-denied log. No data is returned.", "refs": "PRD §6, §12, D3 · US-14 (AC-14.1, AC-14.2)"}, "f3": {"title": "Client phones or walks in", "phase": 3, "lane": "Front desk", "what": "The front desk handles phone bookings and walk-ins the same way. A walk-in is simply booked for \"now\".", "example": "14:07 on Saturday: Karthik walks into Central and asks for a haircut.", "rule": "A start time in the past is refused (START_IN_PAST).", "refs": "PRD §9.2 check 2 · US-08"}, "f4": {"title": "Find client by phone", "phase": 3, "lane": "Front desk", "what": "The receptionist types the client's phone number. There is one client record per phone number for the whole salon, so a client found at North is the same client at Central.", "example": "Typing 9000000001 finds C1, who was first created at North (the number is normalised to +919000000001).", "rule": "Search by exact phone only. No name search across branches, no client list export. Stylists never see phone numbers.", "refs": "PRD §13, D7 · US-17 (AC-17.3)"}, "s4": {"title": "Duplicate phone check", "phase": 3, "lane": "System", "what": "When a new client is created, the system checks that the phone number is not already used in this salon.", "example": "R-Central tries to create \"C1 S.\" with C1's number → refused, and C1's existing record is offered.", "rule": "Phone is unique per organization. The same number can exist once in another salon.", "refs": "PRD §7 (Customer), §13 · US-17 · AC-09"}, "e4": {"title": "DUPLICATE_PHONE", "phase": 3, "lane": "Rejected", "what": "No second record is created; the existing client is offered instead, so history and style notes stay in one place.", "example": "Demo Salon Co. still has exactly one client with +91-90000-00001.", "rule": "409 DUPLICATE_PHONE", "refs": "PRD §12 · AC-09 · US-17 (AC-17.1)"}, "f5": {"title": "Choose service, stylist, start time", "phase": 3, "lane": "Front desk", "what": "The receptionist picks the service, a stylist and a start time. The end time comes from the service duration.", "example": "Haircut (45 min) with ST1 at 11:00 → occupies 11:00–11:45.", "rule": "Appointments are half-open intervals [start, end): 10:00–10:45 and 10:45–11:30 do not clash.", "refs": "PRD §9.1 · US-04 (AC-04.2)"}, "f6": {"title": "Free slot at this branch?", "phase": 3, "lane": "Front desk", "what": "The receptionist looks at the branch day calendar: one column per stylist on shift, closed or off-shift time shaded.", "example": "Central is fully booked until 17:00, so Karthik can't be seen there now.", "rule": "The calendar shows active bookings only by default; cancelled and moved ones are hidden.", "refs": "PRD §14 (Branch day view) · US-22"}, "f7": {"title": "Search other branches", "phase": 3, "lane": "Front desk", "what": "Headline feature P7. The receptionist searches every branch for the next free slot for that service, by the area name the client types. Matching branches come first.", "example": "Typing \"Northtown\" lists North first: ST2 free at 14:30. Capitals and spaces are ignored; an unknown area such as \"Tambaram\" lists all branches.", "rule": "Results show branch, stylist and time only, never client names, phones or prices. A booking made at another branch shows to the booker as busy only.", "refs": "PRD §14, D6 · US-19 · AC-08"}, "f8": {"title": "Submit booking", "phase": 3, "lane": "Front desk", "what": "The receptionist submits. The button is disabled after the first click to avoid double-submits.", "example": "R-Central books Karthik with ST2 at North, 14:30.", "rule": "Every booking and every reschedule goes through the same checks.", "refs": "PRD §9.2, §10"}, "s5": {"title": "7 safety checks, in order", "phase": 3, "lane": "System", "what": "One shared function checks, in this order: 1 allowed at this branch · 2 start not in the past · 3 branch not closed · 4 whole service inside opening hours · 5 stylist not absent · 6 whole service inside the stylist's shift here · 7 no overlap with the stylist at any branch.", "example": "Hair colour (120 min) at 18:30 at Central fails check 4: it would end at 20:30, after closing.", "rule": "The first failure is returned and nothing is saved.", "refs": "PRD §9.2 · AC-01 · US-05, US-06, US-08"}, "e5": {"title": "Rejected with the reason", "phase": 3, "lane": "Rejected", "what": "The receptionist sees exactly why, so they can offer another time or stylist.", "example": "403 (not your branch) · START_IN_PAST · BRANCH_CLOSED (\"Diwali\") · OUTSIDE_BRANCH_HOURS · STAFF_ABSENT · STAFF_NOT_ON_SHIFT_AT_BRANCH · STAFF_CONFLICT (with the clashing time).", "rule": "Nothing is saved. Rule errors are 422; conflicts are 409.", "refs": "PRD §12 · AC-01"}, "s6": {"title": "Database: final guard", "phase": 3, "lane": "System", "what": "Even if two people book the same stylist in the same second (both pass the checks because neither has saved yet), the database itself refuses the second one.", "example": "R-Central and BM-Central both book ST1 at Saturday 14:00 at 13:59:59. One wins; the other is refused.", "rule": "PostgreSQL exclusion constraint on (stylist, time range) for active bookings; error 23P01 becomes STAFF_CONFLICT.", "refs": "PRD §10, D8 (proposed) · AC-02 · US-07"}, "e6": {"title": "409 STAFF_CONFLICT", "phase": 3, "lane": "Rejected", "what": "The losing request saves nothing and the screen refreshes the slot as busy.", "example": "BM-Central sees \"ST1 is already booked 14:00–14:45\".", "rule": "Test: 10 parallel requests, 50 runs → exactly 1 success each run, 0 overlapping rows.", "refs": "PRD §10 · AC-02 · US-07"}, "s7": {"title": "Saved as booked", "phase": 3, "lane": "System", "what": "The appointment is saved in state booked, with who created it and a snapshot of the price at that moment. A history event is written.", "example": "Karthik: Haircut, ST2, North, 14:30–15:15, created_by R-Central.", "rule": "price_at_booking is copied so later price changes never rewrite old weeks.", "refs": "PRD §7 (Appointment), §8 · US-04 (AC-04.1)"}, "t3": {"title": "Appears on My schedule", "phase": 3, "lane": "Stylist", "what": "The stylist sees all their appointments for the week at every branch, each labelled with the branch.", "example": "ST2 sees North (Wednesday) and Central (Saturday) in one list.", "rule": "No client phone numbers are shown to stylists, and no other stylist's appointments.", "refs": "PRD §14 (My schedule) · US-20"}, "f9": {"title": "Client wants another time", "phase": 4, "lane": "Front desk", "what": "Before the start time, the receptionist moves the booking in one action, not cancel + rebook.", "example": "C1 moves Saturday 11:00 to Sunday 12:00.", "rule": "After the start time a booking can no longer be moved.", "refs": "PRD §8, D2 · US-10"}, "s8": {"title": "Reschedule in one transaction", "phase": 4, "lane": "System", "what": "In one all-or-nothing step, the old booking becomes rescheduled and the new one is saved as booked. The two are linked both ways. The new slot passes the same 7 checks.", "example": "Moving C1 from 11:00 to 11:15 with the same stylist is allowed: the old booking stops blocking before the new one is saved.", "rule": "Not counted as a cancellation in the weekly summary.", "refs": "PRD §8, §10 · US-10 (AC-10.1, AC-10.3)"}, "e8": {"title": "Reschedule fails", "phase": 4, "lane": "Rejected", "what": "If any check fails, everything rolls back. The original booking stays exactly as it was.", "example": "Sunday 12:00 is taken → 409 STAFF_CONFLICT; C1 still has Saturday 11:00.", "rule": "Original unchanged, field for field; no new row created.", "refs": "AC-05 · US-10 (AC-10.2)"}, "f10": {"title": "Client cancels", "phase": 4, "lane": "Front desk", "what": "Before the start time, the receptionist cancels and records the reason: client or salon.", "example": "C3 cancels a Friday 14:00 booking at Friday 10:00.", "rule": "A cancellation is never a delete; the row is kept.", "refs": "PRD §8 · US-09"}, "s9": {"title": "cancelled", "phase": 4, "lane": "System", "what": "The system stores who cancelled, when and why, and works out whether it was late. Late = a client cancellation less than 24 hours before the start.", "example": "Cancelled 4 hours before → late. Cancelled 3 days before → not late. Salon-initiated → never late.", "rule": "is_late is calculated once at cancel time and stored (24 h window, one setting for the salon).", "refs": "PRD §8, D4 · US-09 (AC-09.1–AC-09.3)"}, "e9": {"title": "Too late to cancel", "phase": 4, "lane": "Rejected", "what": "Once the appointment has started it can't be cancelled; it must end as no-show or completed.", "example": "Cancelling a 15:00 booking at 15:05 → refused; it stays booked.", "rule": "422 CANCEL_AFTER_START (new rule, open question OQ-2 for the founder).", "refs": "PRD §8, §18 · US-09 (AC-09.4)"}, "f11": {"title": "Client doesn't arrive", "phase": 4, "lane": "Front desk", "what": "The receptionist or manager records a no-show, but only once the start time has passed.", "example": "C2's appointment starts 15:00; BM-Central marks no-show at 15:20.", "rule": "Recorded with who and when.", "refs": "PRD §8 · US-11"}, "s10": {"title": "no_show", "phase": 4, "lane": "System", "what": "The booking is closed as no_show, a final state. It no longer blocks the stylist's time.", "example": "no_show saved with marked_by BM-Central, marked_at 15:20.", "rule": "Allowed only at or after the start time.", "refs": "PRD §8 · US-11 (AC-11.2)"}, "e10": {"title": "Too early for no-show", "phase": 4, "lane": "Rejected", "what": "Marking a no-show before the appointment starts is refused.", "example": "At 14:50 for a 15:00 booking → refused, stays booked.", "rule": "422 TOO_EARLY_FOR_NO_SHOW", "refs": "PRD §8 · US-11 (AC-11.1)"}, "t4": {"title": "Does the service", "phase": 4, "lane": "Stylist", "what": "Headline feature P6. The stylist opens the appointment and sees the client's style record, even if the client usually visits another branch.", "example": "ST2 at North sees C1's note from Central: \"Clipper 2 on sides, 0 at the bottom\".", "rule": "Stylists see the style record only for clients on their own schedule.", "refs": "PRD §13, D7 · US-18 (AC-18.1, AC-18.2)"}, "f12": {"title": "Mark completed", "phase": 4, "lane": "Front desk", "what": "After the end time, the front desk marks the appointment completed.", "example": "A Haircut 11:00–11:45 can be marked completed from 11:45.", "rule": "Before the end time → TOO_EARLY_TO_COMPLETE (new rule).", "refs": "PRD §8 · US-11 (AC-11.3)"}, "s11": {"title": "completed", "phase": 4, "lane": "System", "what": "A final state. Completed appointments still count as the stylist's used time.", "example": "Completed haircuts are counted in the weekly summary.", "rule": "Active states (block time): booked, completed.", "refs": "PRD §8"}, "t5": {"title": "Updates style record", "phase": 4, "lane": "Stylist", "what": "The stylist updates the client's text style record, so the next stylist at any branch can repeat the look.", "example": "ST1 saves: \"Clipper 2 on sides, 0 at the bottom\".", "rule": "Text only (up to 1,000 characters), no photos in the MVP. Receptionists can read but not edit it.", "refs": "PRD §7 (StyleRecord), §13 · US-18 (AC-18.3)"}, "s12": {"title": "Final states never change", "phase": 4, "lane": "System", "what": "completed, cancelled, no_show and rescheduled are final. Nothing is ever deleted, so history and reports stay true.", "example": "Cancelling an already-cancelled booking → refused. If two people cancel and mark no-show at the same moment, only one applies.", "rule": "409 INVALID_STATE_TRANSITION · every change writes a history event · no delete endpoints.", "refs": "PRD §8, §10 · AC-04, AC-12 · US-11 (AC-11.4, AC-11.5)"}, "o5": {"title": "Add a closure", "phase": 5, "lane": "Owner", "what": "The owner adds a closure after some bookings already exist on those days.", "example": "Central closes for Diwali next Tuesday; 2 bookings already exist that day.", "rule": "The closure saves; the 2 bookings stay booked and appear under Needs action.", "refs": "PRD §9.3, D5 · US-12"}, "f13": {"title": "Record stylist absence", "phase": 5, "lane": "Front desk", "what": "The branch manager marks a stylist absent for whole days (for example, sick).", "example": "Friday 08:30: ST1 calls in sick with 3 bookings today.", "rule": "An absence applies at every branch the stylist works at.", "refs": "PRD §7 (Absence), §9.3 · US-13"}, "s13": {"title": "No automatic cancelling", "phase": 5, "lane": "System", "what": "Existing bookings are never cancelled automatically, because the MVP doesn't message clients. Instead they appear on a Needs action list so a person contacts the client.", "example": "ST1's 3 bookings and Central's 2 Diwali bookings appear on the list with the reason.", "rule": "Needs action is worked out fresh from current data each time (not stored), so it can't get out of date.", "refs": "PRD §8, D5 · AC-06 · US-12, US-13"}, "e13": {"title": "New bookings blocked", "phase": 5, "lane": "Rejected", "what": "From now on, no new booking can be made in the closed period or with the absent stylist.", "example": "Booking ST1 today at 16:00 → STAFF_ABSENT. Booking Central next Tuesday → BRANCH_CLOSED (\"Diwali\").", "rule": "422 BRANCH_CLOSED · 422 STAFF_ABSENT", "refs": "PRD §9.2 checks 3 and 5 · US-05"}, "f14": {"title": "Work the Needs action list", "phase": 5, "lane": "Front desk", "what": "The manager or receptionist resolves each item: move the booking, give it to another stylist on shift, or cancel it as salon-initiated.", "example": "BM-Central gives one of ST1's bookings to ST2 (on shift at Central) and cancels the other two.", "rule": "Giving a booking to another stylist is a reschedule with reason salon_initiated.", "refs": "PRD §8 · US-13 (AC-13.2, AC-13.3)"}, "s14": {"title": "Salon-initiated changes", "phase": 5, "lane": "System", "what": "Changes caused by the salon are recorded separately, so clients are never blamed for them.", "example": "ST1's two cancelled bookings count as \"salon-initiated\", not as client late cancellations.", "rule": "cancel_reason = salon_initiated → is_late is always false.", "refs": "PRD §8 · US-13 (AC-13.3)"}, "s15": {"title": "Weekly summary per branch", "phase": 6, "lane": "System", "what": "For each branch and week (Monday to Sunday, branch time): still booked, completed, no-show, rescheduled, and cancellations split into late / not late / salon-initiated.", "example": "Central this week: 6 completed, 2 cancelled late, 1 not late, 2 salon-initiated, 1 no-show, 3 rescheduled, 1 still booked.", "rule": "The seeded week must match a hand-calculated table cell for cell.", "refs": "PRD §14 (Weekly summary) · AC-07 · US-21"}, "o6": {"title": "Owner reviews Monday numbers", "phase": 6, "lane": "Owner", "what": "The owner reads one honest page per branch. Booked value is shown as \"Booked value (not collected)\" because the system doesn't know what was actually paid.", "example": "Note on screen: \"Booked value is not money received. Check your billing tool for collections.\"", "rule": "No label, field or column may say \"revenue\". Branch managers see their own branches only (OQ-4).", "refs": "PRD §14, K5 · AC-07, AC-10 · US-21"}}, "story": [["f3", "Thursday 14:07. Karthik walks into Central and asks for a haircut now."], ["f4", "R-Central types his phone number. He was a client at North last month, so his record is found: one record for the whole salon."], ["f5", "She picks Haircut (45 minutes) and asks for the next free stylist."], ["f6", "Central is fully booked until 17:00, so there is no free slot here."], ["f7", "She searches Haircut + \"Northtown\". North is listed first: ST2 is free at 14:30. She sees free/busy only, no other clients."], ["f8", "She submits the booking for ST2 at North, 14:30."], ["s5", "The system runs the 7 checks: she may book through the search, 14:30 is in the future, North is open, the haircut ends 15:15 before closing, ST2 isn't absent, ST2 is on shift at North, and ST2 has no other booking."], ["s6", "The database confirms nobody else grabbed ST2 at 14:30 in the same second."], ["s7", "Saved as booked: 14:30–15:15, created by R-Central, price snapshot stored."], ["t3", "It appears on ST2's My schedule, labelled North. Karthik walks 10 minutes to North."], ["t4", "ST2 opens the appointment and sees Karthik's style record from his last visit."], ["f12", "At 15:15 the North front desk marks it completed."], ["t5", "ST2 updates the style record, ready for his next visit at any branch."], ["s15", "On Monday, the visit is counted under North's completed bookings."], ["o6", "The owner sees one more completed haircut, and booked value labelled \"not collected\". A walk-in that would have been lost was kept."]], "phases": {"1": "Set up", "2": "Sign in & access", "3": "Book", "4": "After booking", "5": "Salon changes", "6": "Weekly summary"}};
+const D = DATA.details, STORY = DATA.story;
+const wrap = document.getElementById('wrap'), chart = document.getElementById('chart');
+const panelBody = document.getElementById('panelBody');
+const BASE_W = chart.viewBox.baseVal.width;
+let zoom = 1, step = -1;
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+const HOWTO = `<div class="chips"><span class="chip">How to use</span></div>
+<h2>Explain the system one box at a time</h2>
+<ol class="howto">
+<li><b>Click any box</b> to see what happens, a salon example, the rule or error code, and where it is written in the PRD.</li>
+<li><b>Walk-in story</b> follows Karthik from a full branch to a booking at another branch and on to the weekly summary. Use Next / Back or the arrow keys.</li>
+<li><b>Phase buttons</b> jump to a part of the flow when someone asks a question.</li>
+<li>Columns show <b>who</b> does each step: owner, front desk, system, rejected, stylist.</li>
+</ol>
+<div class="sec"><h3>Colours</h3><p>Grey: a person acts · Purple: system check · Teal: saved / success · Coral: rejected or lost booking · Amber: needs a person to act</p></div>
+<p class="disclaimer">This page explains the PRD; it is not the salon software. Every fact comes from day-03/docs/prd/salon-mvp-prd-v1.md. All people, branches and clients are fictional.</p>`;
+
+function showHowto(){ panelBody.innerHTML = HOWTO; }
+function select(id, storyText){
+  const d = D[id]; if(!d) return;
+  document.querySelectorAll('.node.sel').forEach(n=>n.classList.remove('sel'));
+  const g = chart.querySelector(`.node[data-id="${id}"]`); g.classList.add('sel');
+  panelBody.innerHTML = `<button class="close" id="closeBtn" aria-label="Close details">&times;</button>
+  <div class="chips"><span class="chip">Phase ${d.phase} · ${esc(DATA.phases[d.phase])}</span><span class="chip">${esc(d.lane)}</span></div>
+  <h2>${esc(d.title)}</h2>
+  ${storyText ? `<div class="storytext">${esc(storyText)}</div>` : ''}
+  <div class="sec"><h3>What happens</h3><p>${esc(d.what)}</p></div>
+  <div class="sec"><h3>Salon example</h3><p>${esc(d.example)}</p></div>
+  <div class="sec rule"><h3>Rule / error code</h3><p>${esc(d.rule)}</p></div>
+  <div class="sec"><h3>Where it is written</h3><p>${esc(d.refs)}</p></div>`;
+  const cb = document.getElementById('closeBtn'); if(cb) cb.onclick = closePanel;
+  document.body.classList.add('open');
+  scrollToEl(g);
+}
+function closePanel(){ document.body.classList.remove('open'); document.querySelectorAll('.node.sel').forEach(n=>n.classList.remove('sel')); if(step<0) showHowto(); }
+function scrollToEl(el, top){
+  const r = el.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+  const narrow = window.innerWidth < 900;
+  const y = wrap.scrollTop + r.top - w.top - (top ? 8 : (narrow ? Math.min(60, wrap.clientHeight*0.12) : (wrap.clientHeight/2 - r.height/2)));
+  const x = wrap.scrollLeft + r.left - w.left - (wrap.clientWidth/2 - r.width/2);
+  wrap.scrollTo({top: Math.max(0,y), left: Math.max(0,x), behavior: 'smooth'});
+}
+function setZoom(z){ zoom = Math.min(2, Math.max(0.3, z)); chart.style.width = (BASE_W*zoom) + 'px'; }
+function fit(){ const avail = wrap.clientWidth - 26; let z = avail / BASE_W; if (window.innerWidth < 900) z = Math.max(z, 0.62); setZoom(z); }
+
+// phases
+const ph = document.getElementById('phases');
+Object.entries(DATA.phases).forEach(([n, name]) => {
+  const b = document.createElement('button'); b.innerHTML = `<span class="num">${n}</span>${esc(name)}`;
+  b.onclick = () => scrollToEl(document.getElementById('phase-' + n), true); ph.appendChild(b);
+});
+// nodes
+chart.querySelectorAll('.node').forEach(g => {
+  g.addEventListener('click', () => { if(step>=0) exitStory(); select(g.dataset.id); });
+  g.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); g.click(); } });
+});
+// story
+function goStep(i){
+  step = Math.max(0, Math.min(STORY.length-1, i));
+  document.body.classList.add('story');
+  chart.querySelectorAll('.node').forEach(n => n.classList.remove('done'));
+  STORY.slice(0, step+1).forEach(([id]) => chart.querySelector(`.node[data-id="${id}"]`).classList.add('done'));
+  document.getElementById('count').textContent = `Step ${step+1} of ${STORY.length}`;
+  document.getElementById('prev').disabled = step === 0;
+  document.getElementById('next').disabled = step === STORY.length-1;
+  select(STORY[step][0], STORY[step][1]);
+}
+function exitStory(){ step = -1; document.body.classList.remove('story'); chart.querySelectorAll('.node').forEach(n=>n.classList.remove('done')); }
+document.getElementById('storyStart').onclick = () => goStep(0);
+document.getElementById('next').onclick = () => goStep(step+1);
+document.getElementById('prev').onclick = () => goStep(step-1);
+document.getElementById('exit').onclick = () => { exitStory(); closePanel(); showHowto(); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if(step>=0) exitStory(); closePanel(); showHowto(); }
+  if (step >= 0 && e.key === 'ArrowRight') goStep(step+1);
+  if (step >= 0 && e.key === 'ArrowLeft') goStep(step-1);
+});
+document.getElementById('zin').onclick = () => setZoom(zoom*1.2);
+document.getElementById('zout').onclick = () => setZoom(zoom/1.2);
+document.getElementById('zfit').onclick = fit;
+window.addEventListener('resize', () => { if (Math.abs(chart.getBoundingClientRect().width - (wrap.clientWidth-26)) > 40 && window.innerWidth >= 900) fit(); });
+showHowto(); fit();
+</script>
+</body>
+</html>

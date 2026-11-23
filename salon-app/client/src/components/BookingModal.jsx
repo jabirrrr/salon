@@ -1,0 +1,179 @@
+import { useMemo, useState } from "react";
+import { CheckCircle2, Search, UserPlus, Zap } from "lucide-react";
+import { useStore } from "../store.jsx";
+import { checkBooking, ERRORS, findSlots, hoursOn, stylistsAt } from "../lib/rules.js";
+import { fmtDate, fmtPhone, stamp, toHHMM, toMin, rupees } from "../lib/time.js";
+import { Avatar, Button, ErrorNote, Field, inputCls, Modal } from "./ui.jsx";
+import PhoneInput, { tenDigits } from "./PhoneInput.jsx";
+
+// W7 Appointment creation (front desk). The same rules as the WhatsApp door (PRD §9.2).
+export default function BookingModal({ initial, onClose }) {
+  const { db, user, api, branchId, now, t, tBoth, nowStamp } = useStore();
+  const branch = initial?.branch ?? branchId;
+  const services = db.services.filter((s) => s.org === user.org && s.active);
+  const [form, setForm] = useState({
+    service: initial?.service ?? services[0].id,
+    stylist: initial?.stylist ?? stylistsAt(db, branch)[0] ?? "",
+    date: initial?.date ?? now.date,
+    start: initial?.start ?? "",
+    customer: initial?.customer ?? "",
+  });
+  const [query, setQuery] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [result, setResult] = useState(null);
+  const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target ? e.target.value : e })); setResult(null); };
+
+  const customers = db.customers.filter((c) => c.org === user.org);
+  const chosen = customers.find((c) => c.id === form.customer);
+  const q = query.trim().toLowerCase();
+  const qDigits = q.replace(/\D/g, "");
+  const matches = q
+    ? customers.filter((c) => c.name.toLowerCase().includes(q) || (qDigits.length >= 3 && c.phone.includes(qDigits)))
+    : customers;
+
+  const hours = hoursOn(db, branch, form.date);
+  const times = useMemo(() => {
+    if (!hours) return [];
+    const out = [];
+    for (let m = toMin(hours.open); m < toMin(hours.close); m += 15) out.push(toHHMM(m));
+    return out;
+  }, [hours]);
+
+  const req = { org: user.org, branch, door: "desk", ...form };
+  const live = form.start && form.stylist ? checkBooking(db, user, req) : null;
+  const slots = findSlots(db, user, { org: user.org, branches: [branch], service: form.service, customer: form.customer || undefined, fromDate: form.date, days: 7, limit: 6 });
+  const svc = services.find((s) => s.id === form.service);
+
+  const addNew = () => {
+    const r = api.addCustomer({ name: newName, phone: newPhone, via: `Front desk (${db.branches.find((b) => b.id === branch).name})` });
+    if (!r.ok) return setResult(r);
+    setForm((f) => ({ ...f, customer: r.customer.id }));
+    setQuery("");
+    setAdding(false);
+    setNewName("");
+    setNewPhone("");
+    api.notify(`${r.customer.name} added`);
+  };
+
+  const submit = () => {
+    if (!form.customer) return setResult({ ok: false, code: "VALIDATION_FAILED", message: "Choose a customer first." });
+    if (!form.start) return setResult({ ok: false, code: "VALIDATION_FAILED", message: "Choose a start time." });
+    const r = api.book(req);
+    if (!r.ok) return setResult(r);
+    api.notify(`Booked ${chosen.name} · ${fmtDate(form.date)} ${t(form.start)}`);
+    onClose();
+  };
+
+  return (
+    <Modal
+      wide
+      title="New booking"
+      subtitle={`${db.branches.find((b) => b.id === branch).name} branch · front desk`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="soft" onClick={onClose}>Close</Button>
+          <Button onClick={submit} icon={CheckCircle2}>Book</Button>
+        </>
+      }
+    >
+      <div className="grid gap-5 md:grid-cols-[1fr_1fr]">
+        <div className="space-y-4">
+          <Field label="Customer">
+            {chosen ? (
+              <div className="flex items-center gap-3 rounded-2xl bg-panel px-3 py-2.5">
+                <Avatar name={chosen.name} size="sm" />
+                <div className="flex-1">
+                  <div className="text-sm font-medium">{chosen.name}</div>
+                  <div className="label">{fmtPhone(chosen.phone)}</div>
+                </div>
+                <button className="text-xs text-accent hover:underline" onClick={() => setForm((f) => ({ ...f, customer: "" }))}>Change</button>
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-panel p-2">
+                <div className="relative">
+                  <Search size={15} className="absolute left-3 top-3 text-muted" />
+                  <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setResult(null); }} placeholder="Name or phone (e.g. 90000 00002)" className={`${inputCls} bg-white pl-9`} />
+                </div>
+                <div className="scroll-thin mt-2 max-h-36 space-y-1 overflow-y-auto">
+                  {matches.map((c) => (
+                    <button key={c.id} onClick={() => setForm((f) => ({ ...f, customer: c.id }))} className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm hover:bg-white">
+                      <Avatar name={c.name} size="xs" /> {c.name} <span className="ml-auto text-[11px] text-muted">{fmtPhone(c.phone)}</span>
+                    </button>
+                  ))}
+                  {!matches.length && !adding && <div className="px-2 py-1.5 text-xs text-muted">No customer found.</div>}
+                </div>
+                {adding ? (
+                  <div className="mt-2 space-y-2 rounded-xl bg-white p-2.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium"><UserPlus size={14} /> New customer</div>
+                    <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Name" className={inputCls} />
+                    <PhoneInput value={newPhone} onChange={(v) => { setNewPhone(v); setResult(null); }} />
+                    <div className="flex justify-end gap-2">
+                      <Button variant="soft" onClick={() => setAdding(false)}>Back</Button>
+                      <Button variant="accent" onClick={addNew} disabled={!newName.trim() || newPhone.length !== 10}>Add customer</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => { setAdding(true); setNewPhone(tenDigits(qDigits)); if (!qDigits) setNewName(query.trim()); }}
+                    className="mt-1 flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium text-accent hover:bg-white"
+                  >
+                    <UserPlus size={14} /> Add a new customer
+                  </button>
+                )}
+              </div>
+            )}
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Service">
+              <select value={form.service} onChange={set("service")} className={inputCls}>
+                {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.minutes} min</option>)}
+              </select>
+            </Field>
+            <Field label="Stylist">
+              <select value={form.stylist} onChange={set("stylist")} className={inputCls}>
+                {stylistsAt(db, branch).map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </Field>
+            <Field label="Date">
+              <input type="date" value={form.date} min={now.date} onChange={set("date")} className={inputCls} />
+            </Field>
+            <Field label="Start time" hint={hours ? `Branch open ${t(hours.open)}–${t(hours.close)} · past times are greyed out` : "Branch closed that day"}>
+              <select value={form.start} onChange={set("start")} className={inputCls} disabled={!hours}>
+                <option value="">Choose…</option>
+                {times.map((x) => <option key={x} value={x} disabled={stamp(form.date, x) < nowStamp}>{tBoth(x)}</option>)}
+              </select>
+            </Field>
+          </div>
+          {svc && <div className="text-xs text-muted">{svc.name}: {svc.minutes} minutes · {rupees(svc.price)} (price shown to desk staff only)</div>}
+          {live && (live.ok ? (
+            <div className="flex items-center gap-2 rounded-2xl bg-[#e8f8ef] px-3.5 py-2.5 text-sm text-[#1d6f4d]"><CheckCircle2 size={16} /> {form.stylist} is free at {t(form.start)}.</div>
+          ) : (
+            <ErrorNote result={{ code: live.code, message: ERRORS[live.code]?.staff }} />
+          ))}
+          {result?.code !== live?.code && <ErrorNote result={result} />}
+        </div>
+
+        <div className="rounded-[1.25rem] bg-panel p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Zap size={15} className="text-accent" /> Next free times</div>
+          <p className="mb-3 text-xs text-muted">Earliest free times at this branch. Tap one to fill the form.</p>
+          <div className="space-y-2">
+            {slots.map((s) => (
+              <button
+                key={`${s.date}${s.start}${s.stylist}`}
+                onClick={() => { setForm((f) => ({ ...f, date: s.date, start: s.start, stylist: s.stylist })); setResult(null); }}
+                className="pill pill-booked w-full justify-between !py-2 !pl-4 text-left text-xs hover:brightness-95"
+              >
+                <span>{fmtDate(s.date)} · {t(s.start)} · {s.stylist}</span>
+                <span className="pill-badge">{svc.minutes}</span>
+              </button>
+            ))}
+            {!slots.length && <div className="text-xs text-muted">No free time in the next 7 days at this branch.</div>}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
