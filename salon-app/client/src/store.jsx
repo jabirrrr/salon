@@ -68,6 +68,9 @@ export async function request(method, path, body) {
     try { data = await res.json(); } catch { data = null; }
   }
   if (res.ok) return { ok: true, data, status: res.status };
+  // No JSON error body from a 5xx: the dev proxy could not reach the server.
+  if (res.status >= 500 && !data?.error)
+    return { ok: false, status: res.status, code: "NETWORK", message: "Can't reach the server. Check that it is running, then try again." };
   return {
     ok: false,
     status: res.status,
