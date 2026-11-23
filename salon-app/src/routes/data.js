@@ -10,6 +10,7 @@ import { now, realNow } from "../services/clock.js";
 import { requireBranch, logDenied } from "../services/context.js";
 import { createBooking, changeState, reschedule, parse, bookingSchema } from "../services/booking.js";
 import { searchSlots } from "../services/slots.js";
+import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -57,6 +58,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const canSeeReason = (staffId) => (isStylist ? staffId === ctx.staffId
     : ctx.role === "owner" || (ctx.role === "branch_manager" && (staffBranches[staffId] ?? []).some((b) => ctx.branchIds.has(b))));
 
+  const breaks = await breaksFor(ctx);   // BRK-1: active only; stylist own, owner all, BM / R their branches
   res.json({
     now: toLocal(now()),
     orgs: [{ id: org.id, name: org.name, whatsapp: org.whatsapp_number, lateWindowHours: org.late_cancel_window_hours,
@@ -77,6 +79,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
     customers: customers.map((c) => ({ id: c.id, org: c.org_id, name: c.display_name, phone: c.phone_e164 ?? null, createdVia: c.created_via,
       photoConsent: c.photo_consent, note: c.style_note ? { text: c.style_note, by: c.style_note_by } : null })),
     closures: closures.map((c) => ({ id: c.id, branch: c.branch_id, label: c.name, from: c.start_date, to: c.end_date })),
+    breaks,
     absences: absences.flatMap((a) => {
       // F3: the reason (can be health-related) only for the stylist themself, the owner, or a BM of one of their branches
       const reason = canSeeReason(a.staff_id) ? a.reason : undefined;
@@ -125,6 +128,10 @@ r.get("/appointments/:id/history", wrap(async (req, res) => {
 
 // Desk slot search (PRD §9.5): own branches only today; every slot passed checkBooking
 r.get("/slots", wrap(async (req, res) => res.json(await searchSlots(req.ctx, req, req.query))));
+
+// Stylist breaks (BRK-1): stylists only
+r.post("/breaks", wrap(async (req, res) => res.status(201).json(await createBreak(req.ctx, req, req.body))));
+r.post("/breaks/:id/withdraw", wrap(async (req, res) => res.json(await withdrawBreak(req.ctx, req, req.params.id))));
 
 // Customers (one per phone per salon, AC-09)
 const DESK = ["owner", "branch_manager", "receptionist"];
