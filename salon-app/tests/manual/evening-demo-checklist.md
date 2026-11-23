@@ -115,4 +115,21 @@ In the browser, turn on the phone view (F12 → device toolbar → 375 px wide).
 | 9.1 | Save this filled file as evidence (see top), with your name and the time | Saved | | |
 | 9.2 | Paste the `npm test` output from `salon-app/` into `project-docs/milestone-03-booking-day-view/evidence-npm-test-2026-11-23-developer.txt` | Saved | | |
 
+## 10. Stylist Complete and breaks (decisions STY-1, BRK-1 · `project-docs/milestone-06-stylist-completion-breaks/`, M6-M1 – M6-M6)
+Added later on 2026-11-23 for the new feature. **Start with a fresh seed:** stop the server, run `npm run reset` again (step 0.2; it also applies migration 003 for breaks), start the server again. Without the reset, sections 3–4 have already completed A16 and closed Central on Wed 2 Dec, and the steps below give the wrong answer. Demo clock: **Sun 29 Nov 2026, 18:00**.
+
+| # | Step | Expected | Actual | Result |
+|---|---|---|---|---|
+| 10.1 | Sign in as **ST2** (ST1 has no started, still-booked booking in the seed; ST2 has **A16**, Central, today 17:00–17:45, Ravi). Open A16, write a style note for Ravi, press **Save** | Note saved; still shows after a page refresh | | |
+| 10.2 | On A16 press **Mark as completed** | A16 shows Completed; as R-Central the desk day view shows it completed too | | |
+| 10.3 | Sign in as **ST1**; look at a booking later in the week (or any not-yet-started one) | **No** Mark as completed button (not started yet); no Cancel / No-show / Move buttons anywhere | | |
+| 10.4 | As **ST1**, report a **30-minute break on Wed 2 Dec at 13:00** | Saved; listed on ST1's page as 13:00–13:30 | | |
+| 10.5 | Sign in as **R-Central**, open Central's day view for Wed 2 Dec | A **Break** block 13:00–13:30 in ST1's column | | |
+| 10.6 | As R-Central, book **ST1 at 13:15** that day (Haircut, any customer) | Refused: stylist is **on a break** (`STAFF_ON_BREAK`); nothing saved | | |
+| 10.7 | As **ST1**, report more breaks on Wed 2 Dec so the total is over 90 minutes (e.g. 15:30 for 45 min and 17:00 for 30 min → 105 min) | Each is saved (not blocked); ST1's page shows a red **"over the 90-minute limit"** warning | | |
+| 10.8 | Sign in as **O1**, then as **BM-Central**; open **Stylists** | ST1's card shows **Over 90 min** for both | | |
+| 10.9 | Sign in as **R-Central**; open Stylists (if the menu offers it) | **No** "Over 90 min" shown to the receptionist | | |
+| 10.10 | As **R-Central**, book **ST1 on Thu 3 Dec at 15:00** (Haircut, Asha). Then as **ST1**, report a break **Thu 3 Dec 15:00 for 30 min** | Break saved; the 15:00 booking is **not** cancelled or moved | | |
+| 10.11 | As **BM-Central**, open **Needs action** | The Thu 3 Dec 15:00 booking is listed, with a reason saying the stylist is on a break | | |
+
 **Not covered tonight (cut by SCH-1):** WhatsApp door, online deploy, feedback/ratings/photos, staff and service editing, "tomorrow" suggestions.
