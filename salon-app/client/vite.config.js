@@ -10,6 +10,7 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { "/api": { target: "http://localhost:3000", changeOrigin: false } },
+    // SALON_API_URL lets a second server (another port) be used when 3000 is busy.
+    proxy: { "/api": { target: process.env.SALON_API_URL || "http://localhost:3000", changeOrigin: false } },
   },
 });
