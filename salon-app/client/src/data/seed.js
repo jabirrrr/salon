@@ -108,7 +108,7 @@ export const APPOINTMENTS = [
   a("A15", "central", "2026-11-29", "10:00", "ST1", "C3", "haircut", "desk", "completed"),
   a("A16", "central", "2026-11-29", "17:00", "ST2", "C2", "haircut", "desk", "booked"),
   // North
-  a("N01", "north", "2026-11-24", "11:00", "ST2", "C1", "haircut", "desk", "completed"),
+  a("N01", "north", "2026-11-24", "12:00", "ST2", "C1", "haircut", "desk", "completed"),
   a("N02", "north", "2026-11-25", "16:00", "ST2", "C1", "haircut", "whatsapp", "no_show"),
   a("N03", "north", "2026-11-26", "14:30", "ST2", "C2", "haircut", "desk", "completed", { walkIn: true }),
   a("N04", "north", "2026-11-26", "15:15", "ST2", "C3", "haircut", "whatsapp", "completed", { rating: { stars: 5, comment: "Great fade" } }),
