@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, ChevronDown, Sparkles, FlaskConical, MoreHorizontal,
@@ -31,15 +31,25 @@ function Logo() {
 export default function Shell({ title, subtitle, actions, children, showBranch = true }) {
   const { user, org, db, myBranches, branchId, api, now, t } = useStore();
   const [menu, setMenu] = useState(false);
+  const menuRef = useRef(null);
   const [more, setMore] = useState(false);
   const loc = useLocation();
+  // The account menu closes on a click anywhere else and on Escape.
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); };
+    const esc = (e) => { if (e.key === "Escape") setMenu(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [menu]);
   const items = NAV.filter((n) => n.roles.includes(user.role));
   const naCount = needsAction(db, myBranches.map((b) => b.id)).length;
 
   return (
     <div className="flex min-h-full gap-3 p-0 md:p-3">
       {/* Icon rail (desktop / tablet) */}
-      <aside className="sticky top-3 hidden h-[calc(100vh-1.5rem)] w-16 shrink-0 flex-col items-center gap-3 py-3 md:flex">
+      <aside className="sticky top-3 z-30 hidden h-[calc(100vh-1.5rem)] w-16 shrink-0 flex-col items-center gap-3 py-3 md:flex">
         <Logo />
         <nav className="mt-6 flex flex-1 flex-col items-center gap-2.5" aria-label="Main">
           {items.map((n) => (
@@ -57,12 +67,12 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
             </NavLink>
           ))}
         </nav>
-        <div className="relative">
-          <button onClick={() => setMenu((m) => !m)} className="focus-ring rounded-full" aria-label="Account menu">
+        <div className="relative" ref={menuRef}>
+          <button onClick={() => setMenu((m) => !m)} className="focus-ring rounded-full" aria-label="Account menu" aria-expanded={menu}>
             <Avatar name={user.id} size="sm" ring />
           </button>
           {menu && (
-            <div className="rise card absolute bottom-0 left-12 z-40 w-56 p-4">
+            <div role="menu" className="rise card absolute bottom-0 left-12 z-40 w-56 bg-white p-4 shadow-xl ring-1 ring-line">
               <div className="font-semibold">{user.id}</div>
               <div className="label">{user.label} · {org.name}</div>
               <button onClick={api.logout} className="mt-3 flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm hover:bg-panel">
