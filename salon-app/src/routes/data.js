@@ -6,9 +6,10 @@ import { z } from "zod";
 import { pool, tx } from "../db/pool.js";
 import { fail, forbidden, notFound, fromDb, unauthenticated } from "../lib/errors.js";
 import { toLocal, hhmm, addDays } from "../lib/time.js";
-import { now } from "../services/clock.js";
+import { now, realNow } from "../services/clock.js";
 import { requireBranch, logDenied } from "../services/context.js";
 import { createBooking, changeState, reschedule, parse, bookingSchema } from "../services/booking.js";
+import { searchSlots } from "../services/slots.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -104,9 +105,12 @@ r.get("/appointments/:id/history", wrap(async (req, res) => {
   const a = (await pool.query("SELECT branch_id FROM appointments WHERE id=$1 AND org_id=$2", [req.params.id, req.ctx.orgId])).rows[0];
   if (!a) { await logDenied(req.ctx, req, 404); throw notFound(); }
   await requireBranch(req.ctx, req, a.branch_id);
-  const { rows } = await pool.query("SELECT seq, from_status, to_status, note, at FROM appointment_events WHERE appointment_id=$1 ORDER BY seq", [req.params.id]);
+  const { rows } = await pool.query("SELECT seq, from_status, to_status, note, at FROM appointment_events WHERE org_id=$2 AND appointment_id=$1 ORDER BY seq", [req.params.id, req.ctx.orgId]);
   res.json(rows);
 }));
+
+// Desk slot search (PRD §9.5): own branches only today; every slot passed checkBooking
+r.get("/slots", wrap(async (req, res) => res.json(await searchSlots(req.ctx, req, req.query))));
 
 // Customers (one per phone per salon, AC-09)
 const DESK = ["owner", "branch_manager", "receptionist"];
@@ -136,10 +140,10 @@ r.put("/customers/:id/note", wrap(async (req, res) => {
   if (!c) { await logDenied(req.ctx, req, 404); throw notFound(); }
   if (req.ctx.role === "receptionist") { await logDenied(req.ctx, req, 403); throw forbidden(); }
   if (req.ctx.role === "stylist") {   // stylists: only customers on their own schedule (PRD §13)
-    const own = (await pool.query("SELECT 1 FROM appointments WHERE customer_id=$1 AND staff_id=$2 LIMIT 1", [c.id, req.ctx.staffId])).rows[0];
+    const own = (await pool.query("SELECT 1 FROM appointments WHERE org_id=$3 AND customer_id=$1 AND staff_id=$2 LIMIT 1", [c.id, req.ctx.staffId, req.ctx.orgId])).rows[0];
     if (!own) { await logDenied(req.ctx, req, 403); throw forbidden(); }
   }
-  await pool.query("UPDATE customers SET style_note=$2, style_note_by=$3 WHERE id=$1", [c.id, text, req.ctx.displayName]);
+  await pool.query("UPDATE customers SET style_note=$2, style_note_by=$3 WHERE id=$1 AND org_id=$4", [c.id, text, req.ctx.displayName, req.ctx.orgId]);
   res.json({ ok: true });
 }));
 
@@ -153,8 +157,9 @@ r.post("/branches/:id/closures", wrap(async (req, res) => {
     "INSERT INTO branch_closures (org_id, branch_id, name, start_date, end_date, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
     [req.ctx.orgId, req.params.id, b.name, b.start_date, b.end_date, req.ctx.membershipId]);
   const affected = (await pool.query(
-    `SELECT count(*)::int AS n FROM appointments WHERE branch_id=$1 AND status='booked' AND start_at >= $2
-        AND (start_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $3 AND $4`, [req.params.id, now(), b.start_date, b.end_date])).rows[0].n;
+    `SELECT count(*)::int AS n FROM appointments a JOIN branches br ON br.id = a.branch_id AND br.org_id = a.org_id
+      WHERE a.org_id=$5 AND a.branch_id=$1 AND a.status='booked' AND a.start_at >= $2
+        AND (a.start_at AT TIME ZONE br.timezone)::date BETWEEN $3 AND $4`, [req.params.id, now(), b.start_date, b.end_date, req.ctx.orgId])).rows[0].n;
   res.status(201).json({ id: rows[0].id, affected_bookings: affected });
 }));
 r.post("/closures/:id/withdraw", wrap(async (req, res) => {
@@ -162,7 +167,7 @@ r.post("/closures/:id/withdraw", wrap(async (req, res) => {
   const cl = (await pool.query("SELECT * FROM branch_closures WHERE id=$1 AND org_id=$2", [req.params.id, req.ctx.orgId])).rows[0];
   if (!cl) { await logDenied(req.ctx, req, 404); throw notFound(); }
   await requireBranch(req.ctx, req, cl.branch_id);
-  await pool.query("UPDATE branch_closures SET withdrawn_at = now() WHERE id=$1", [cl.id]);
+  await pool.query("UPDATE branch_closures SET withdrawn_at = $3 WHERE id=$1 AND org_id=$2", [cl.id, req.ctx.orgId, realNow()]);
   res.json({ ok: true });
 }));
 
@@ -176,16 +181,17 @@ r.post("/absences", wrap(async (req, res) => {
       WHERE s.id=$1 AND s.org_id=$2 GROUP BY s.id`, [b.stylist_id, req.ctx.orgId])).rows[0];
   if (!s) { await logDenied(req.ctx, req, 404); throw notFound(); }
   if (req.ctx.role === "branch_manager" && !s.branches.some((x) => req.ctx.branchIds.has(x))) { await logDenied(req.ctx, req, 403); throw forbidden(); }
-  const dup = (await pool.query(`SELECT 1 FROM staff_absences WHERE staff_id=$1 AND withdrawn_at IS NULL AND daterange(start_date, end_date, '[]') && daterange($2::date, $3::date, '[]')`,
-    [s.id, b.start_date, b.end_date])).rows[0];
+  const dup = (await pool.query(`SELECT 1 FROM staff_absences WHERE org_id=$4 AND staff_id=$1 AND withdrawn_at IS NULL AND daterange(start_date, end_date, '[]') && daterange($2::date, $3::date, '[]')`,
+    [s.id, b.start_date, b.end_date, req.ctx.orgId])).rows[0];
   if (dup) throw fail("VALIDATION_FAILED", { fields: ["start_date"], rule: "already recorded" });
   const { rows } = await pool.query(
     "INSERT INTO staff_absences (org_id, staff_id, start_date, end_date, reason, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
     [req.ctx.orgId, s.id, b.start_date, b.end_date, b.reason, req.ctx.membershipId]);
   // R-1a: affected bookings at EVERY branch, grouped by branch
   const affected = (await pool.query(
-    `SELECT branch_id, count(*)::int AS n FROM appointments WHERE staff_id=$1 AND status='booked' AND start_at >= $2
-        AND (start_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $3 AND $4 GROUP BY branch_id`, [s.id, now(), b.start_date, b.end_date])).rows;
+    `SELECT a.branch_id, count(*)::int AS n FROM appointments a JOIN branches br ON br.id = a.branch_id AND br.org_id = a.org_id
+      WHERE a.org_id=$5 AND a.staff_id=$1 AND a.status='booked' AND a.start_at >= $2
+        AND (a.start_at AT TIME ZONE br.timezone)::date BETWEEN $3 AND $4 GROUP BY a.branch_id`, [s.id, now(), b.start_date, b.end_date, req.ctx.orgId])).rows;
   res.status(201).json({ id: rows[0].id, affected_bookings: affected });
 }));
 r.post("/absences/:id/withdraw", wrap(async (req, res) => {
@@ -195,7 +201,7 @@ r.post("/absences/:id/withdraw", wrap(async (req, res) => {
        JOIN branch_access ba ON ba.membership_id = s.membership_id WHERE ab.id=$1 AND ab.org_id=$2 GROUP BY ab.id`, [req.params.id, req.ctx.orgId])).rows[0];
   if (!a) { await logDenied(req.ctx, req, 404); throw notFound(); }
   if (req.ctx.role === "branch_manager" && !a.branches.some((x) => req.ctx.branchIds.has(x))) { await logDenied(req.ctx, req, 403); throw forbidden(); }
-  await pool.query("UPDATE staff_absences SET withdrawn_at = now() WHERE id=$1", [a.id]);
+  await pool.query("UPDATE staff_absences SET withdrawn_at = $3 WHERE id=$1 AND org_id=$2", [a.id, req.ctx.orgId, realNow()]);
   res.json({ ok: true });
 }));
 

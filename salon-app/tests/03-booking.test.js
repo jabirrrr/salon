@@ -138,3 +138,55 @@ test("AC-10: 'revenue' appears in no API field", async () => {
   const text = JSON.stringify((await agent.get("/api/bootstrap")).body) + JSON.stringify((await agent.get("/api/summary/weekly?week_start=2026-11-23")).body);
   assert.ok(!/revenue/i.test(text));
 });
+
+test("Slot search (PRD §9.5): up to 20 free starts, each passes the booking rules; free/busy only", async () => {
+  const { agent } = await signIn(EMAIL.RC);
+  const r = await agent.get("/api/slots?service_id=haircut&branch_id=central&date=2026-12-05");
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(r.body.length > 0 && r.body.length <= 20, String(r.body.length));
+  for (const s of r.body) {
+    assert.deepEqual(Object.keys(s).sort(), ["address", "branch", "end", "map_url", "start", "stylist"]);
+    assert.equal(s.branch.id, "central");
+    assert.ok(!/phone|customer|price/i.test(JSON.stringify(s)));
+  }
+  const starts = r.body.map((s) => s.start);
+  assert.deepEqual([...starts].sort(), starts);                                   // earliest first
+  // No slot overlaps a booking the stylist already has (with buffer)
+  const clashes = (await pool.query(
+    `SELECT count(*)::int n FROM appointments a, jsonb_to_recordset($1::jsonb) AS s(stylist jsonb, start text, "end" text)
+      WHERE a.staff_id = s.stylist->>'id' AND a.status IN ('booked','completed')
+        AND tstzrange(a.start_at, a.block_end_at, '[)') && tstzrange((s.start || '+05:30')::timestamptz, (s."end" || '+05:30')::timestamptz, '[)')`,
+    [JSON.stringify(r.body)])).rows[0].n;
+  assert.equal(clashes, 0);
+  // The rules really accept every listed slot: the desk books one of them for a new customer -> 201
+  const cust = (await post(agent, "/api/customers", { display_name: "Nila", phone: "+91 90000-00021" })).body.id;
+  const pick = r.body[r.body.length - 1];
+  const booked = await post(agent, "/api/appointments", {
+    branch_id: pick.branch.id, stylist_id: pick.stylist.id, customer_id: cust, service_id: "haircut",
+    local_date: pick.start.slice(0, 10), local_time: pick.start.slice(11, 16),
+  });
+  assert.equal(booked.status, 201, JSON.stringify(booked.body));
+  const again = (await agent.get("/api/slots?service_id=haircut&branch_id=central&date=2026-12-05")).body;
+  assert.ok(!again.some((s) => s.start === pick.start && s.stylist.id === pick.stylist.id));   // now busy, no longer offered
+});
+
+test("Slot search: closed day, past day and no branch give an empty list", async () => {
+  const { agent } = await signIn(EMAIL.O1);
+  assert.deepEqual((await agent.get("/api/slots?service_id=haircut&branch_id=central&date=2026-12-01")).body, []);   // closure
+  assert.deepEqual((await agent.get("/api/slots?service_id=haircut&date=2026-11-01")).body, []);                     // past
+  assert.deepEqual((await (await signIn(EMAIL.RE)).agent.get("/api/slots?service_id=haircut")).body, []);           // no branches
+  // owner without branch_id: only their own salon's branches
+  const all = (await agent.get("/api/slots?service_id=haircut&date=2026-12-05")).body;
+  assert.ok(all.length > 0 && all.every((s) => ["north", "central", "south", "east", "west"].includes(s.branch.id)));
+});
+
+test("Slot search access: stylist 403, other branch 403, other salon 404, bad input 400", async () => {
+  assert.equal((await (await signIn(EMAIL.ST1)).agent.get("/api/slots?service_id=haircut")).status, 403);
+  const { agent: rc } = await signIn(EMAIL.RC);
+  assert.equal((await rc.get("/api/slots?service_id=haircut&branch_id=north")).status, 403);
+  assert.equal((await rc.get("/api/slots?service_id=nope")).status, 404);
+  assert.equal((await rc.get("/api/slots?service_id=haircut&date=2-12-2026")).status, 400);
+  assert.equal((await rc.get("/api/slots")).status, 400);
+  const { agent: xo } = await signIn(EMAIL.XO);
+  assert.equal((await xo.get("/api/slots?service_id=haircut&branch_id=central")).status, 404);
+});
