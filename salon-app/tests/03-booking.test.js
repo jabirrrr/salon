@@ -202,3 +202,30 @@ test("Customer lookup (API contracts §2.4): found / not found by exact phone; s
   assert.equal((await post((await signIn(EMAIL.ST1)).agent, "/api/customers/lookup", { phone: "90000 00003" })).status, 403);
   assert.deepEqual((await post((await signIn(EMAIL.XO)).agent, "/api/customers/lookup", { phone: "90000 00003" })).body, { found: false }); // other salon
 });
+
+test("A customer added at a branch stays on that branch's screens (migration 002), and only there", async () => {
+  const ids = async (email) => (await (await signIn(email)).agent.get("/api/bootstrap")).body.customers.map((c) => c.id);
+  const st1Before = (await ids(EMAIL.ST1)).sort();
+  const { agent: bmc } = await signIn(EMAIL.BMC);
+  const made = await post(bmc, "/api/customers", { display_name: "Devi", phone: "90000 00022", branch_id: "central" });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const id = made.body.id;
+  assert.ok((await ids(EMAIL.BMC)).includes(id));
+  assert.ok((await ids(EMAIL.RC)).includes(id));
+  assert.ok(!(await ids(EMAIL.BMN)).includes(id));
+  assert.ok(!(await ids(EMAIL.RE)).includes(id));
+  assert.deepEqual((await ids(EMAIL.ST1)).sort(), st1Before);                                    // stylist unchanged
+  const { agent: bmn } = await signIn(EMAIL.BMN);
+  assert.deepEqual((await post(bmn, "/api/customers/lookup", { phone: "90000 00022" })).body,
+    { found: true, customer: { id, display_name: "Devi", phone: "+919000000022" } });            // still findable by phone
+  // branch access check: another branch 403, another salon's branch 404 — nothing saved
+  assert.equal((await post(bmc, "/api/customers", { display_name: "X", phone: "90000 00023", branch_id: "north" })).status, 403);
+  assert.equal((await post(bmc, "/api/customers", { display_name: "X", phone: "90000 00023", branch_id: "xmain" })).status, 404);
+  assert.equal((await pool.query("SELECT count(*)::int n FROM customers WHERE phone_e164='+919000000023'")).rows[0].n, 0);
+  // no branch_id: a single-branch caller's branch is stored; the owner (all branches) stores none
+  const rc = await post((await signIn(EMAIL.RC)).agent, "/api/customers", { display_name: "Gita", phone: "90000 00023" });
+  assert.equal(rc.status, 201);
+  assert.equal((await pool.query("SELECT created_branch_id FROM customers WHERE id=$1", [rc.body.id])).rows[0].created_branch_id, "central");
+  const ow = await post((await signIn(EMAIL.O1)).agent, "/api/customers", { display_name: "Hari", phone: "90000 00024" });
+  assert.equal((await pool.query("SELECT created_branch_id FROM customers WHERE id=$1", [ow.body.id])).rows[0].created_branch_id, null);
+});
