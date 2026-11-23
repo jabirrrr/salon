@@ -9,3 +9,5 @@
 | Developer's own run | — | — | NOT RUN | — |
 
 **Gate: 🔴** until M5-A1, M5-A2, M5-M1 and M5-M5 are PASS with saved output.
+
+**Update after merging `main` (a6a011c):** an AI session (the coordinator) ran `npm test` on Neon and saved `../milestone-02-database-signin-access/evidence-neon-npm-test-ai-run.txt` — 37/37 passing, which includes every automated test of this milestone by name. The statuses in `test.md` are **left NOT RUN** as this folder's brief asked; the coordinator decides whether to record that AI run here as "PASS (AI run)". The developer's own run and every manual test remain NOT RUN.
