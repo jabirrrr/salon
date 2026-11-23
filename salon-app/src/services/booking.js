@@ -35,7 +35,7 @@ export async function checkBooking(c, ctx, req, input, { excludeId = null, withC
   // withCustomer=false: slot search (no customer yet) — every rule except the customer clash.
   const branch = loaded.branch ?? await requireBranch(ctx, req, input.branch_id, c);    // check 1 (403/404)
   const svc = loaded.svc ?? (await c.query("SELECT * FROM services WHERE id=$1 AND org_id=$2 AND active", [input.service_id, ctx.orgId])).rows[0];
-  const stylist = (await c.query(
+  const stylist = loaded.stylist ?? (await c.query(
     `SELECT s.* FROM staff s JOIN memberships m ON m.id = s.membership_id AND m.org_id = s.org_id WHERE s.id=$1 AND s.org_id=$2 AND m.active`,
     [input.stylist_id, ctx.orgId])).rows[0];
   const customer = withCustomer
@@ -50,35 +50,37 @@ export async function checkBooking(c, ctx, req, input, { excludeId = null, withC
   if (start < now()) throw fail("START_IN_PAST");                                            // check 2
   if (minutesOf(input.local_time) % 15 !== 0) throw fail("VALIDATION_FAILED", { fields: ["local_time"], rule: "15-minute grid" });
 
+  // Checks 3–7 read in ONE round trip (the database is on Neon: each query costs ~140 ms), then judged in PRD order below.
   const day = toLocal(start, branch.timezone);
-  const closure = (await c.query(
-    `SELECT name FROM branch_closures WHERE org_id=$3 AND branch_id=$1 AND withdrawn_at IS NULL AND $2::date BETWEEN start_date AND end_date`,
-    [branch.id, day.date, ctx.orgId])).rows[0];
-  if (closure) throw fail("BRANCH_CLOSED", { closure: closure.name });                       // check 3
-  const hours = (await c.query("SELECT * FROM branch_hours WHERE org_id=$3 AND branch_id=$1 AND weekday=$2", [branch.id, day.weekday, ctx.orgId])).rows[0];
-  if (!hours) throw fail("BRANCH_CLOSED");
   const s = minutesOf(input.local_time), e = s + svc.duration_minutes;
-  if (s < minutesOf(hhmm(hours.open_time)) || e > minutesOf(hhmm(hours.close_time))) throw fail("OUTSIDE_BRANCH_HOURS"); // check 4
-  const absent = (await c.query(
-    `SELECT 1 FROM staff_absences WHERE org_id=$3 AND staff_id=$1 AND withdrawn_at IS NULL AND $2::date BETWEEN start_date AND end_date`,
-    [stylist.id, day.date, ctx.orgId])).rows[0];
-  if (absent) throw fail("STAFF_ABSENT");                                                    // check 5
-  const shift = e > 24 * 60 ? null : (await c.query(
-    `SELECT * FROM shifts WHERE org_id=$6 AND staff_id=$1 AND branch_id=$2 AND weekday=$3 AND start_time <= $4::time AND end_time >= $5::time`,
-    [stylist.id, branch.id, day.weekday, input.local_time, toHHMM(e), ctx.orgId])).rows[0];
-  if (!shift) throw fail("STAFF_NOT_ON_SHIFT_AT_BRANCH");                                   // check 6
-  const clash = (await c.query(
-    `SELECT start_at, end_at FROM appointments WHERE org_id=$5 AND staff_id=$1 AND status IN ('booked','completed') AND id IS DISTINCT FROM $4
-        AND tstzrange(start_at, block_end_at, '[)') && tstzrange($2, $3, '[)') LIMIT 1`,
-    [stylist.id, start, block, excludeId, ctx.orgId])).rows[0];
-  if (clash) throw fail("STAFF_CONFLICT", { clash_local: `${toLocal(clash.start_at, branch.timezone).time}–${toLocal(clash.end_at, branch.timezone).time}` }); // check 7
-  if (withCustomer) {
-    const custClash = (await c.query(
-      `SELECT 1 FROM appointments WHERE org_id=$5 AND customer_id=$1 AND status IN ('booked','completed') AND id IS DISTINCT FROM $4
-          AND tstzrange(start_at, end_at, '[)') && tstzrange($2, $3, '[)') LIMIT 1`,
-      [customer.id, start, end, excludeId, ctx.orgId])).rows[0];
-    if (custClash) throw fail("CUSTOMER_CONFLICT");                                          // OQ-19
-  }
+  const f = (await c.query(
+    `SELECT
+       (SELECT name FROM branch_closures WHERE org_id=$1 AND branch_id=$2 AND withdrawn_at IS NULL
+           AND $3::date BETWEEN start_date AND end_date LIMIT 1) AS closure,
+       (SELECT open_time FROM branch_hours WHERE org_id=$1 AND branch_id=$2 AND weekday=$4) AS open_time,
+       (SELECT close_time FROM branch_hours WHERE org_id=$1 AND branch_id=$2 AND weekday=$4) AS close_time,
+       EXISTS (SELECT 1 FROM staff_absences WHERE org_id=$1 AND staff_id=$5 AND withdrawn_at IS NULL
+           AND $3::date BETWEEN start_date AND end_date) AS absent,
+       EXISTS (SELECT 1 FROM shifts WHERE org_id=$1 AND staff_id=$5 AND branch_id=$2 AND weekday=$4
+           AND start_time <= $6::time AND end_time >= $7::time) AS on_shift,
+       clash.start_at AS clash_start, clash.end_at AS clash_end,
+       ($12::text IS NOT NULL AND EXISTS (SELECT 1 FROM appointments WHERE org_id=$1 AND customer_id=$12
+           AND status IN ('booked','completed') AND id IS DISTINCT FROM $11
+           AND tstzrange(start_at, end_at, '[)') && tstzrange($8, $10, '[)'))) AS customer_clash
+     FROM (SELECT 1) AS one
+     LEFT JOIN LATERAL (SELECT start_at, end_at FROM appointments WHERE org_id=$1 AND staff_id=$5
+           AND status IN ('booked','completed') AND id IS DISTINCT FROM $11
+           AND tstzrange(start_at, block_end_at, '[)') && tstzrange($8, $9, '[)') LIMIT 1) AS clash ON true`,
+    [ctx.orgId, branch.id, day.date, day.weekday, stylist.id, input.local_time, toHHMM(Math.min(e, 24 * 60)),
+     start, block, end, excludeId, withCustomer ? customer.id : null])).rows[0];
+
+  if (f.closure) throw fail("BRANCH_CLOSED", { closure: f.closure });                        // check 3
+  if (!f.open_time) throw fail("BRANCH_CLOSED");
+  if (s < minutesOf(hhmm(f.open_time)) || e > minutesOf(hhmm(f.close_time))) throw fail("OUTSIDE_BRANCH_HOURS"); // check 4
+  if (f.absent) throw fail("STAFF_ABSENT");                                                  // check 5
+  if (!f.on_shift || e > 24 * 60) throw fail("STAFF_NOT_ON_SHIFT_AT_BRANCH");               // check 6
+  if (f.clash_start) throw fail("STAFF_CONFLICT", { clash_local: `${toLocal(f.clash_start, branch.timezone).time}–${toLocal(f.clash_end, branch.timezone).time}` }); // check 7
+  if (f.customer_clash) throw fail("CUSTOMER_CONFLICT");                                     // OQ-19
   return { branch, svc, stylist, customer, start, end, block };
 }
 

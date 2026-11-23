@@ -67,36 +67,59 @@ export async function searchSlots(ctx, req, query) {
   }
   candidates.sort((x, y) => x.start - y.start || x.b.name.localeCompare(y.b.name) || x.label.localeCompare(y.label));
 
-  // Every proposed slot goes through the one rules implementation (rule 5). Whole-day refusals skip the rest of that day.
-  const out = [];
-  const nextFree = new Map();            // `${branch}|${stylist}` → earliest minute for the next back-to-back slot
-  const deadDay = new Set();             // branch closed, or stylist absent
-  const c = await pool.connect();
-  try {
-    for (const k of candidates) {
-      if (out.length >= MAX_SLOTS) break;
-      const key = `${k.b.id}|${k.staffId}`;
-      if (deadDay.has(k.b.id) || deadDay.has(`staff:${k.staffId}`) || k.minute < (nextFree.get(key) ?? 0)) continue;
-      const input = { branch_id: k.b.id, stylist_id: k.staffId, service_id: svc.id, local_date: date, local_time: toHHMM(k.minute) };
-      try {
-        const ok = await checkBooking(c, ctx, req, input, { withCustomer: false, loaded: { branch: k.b, svc } });
-        nextFree.set(key, k.minute + svc.duration_minutes);
-        out.push({
-          branch: { id: k.b.id, name: k.b.name },
-          stylist: { id: k.staffId, label: k.label },
-          start: `${date}T${toHHMM(k.minute)}`,
-          end: (({ date: d, time }) => `${d}T${time}`)(toLocal(addMinutes(ok.start, svc.duration_minutes), k.b.timezone)),
-          address: k.b.address,
-          map_url: mapUrl(k.b.address),
-        });
-      } catch (e) {
-        if (e.name === "BRANCH_CLOSED") deadDay.add(k.b.id);
-        else if (e.name === "STAFF_ABSENT") deadDay.add(`staff:${k.staffId}`);
-        else if (!["STAFF_CONFLICT", "OUTSIDE_BRANCH_HOURS", "STAFF_NOT_ON_SHIFT_AT_BRANCH", "START_IN_PAST"].includes(e.name)) throw e;
-      }
-    }
-  } finally {
-    c.release();
+  if (!candidates.length) return [];
+
+  // Speed (the database is on Neon, ~140 ms per query): three reads of the day rule out times that are certainly busy,
+  // so checkBooking runs only on the few times we will offer. This is a filter, NOT the rules: a time is offered
+  // only if checkBooking accepts it below.
+  const staffIds = [...new Set(candidates.map((k) => k.staffId))];
+  const dayStart = localToDate(date, "00:00", branches[0].timezone ?? TZ), dayEnd = addMinutes(dayStart, 24 * 60);
+  const [busy, closed, absent] = await Promise.all([
+    pool.query(`SELECT staff_id, start_at, block_end_at FROM appointments WHERE org_id=$1 AND staff_id = ANY($2)
+                  AND status IN ('booked','completed') AND tstzrange(start_at, block_end_at, '[)') && tstzrange($3, $4, '[)')`,
+      [ctx.orgId, staffIds, dayStart, dayEnd]).then((x) => x.rows),
+    pool.query(`SELECT DISTINCT branch_id FROM branch_closures WHERE org_id=$1 AND branch_id = ANY($2) AND withdrawn_at IS NULL
+                  AND $3::date BETWEEN start_date AND end_date`, [ctx.orgId, branches.map((b) => b.id), date]).then((x) => new Set(x.rows.map((r) => r.branch_id))),
+    pool.query(`SELECT DISTINCT staff_id FROM staff_absences WHERE org_id=$1 AND staff_id = ANY($2) AND withdrawn_at IS NULL
+                  AND $3::date BETWEEN start_date AND end_date`, [ctx.orgId, staffIds, date]).then((x) => new Set(x.rows.map((r) => r.staff_id))),
+  ]);
+  const blockMs = (svc.duration_minutes + svc.buffer_minutes) * 60000;
+  const isBusy = (k) => busy.some((a) => a.staff_id === k.staffId && a.start_at < new Date(k.start.getTime() + blockMs) && k.start < a.block_end_at);
+
+  // Back-to-back per stylist (rule 1): the earliest free start, then the next free start at or after its end.
+  const picks = [];
+  const nextFree = new Map();
+  for (const k of candidates) {
+    if (picks.length >= MAX_SLOTS) break;
+    const key = `${k.b.id}|${k.staffId}`;
+    if (closed.has(k.b.id) || absent.has(k.staffId) || k.minute < (nextFree.get(key) ?? 0) || isBusy(k)) continue;
+    nextFree.set(key, k.minute + svc.duration_minutes);
+    picks.push(k);
   }
-  return out;
+
+  // Rule 5: every offered time passes the ONE rules implementation right now (5 at a time, one connection each).
+  const RULE_REFUSALS = ["STAFF_CONFLICT", "BRANCH_CLOSED", "OUTSIDE_BRANCH_HOURS", "STAFF_ABSENT", "STAFF_NOT_ON_SHIFT_AT_BRANCH", "START_IN_PAST"];
+  const confirm = async (k) => {
+    const c = await pool.connect();
+    try {
+      const input = { branch_id: k.b.id, stylist_id: k.staffId, service_id: svc.id, local_date: date, local_time: toHHMM(k.minute) };
+      const ok = await checkBooking(c, ctx, req, input, { withCustomer: false, loaded: { branch: k.b, svc, stylist: { id: k.staffId } } });
+      const end = toLocal(addMinutes(ok.start, svc.duration_minutes), k.b.timezone);
+      return {
+        branch: { id: k.b.id, name: k.b.name },
+        stylist: { id: k.staffId, label: k.label },
+        start: `${date}T${toHHMM(k.minute)}`,
+        end: `${end.date}T${end.time}`,
+        address: k.b.address,
+        map_url: mapUrl(k.b.address),
+      };
+    } catch (e) {
+      if (RULE_REFUSALS.includes(e.name)) return null;     // taken or changed since the read above: not offered
+      throw e;
+    } finally {
+      c.release();
+    }
+  };
+  const results = await Promise.all(picks.map(confirm));   // the pool (max 5) queues the rest
+  return results.filter(Boolean);
 }
