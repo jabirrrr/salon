@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, LogIn, Sparkles, ShieldCheck, Star, BellRing, CalendarCheck2 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { Avatar, ErrorNote, inputCls } from "../components/ui.jsx";
+import { USERS } from "../data/seed.js";
 
-// W1 Sign-in. PROTOTYPE: there is no real password check — any password works for a demo email.
-// The real app checks the email and password on the server (PRD §5, architecture §2).
+// W1 Sign-in. The server checks the email and password (POST /api/auth/login, PRD §5, architecture §2).
+// The demo tiles only fill in the email of a fictional demo account; the password is typed by hand.
 const DEMO = [
   { id: "O1", title: "Owner", note: "All branches" },
   { id: "BM-Central", title: "Branch manager", note: "Central" },
@@ -18,24 +19,31 @@ const DEMO = [
 ];
 
 export default function SignIn() {
-  const { db, api } = useStore();
+  const { api } = useStore();
   const nav = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  const enter = (u) => {
-    api.login(u.id);
-    nav(u.role === "stylist" ? "/me" : "/day");
+  const pick = (u) => {
+    setEmail(u.email);
+    setError(null);
+    document.getElementById("signin-password")?.focus();
   };
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (!email.trim() || !password) return setError({ message: "Enter your email and password." });
-    const u = db.users.find((x) => x.email === email.trim().toLowerCase());
-    // Same message whether the email is unknown or the password is wrong (no hint about which).
-    if (!u) return setError({ message: "Email or password is not correct." });
-    enter(u);
+    setBusy(true);
+    // The server gives the same message whether the email is unknown or the password is wrong,
+    // and 429 after too many tries.
+    const r = await api.login(email.trim().toLowerCase(), password);
+    setBusy(false);
+    if (!r.ok) return setError(r);
+    setPassword("");
+    nav(r.role === "stylist" ? "/me" : "/day");
   };
 
   return (
@@ -61,30 +69,30 @@ export default function SignIn() {
             <label className="block">
               <span className="label mb-1 block font-medium">Password</span>
               <span className="relative block">
-                <input type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} className={`${inputCls} pr-11`} />
+                <input id="signin-password" type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} className={`${inputCls} pr-11`} />
                 <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-white">
                   {show ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </span>
             </label>
             <ErrorNote result={error && { ok: false, ...error }} />
-            <button type="submit" className="focus-ring flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-medium text-white transition hover:bg-[#2a2a4a]">
-              <LogIn size={16} /> Sign in
+            <button type="submit" disabled={busy} className="focus-ring flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-medium text-white transition hover:bg-[#2a2a4a] disabled:opacity-60">
+              <LogIn size={16} /> {busy ? "Signing in…" : "Sign in"}
             </button>
           </form>
 
           <div className="my-7 flex items-center gap-3 text-xs text-muted">
-            <span className="h-px flex-1 bg-line" /> or try a demo account <span className="h-px flex-1 bg-line" />
+            <span className="h-px flex-1 bg-line" /> or pick a demo account <span className="h-px flex-1 bg-line" />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {DEMO.map((d) => {
-              const u = db.users.find((x) => x.id === d.id);
+              const u = USERS.find((x) => x.id === d.id);
               return (
                 <button
                   key={d.id}
                   type="button"
-                  onClick={() => enter(u)}
-                  title={`Sign in as ${d.id} (${u.email})`}
+                  onClick={() => pick(u)}
+                  title={`Fill in ${u.email} (${d.id}), then type the password`}
                   className="focus-ring flex flex-col items-center gap-1 rounded-2xl bg-panel px-2 py-3 text-center transition hover:-translate-y-0.5 hover:bg-[#e9ebf8] hover:shadow-sm"
                 >
                   <Avatar name={d.id} size="sm" />
@@ -96,7 +104,7 @@ export default function SignIn() {
           </div>
           <p className="mt-5 flex items-start gap-2 text-[11px] text-muted">
             <ShieldCheck size={14} className="mt-px shrink-0 text-accent" />
-            Prototype with fictional data. Passwords are not checked here; nothing is saved or sent.
+            Fictional demo data only. A demo tile fills in the email; type the demo password yourself.
           </p>
         </div>
 

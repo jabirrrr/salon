@@ -51,7 +51,10 @@ export default function Setup() {
                     className="peer sr-only"
                     checked={s.whatsapp}
                     disabled={!isOwner}
-                    onChange={() => { api.toggleService(s.id); api.notify(`${s.name}: ${s.whatsapp ? "front desk only" : "bookable on WhatsApp"}`); }}
+                    onChange={async () => {
+                      const r = await api.toggleService(s.id);
+                      api.notify(r.ok ? `${s.name}: ${s.whatsapp ? "front desk only" : "bookable on WhatsApp"}` : r.message, r.ok ? "ok" : "error");
+                    }}
                   />
                   <span className="relative h-6 w-11 rounded-full bg-[#d7d9ea] transition peer-checked:bg-[#2fbf86] after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
                 </label>

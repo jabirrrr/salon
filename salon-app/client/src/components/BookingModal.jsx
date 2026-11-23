@@ -46,8 +46,12 @@ export default function BookingModal({ initial, onClose }) {
   const slots = findSlots(db, user, { org: user.org, branches: [branch], service: form.service, customer: form.customer || undefined, fromDate: form.date, days: 7, limit: 6 });
   const svc = services.find((s) => s.id === form.service);
 
-  const addNew = () => {
-    const r = api.addCustomer({ name: newName, phone: newPhone, via: `Front desk (${db.branches.find((b) => b.id === branch).name})` });
+  const [busy, setBusy] = useState(false);
+  const addNew = async () => {
+    if (busy) return;
+    setBusy(true);
+    const r = await api.addCustomer({ name: newName, phone: newPhone, via: `Front desk (${db.branches.find((b) => b.id === branch).name})` });
+    setBusy(false);
     if (!r.ok) return setResult(r);
     setForm((f) => ({ ...f, customer: r.customer.id }));
     setQuery("");
@@ -57,10 +61,13 @@ export default function BookingModal({ initial, onClose }) {
     api.notify(`${r.customer.name} added`);
   };
 
-  const submit = () => {
+  const submit = async () => {
+    if (busy) return;
     if (!form.customer) return setResult({ ok: false, code: "VALIDATION_FAILED", message: "Choose a customer first." });
     if (!form.start) return setResult({ ok: false, code: "VALIDATION_FAILED", message: "Choose a start time." });
-    const r = api.book(req);
+    setBusy(true);
+    const r = await api.book(req);
+    setBusy(false);
     if (!r.ok) return setResult(r);
     api.notify(`Booked ${chosen.name} · ${fmtDate(form.date)} ${t(form.start)}`);
     onClose();
@@ -75,7 +82,7 @@ export default function BookingModal({ initial, onClose }) {
       footer={
         <>
           <Button variant="soft" onClick={onClose}>Close</Button>
-          <Button onClick={submit} icon={CheckCircle2}>Book</Button>
+          <Button onClick={submit} icon={CheckCircle2} disabled={busy}>{busy ? "Booking…" : "Book"}</Button>
         </>
       }
     >
@@ -112,7 +119,7 @@ export default function BookingModal({ initial, onClose }) {
                     <PhoneInput value={newPhone} onChange={(v) => { setNewPhone(v); setResult(null); }} />
                     <div className="flex justify-end gap-2">
                       <Button variant="soft" onClick={() => setAdding(false)}>Back</Button>
-                      <Button variant="accent" onClick={addNew} disabled={!newName.trim() || newPhone.length !== 10}>Add customer</Button>
+                      <Button variant="accent" onClick={addNew} disabled={busy || !newName.trim() || newPhone.length !== 10}>Add customer</Button>
                     </div>
                   </div>
                 ) : (

@@ -14,8 +14,8 @@ export default function NeedsAction() {
   const [open, setOpen] = useState(null);
   const items = needsAction(db, myBranches.map((b) => b.id));
 
-  const cancel = (id) => {
-    const r = api.setState(id, "cancel", { by: "salon", note: "Needs action" });
+  const cancel = async (id) => {
+    const r = await api.setState(id, "cancel", { by: "salon", note: "Needs action" });
     api.notify(r.ok ? "Cancelled by the salon (never counts as late)" : r.message, r.ok ? "ok" : "error");
   };
 
