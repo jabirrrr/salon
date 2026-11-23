@@ -273,6 +273,7 @@ export function StoreProvider({ children }) {
 
   const value = {
     ...state,
+    db, // bootstrap's customers + ones found by phone / added on this visit (state.db alone misses them)
     user,
     org,
     api,
