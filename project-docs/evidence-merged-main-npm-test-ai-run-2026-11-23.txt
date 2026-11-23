@@ -1,0 +1,153 @@
+
+> salon-app@0.2.0 test
+> node --test --test-concurrency=1 tests/
+
+✔ SEED-1: seed loads PRD §30 + S-1 rows (28 appointments, 5 Demo branches, branch phones) (26439.5272ms)
+✔ SEED-2: every phone (customers and branches) is in the fake range (114.5855ms)
+✔ DB-T1: one stylist, overlapping times -> 23P01 no_stylist_overlap (221.682ms)
+✔ DB-T2: back-to-back is allowed (826.9045ms)
+✔ DB-T3/T9: links to another salon's branch or customer are refused (23503) (930.4905ms)
+✔ DB-T4: a cancelled booking frees the time (1012.5179ms)
+✔ DB-T6: one customer in two chairs -> 23P01 no_customer_overlap (128.3931ms)
+✔ DB-T7: a booking that ends before it starts -> 23514 (806.4052ms)
+✔ DB-T8: the buffer blocks the stylist, not the customer (1764.8298ms)
+✔ DB-T5 (automated): two connections book the same stylist time; exactly one wins (1690.653ms)
+✔ SEED-3: the loader refuses databases that are not on the allow-list (1.0581ms)
+✔ Database timezone is UTC on a brand-new connection (audit M5) (1097.9464ms)
+✔ AUTH-1: correct email + password -> 200 and an HttpOnly session cookie (27978.4805ms)
+✔ AUTH-2: wrong password and unknown email give the same 401 message (798.8216ms)
+✔ AUTH-3/12: 10 wrong passwords at once -> locked; even the right password then gets 429 (1310.7354ms)
+✔ AUTH-4: branch list per role (deny by default) (8285.2008ms)
+✔ AUTH-5: another salon's branch -> 404 (not found) (1865.7049ms)
+✔ AUTH-6: same salon, not my branch -> 403, and the refusal is logged (1914.4463ms)
+✔ AUTH-7: sign out ends the session (1428.7192ms)
+✔ AUTH-8/11: changes need our Origin and JSON — sign-in included (5.4733ms)
+✔ AUTH-10: the session id changes at sign-in (no fixation) (3669.5588ms)
+✔ AUTH-14: removed access works at once (no new sign-in needed) (2472.2062ms)
+✔ AUTH-15: not signed in -> 401 everywhere; unknown route -> 404 (1428.4773ms)
+✔ Stylists never receive phone numbers or prices (PRD §13, §24.9) (2610.4664ms)
+✔ Other salon sees none of Demo Salon's data (2591.1142ms)
+✔ AC-01: each rule refuses with its exact name and saves nothing (37638.5673ms)
+✔ Booking works, ends exactly at closing are fine, and a clash is refused (6953.8074ms)
+✔ OQ-19: one customer cannot be in two chairs (CUSTOMER_CONFLICT) (2402.6299ms)
+✔ AC-02: 10 parallel requests for one slot -> exactly 1 success (5190.7824ms)
+✔ Stylists and other branches cannot book (403); other salon gets 404 (5241.9912ms)
+✔ AC-04: cancel (late flag), no-show and complete follow the state rules and write history (11440.1313ms)
+✔ AC-05: reschedule is all-or-nothing; a failed move leaves the original unchanged (8870.6248ms)
+✔ AC-09: one customer per phone in a salon (DUPLICATE_PHONE); fake numbers only (3416.6454ms)
+✔ AC-06 + R-1: a branch manager adds a closure at their own branch only; affected bookings are counted, none changed (2895.3093ms)
+✔ R-1a: a branch manager can record an absence for a shared stylist; other branches' bookings are reported (4311.1645ms)
+✔ AC-07: weekly summary from the database equals PRD §30.8 (3021.8763ms)
+✔ AC-10: 'revenue' appears in no API field (3158.5312ms)
+✔ Slot search (PRD §9.5): up to 20 free starts, each passes the booking rules; free/busy only (5547.3203ms)
+✔ Slot search: closed day, past day and no branch give an empty list (5634.6472ms)
+✔ Slot search access: stylist 403, other branch 403, other salon 404, bad input 400 (6445.0134ms)
+✔ SEC-1: session cookie is HttpOnly, SameSite=Lax, Path=/, 12-hour lifetime, not Secure on the laptop (27444.8913ms)
+✔ SEC-2: visitors who never sign in get no session cookie (saveUninitialized: false) (4.4835ms)
+✔ SEC-3: sign-out clears the cookie and the old cookie no longer works (1503.3636ms)
+✔ SEC-4: a forged/unsigned session id is refused (3.2871ms)
+✔ SEC-5: lock-out is per email, written first, and the correct password is refused while locked (3691.803ms)
+⚠ SEC-5b: lock-out starts at the 5th failure (architecture §2: '5 or more → 429') (1737.9576ms) # Backend: auth.js uses n > 5, so 5 failures get 401 and only the 6th gets 429
+✔ SEC-6: Origin 'null' and a look-alike origin are refused, on sign-in too (8.67ms)
+✔ SEC-7: invalid JSON -> 400 with our error shape, no stack trace or parser text (2.9081ms)
+✔ SEC-8: oversized JSON (over 100 kB) -> 413, not a 500 (3.7346ms)
+✔ SEC-9: wrong JSON shapes are refused (array body, extra keys, __proto__) (1844.9204ms)
+✔ SEC-10: a database surprise is a generic 500 — no SQL, no stack, no constraint names (2258.9253ms)
+✔ SEC-11: security headers on API answers (no x-powered-by, nosniff, no-store) (2892.2773ms)
+✔ IDOR-1: /api/appointments/:id/* — other salon 404, other branch 403, unknown id 404; nothing changes; all logged (24175.9326ms)
+✔ IDOR-2: stylists cannot change bookings, even their own (3581.2216ms)
+⚠ IDOR-2b: stylists cannot read booking history (API contracts: O; BM, R only) (2086.8547ms) # Backend: GET /appointments/:id/history has no role check; ST1 reads ST2's A16 history
+✔ IDOR-3: /api/customers/:id/note — other salon 404, receptionist 403, stylist without that customer 403 (9547.0525ms)
+✔ IDOR-4: /api/closures/:id/withdraw — other salon 404, other branch 403, desk/stylist 403 (8778.2797ms)
+✔ IDOR-5: /api/absences/:id/withdraw — other salon 404, BM of another branch 403, desk 403 (8653.4949ms)
+✔ IDOR-6: branches, closures, services and bookings with ids from elsewhere (12080.019ms)
+✔ SEC-12: stylists never receive phone numbers, emails or prices (8133.8785ms)
+⚠ SEC-13: a receptionist with no branches gets no customer phone numbers (2884.1357ms) # Backend: /api/bootstrap sends every salon customer with phone to every desk user (R-Empty included), which also bypasses the 30-lookup limit
+⚠ SEC-14: stylists don't see other stylists' absence reasons (3174.0705ms) # Backend: /api/bootstrap sends every absence (with reason, e.g. 'sick') to every role
+✔ RATE-1: 30 customer lookups per staff user per 10 minutes, then 429; others unaffected; stylists not counted (30583.6031ms)
+✔ RATE-2: parallel lookups cannot slip past the limit (written first, then counted) (6633.9142ms)
+✔ SEC-15: seed/reset only touch allow-listed databases (0.4ms)
+✔ SEC-16: outside tests the server refuses to start without SESSION_SECRET (64.5467ms)
+✔ SEC-17: no .env file is tracked by git (60.1993ms)
+ℹ tests 67
+ℹ suites 0
+ℹ pass 63
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 4
+ℹ duration_ms 367340.0111
+
+✖ failing tests:
+
+test at tests\04-security.test.js:67:1
+⚠ SEC-5b: lock-out starts at the 5th failure (architecture §2: '5 or more → 429') (1737.9576ms) # Backend: auth.js uses n > 5, so 5 failures get 401 and only the 6th gets 429
+  AssertionError [ERR_ASSERTION]: 401,401,401,401,401
+  
+  401 !== 429
+  
+      at TestContext.<anonymous> (file:///E:/webverse%20files/claude/salon/salon-app/tests/04-security.test.js:70:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 401,
+    expected: 429,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\04-security.test.js:160:1
+⚠ IDOR-2b: stylists cannot read booking history (API contracts: O; BM, R only) (2086.8547ms) # Backend: GET /appointments/:id/history has no role check; ST1 reads ST2's A16 history
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  200 !== 403
+  
+      at TestContext.<anonymous> (file:///E:/webverse%20files/claude/salon/salon-app/tests/04-security.test.js:162:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 403,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\04-security.test.js:230:1
+⚠ SEC-13: a receptionist with no branches gets no customer phone numbers (2884.1357ms) # Backend: /api/bootstrap sends every salon customer with phone to every desk user (R-Empty included), which also bypasses the 30-lookup limit
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  3 !== 0
+  
+      at TestContext.<anonymous> (file:///E:/webverse%20files/claude/salon/salon-app/tests/04-security.test.js:232:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\04-security.test.js:235:1
+⚠ SEC-14: stylists don't see other stylists' absence reasons (3174.0705ms) # Backend: /api/bootstrap sends every absence (with reason, e.g. 'sick') to every role
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(b.absences.every((a) => a.stylist === "ST5" || a.reason === undefined))
+  
+      at TestContext.<anonymous> (file:///E:/webverse%20files/claude/salon/salon-app/tests/04-security.test.js:237:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
