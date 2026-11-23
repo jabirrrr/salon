@@ -66,7 +66,7 @@ export default function BookingModal({ initial, onClose }) {
   const addNew = async () => {
     if (busy) return;
     setBusy(true);
-    const r = await api.addCustomer({ name: newName, phone: newPhone, via: `Front desk (${db.branches.find((b) => b.id === branch).name})` });
+    const r = await api.addCustomer({ name: newName, phone: newPhone, branch, via: `Front desk (${db.branches.find((b) => b.id === branch).name})` });
     setBusy(false);
     if (!r.ok) return setResult(r);
     setForm((f) => ({ ...f, customer: r.customer.id }));

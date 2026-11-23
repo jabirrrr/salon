@@ -217,13 +217,14 @@ export function StoreProvider({ children }) {
         return request("GET", `/appointments/${encodeURIComponent(apptId)}/history`);
       },
 
-      async addCustomer({ name, phone, via }) {
+      async addCustomer({ name, phone, via, branch }) {
         // Friendly early messages; the server checks the same things again.
         const e164 = normalisePhone(phone);
         if (!name?.trim() || !e164) return { ok: false, code: "VALIDATION_FAILED", message: "Enter a name and a 10-digit phone number." };
         if (!isFakePhone(e164)) return { ok: false, code: "VALIDATION_FAILED", message: "Please use a test number (90000 00xxx). Tap “Use a test number” to fill one in." };
         const body = { display_name: name.trim(), phone: e164 };
         if (via) body.created_via = via.slice(0, 60);
+        if (branch) body.branch_id = branch; // the branch that adds them keeps seeing them after a refresh
         const r = await change("POST", "/customers", body);
         if (!r.ok) {
           if (r.code === "DUPLICATE_PHONE" && r.details?.existing_customer_id) {

@@ -100,14 +100,14 @@ export default function Customers() {
         })}
       </div>
 
-      {adding && <AddCustomer onClose={() => setAdding(false)} branchName={db.branches.find((b) => b.id === branchId)?.name ?? "front desk"} api={api} initialPhone={look?.status === "not_found" ? look.digits : ""} />}
+      {adding && <AddCustomer onClose={() => setAdding(false)} branchId={branchId} branchName={db.branches.find((b) => b.id === branchId)?.name ?? "front desk"} api={api} initialPhone={look?.status === "not_found" ? look.digits : ""} />}
       {booking && <BookingModal initial={booking} onClose={() => setBooking(null)} />}
       {open && <AppointmentPanel key={open} apptId={open} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </Shell>
   );
 }
 
-function AddCustomer({ onClose, branchName, api, initialPhone = "" }) {
+function AddCustomer({ onClose, branchName, branchId, api, initialPhone = "" }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState(initialPhone);
   const [result, setResult] = useState(null);
@@ -115,7 +115,7 @@ function AddCustomer({ onClose, branchName, api, initialPhone = "" }) {
   const save = async () => {
     if (busy) return;
     setBusy(true);
-    const r = await api.addCustomer({ name, phone, via: `Front desk (${branchName})` });
+    const r = await api.addCustomer({ name, phone, branch: branchId, via: `Front desk (${branchName})` });
     setBusy(false);
     setResult(r);
     if (r.ok) {
