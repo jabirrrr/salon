@@ -25,7 +25,12 @@ export const ERRORS = {
   DUPLICATE_PHONE: { http: 409, staff: "A customer with this phone number already exists." },
 };
 
-export const nowStamp = () => stamp(NOW.date, NOW.time);
+// "Now" for the rules. Starts at the seed's prototype clock (npm run check uses that); the store sets
+// it to the server's clock from GET /api/bootstrap, so screens grey out the same times the server refuses.
+let CLOCK = { date: NOW.date, time: NOW.time };
+export const setRuleClock = (now) => { if (now?.date && now?.time) CLOCK = { date: now.date, time: now.time }; };
+export const ruleNow = () => CLOCK;
+export const nowStamp = () => stamp(CLOCK.date, CLOCK.time);
 
 export const service = (db, id) => db.services.find((s) => s.id === id);
 export const branch = (db, id) => db.branches.find((b) => b.id === id);
@@ -114,7 +119,7 @@ export function suggestSlots(db, { org, preferred = null, service: svcId, custom
   const orgBranches = db.branches.filter((b) => b.org === org);
   const now = nowStamp();
   for (let d = 0; d < maxDays; d++) {
-    const date = addDays(NOW.date, d);
+    const date = addDays(CLOCK.date, d);
     const found = [];
     for (const b of orgBranches) {
       const hours = hoursOn(db, b.id, date);
@@ -149,7 +154,7 @@ export function suggestSlots(db, { org, preferred = null, service: svcId, custom
 }
 
 /** Next free start times at given branches (front-desk helper), 15-minute steps. */
-export function findSlots(db, user, { org, branches, service: svcId, customer, door = "desk", fromDate = NOW.date, days = 7, limit = 6, stylist }) {
+export function findSlots(db, user, { org, branches, service: svcId, customer, door = "desk", fromDate = CLOCK.date, days = 7, limit = 6, stylist }) {
   const out = [];
   for (let d = 0; d < days && out.length < limit; d++) {
     const date = addDays(fromDate, d);

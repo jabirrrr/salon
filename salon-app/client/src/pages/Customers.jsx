@@ -97,8 +97,12 @@ function AddCustomer({ onClose, branchName, api }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [result, setResult] = useState(null);
-  const save = () => {
-    const r = api.addCustomer({ name, phone, via: `Front desk (${branchName})` });
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    const r = await api.addCustomer({ name, phone, via: `Front desk (${branchName})` });
+    setBusy(false);
     setResult(r);
     if (r.ok) {
       api.notify(`${r.customer.name} added`);
@@ -110,7 +114,7 @@ function AddCustomer({ onClose, branchName, api }) {
       title="Add customer"
       subtitle="Only a name and a phone number are stored."
       onClose={onClose}
-      footer={<><Button variant="soft" onClick={onClose}>Close</Button><Button onClick={save} disabled={!name.trim() || phone.length !== 10}>Save</Button></>}
+      footer={<><Button variant="soft" onClick={onClose}>Close</Button><Button onClick={save} disabled={busy || !name.trim() || phone.length !== 10}>Save</Button></>}
     >
       <div className="space-y-3">
         <Field label="Name"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} className={inputCls} /></Field>

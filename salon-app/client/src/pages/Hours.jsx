@@ -65,7 +65,7 @@ export default function Hours() {
             <div key={c.id} className="mb-2 flex items-center gap-3 rounded-2xl bg-panel px-4 py-3">
               <span className="pill pill-needs !pr-3">{c.label}</span>
               <span className="text-sm">{fmtDate(c.from)}{c.to !== c.from ? ` – ${fmtDate(c.to)}` : ""}</span>
-              <button onClick={() => { api.removeClosure(c.id); api.notify("Closure removed"); }} className="ml-auto grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-white hover:text-[#a1203a]" aria-label="Remove closure"><Trash2 size={15} /></button>
+              <button onClick={async () => { const r = await api.removeClosure(c.id); api.notify(r.ok ? "Closure removed" : r.message, r.ok ? "ok" : "error"); }} className="ml-auto grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-white hover:text-[#a1203a]" aria-label="Remove closure"><Trash2 size={15} /></button>
             </div>
           ))}
           {!closures.length && <p className="text-sm text-muted">No closures.</p>}
@@ -78,12 +78,12 @@ export default function Hours() {
             <Button variant="soft" icon={Plus} onClick={() => setModal("absence")}>Add absence</Button>
           </div>
           {absences.map((a) => (
-            <div key={a.stylist + a.date} className="mb-2 flex items-center gap-3 rounded-2xl bg-panel px-4 py-3">
+            <div key={a.id + a.date} className="mb-2 flex items-center gap-3 rounded-2xl bg-panel px-4 py-3">
               <Avatar name={a.stylist} size="xs" />
               <span className="text-sm font-medium">{a.stylist}</span>
               <span className="text-sm">{fmtDate(a.date)}</span>
               <span className="text-xs text-muted">{a.reason}</span>
-              <button onClick={() => { api.removeAbsence(a.stylist, a.date); api.notify("Absence removed"); }} className="ml-auto grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-white hover:text-[#a1203a]" aria-label="Remove absence"><Trash2 size={15} /></button>
+              <button onClick={async () => { const r = await api.removeAbsence(a.id); api.notify(r.ok ? "Absence removed" : r.message, r.ok ? "ok" : "error"); }} className="ml-auto grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-white hover:text-[#a1203a]" aria-label="Remove absence"><Trash2 size={15} /></button>
             </div>
           ))}
           {!absences.length && <p className="text-sm text-muted">No absences.</p>}
@@ -100,10 +100,13 @@ function ClosureModal({ branch, onClose, today }) {
   const { api } = useStore();
   const [f, setF] = useState({ label: "", from: today, to: today });
   const [r, setR] = useState(null);
-  const save = () => {
-    const res = api.addClosure({ branch: branch.id, ...f });
+  const save = async () => {
+    const res = await api.addClosure({ branch: branch.id, ...f });
     setR(res);
-    if (res.ok) { api.notify(`${branch.name} closed: ${f.label}`); onClose(); }
+    if (res.ok) {
+      api.notify(`${branch.name} closed: ${f.label}${res.affected ? ` · ${res.affected} booking${res.affected === 1 ? "" : "s"} need action` : ""}`);
+      onClose();
+    }
   };
   return (
     <Modal title={`Close ${branch.name}`} subtitle="Affected bookings will appear under Needs action." onClose={onClose}
@@ -130,8 +133,8 @@ function AbsenceModal({ stylists, onClose, today }) {
   const elsewhere = db.branches
     .filter((b) => b.id !== branchId && (shiftOn(db, f.stylist, b.id, f.date) || booked.some((x) => x.branch === b.id)))
     .map((b) => ({ b, rows: booked.filter((x) => x.branch === b.id) }));
-  const save = () => {
-    const res = api.addAbsence(f);
+  const save = async () => {
+    const res = await api.addAbsence(f);
     setR(res);
     if (res.ok) { api.notify(`${f.stylist} marked absent`); onClose(); }
   };

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { X, Star, Clock3, MapPin, Scissors, History, CalendarClock, Ban, UserX, CheckCheck, StickyNote, AlertTriangle } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { endOf, isLate, hoursOn, stylistsAt, ERRORS, checkBooking, canTransition } from "../lib/rules.js";
@@ -12,6 +12,15 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
   const [mode, setMode] = useState(null); // "cancel" | "move"
   const [result, setResult] = useState(null);
   const [cancelBy, setCancelBy] = useState("customer");
+  const [busy, setBusy] = useState(false);
+  const [events, setEvents] = useState(null); // status log from GET /api/appointments/:id/history
+  useEffect(() => {
+    let live = true;
+    api.history(apptId).then((r) => { if (live) setEvents(r.ok ? r.data : null); });
+    return () => { live = false; };
+    // reload the log when the booking's state changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apptId, appt?.state]);
   const [move, setMove] = useState({ date: appt?.date, start: appt?.start, stylist: appt?.stylist, reason: "", note: "" });
   const times = useMemo(() => {
     const h = appt && hoursOn(db, appt.branch, move.date);
@@ -32,17 +41,23 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
   const why = (a) => (allowed[a].ok ? undefined : ERRORS[allowed[a].code]?.staff);
   const started = !allowed.cancel.ok && allowed.cancel.code === "CANCEL_AFTER_START";
 
-  const act = (action) => {
-    const r = api.setState(appt.id, action, action === "cancel" ? { by: cancelBy } : {});
+  const act = async (action) => {
+    if (busy) return;
+    setBusy(true);
+    const r = await api.setState(appt.id, action, action === "cancel" ? { by: cancelBy } : {});
+    setBusy(false);
     setResult(r);
     if (r.ok) {
       api.notify({ cancel: "Booking cancelled", no_show: "Marked as no-show", complete: "Marked as completed" }[action]);
       setMode(null);
     }
   };
-  const doMove = () => {
+  const doMove = async () => {
+    if (busy) return;
     if (!move.reason) return setResult({ ok: false, code: "VALIDATION_FAILED", message: "Choose who asked for the move." });
-    const r = api.move(appt.id, { date: move.date, start: move.start, stylist: move.stylist }, move.reason, move.note);
+    setBusy(true);
+    const r = await api.move(appt.id, { date: move.date, start: move.start, stylist: move.stylist }, move.reason, move.note);
+    setBusy(false);
     setResult(r);
     if (r.ok) {
       api.notify(`Moved to ${fmtDate(move.date)} ${t(move.start)}`);
@@ -113,6 +128,19 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
               </li>
             ))}
           </ol>
+          {events?.length > 0 && (
+            <div className="mt-3 rounded-2xl bg-panel px-3 py-2.5">
+              <div className="label mb-1">Status log (from the server)</div>
+              <ol className="space-y-1 text-xs">
+                {events.map((e) => (
+                  <li key={e.seq} className="flex gap-2">
+                    <span className="text-muted">{fmtStamp(e.at)}</span>
+                    <span>{e.from_status ? `${e.from_status} → ${e.to_status}` : e.to_status}{e.note && e.note !== "seed" ? ` · ${e.note}` : ""}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
 
         {appt.state === "booked" && (
@@ -122,8 +150,8 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="soft" icon={CalendarClock} disabled={!allowed.move.ok} title={why("move")} onClick={() => { setMode("move"); setResult(null); }}>Move</Button>
                   <Button variant="danger" icon={Ban} disabled={!allowed.cancel.ok} title={why("cancel")} onClick={() => { setMode("cancel"); setResult(null); }}>Cancel</Button>
-                  <Button variant="soft" icon={UserX} disabled={!allowed.no_show.ok} title={why("no_show")} onClick={() => act("no_show")}>No-show</Button>
-                  <Button variant="soft" icon={CheckCheck} disabled={!allowed.complete.ok} title={why("complete")} onClick={() => act("complete")}>Completed</Button>
+                  <Button variant="soft" icon={UserX} disabled={busy || !allowed.no_show.ok} title={why("no_show")} onClick={() => act("no_show")}>No-show</Button>
+                  <Button variant="soft" icon={CheckCheck} disabled={busy || !allowed.complete.ok} title={why("complete")} onClick={() => act("complete")}>Completed</Button>
                 </div>
                 <p className="mt-2 text-[11px] text-muted">
                   {!started
@@ -145,7 +173,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                 <p className="text-xs text-muted">A customer cancel less than 24 h before the start counts as late. A salon cancel is never late.</p>
                 <div className="flex justify-end gap-2">
                   <Button variant="soft" onClick={() => setMode(null)}>Keep booking</Button>
-                  <Button variant="danger" onClick={() => act("cancel")}>Cancel booking</Button>
+                  <Button variant="danger" disabled={busy} onClick={() => act("cancel")}>Cancel booking</Button>
                 </div>
               </div>
             )}
@@ -179,7 +207,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                 )}
                 <div className="flex justify-end gap-2">
                   <Button variant="soft" onClick={() => setMode(null)}>Back</Button>
-                  <Button onClick={doMove}>Move booking</Button>
+                  <Button disabled={busy} onClick={doMove}>Move booking</Button>
                 </div>
               </div>
             )}
@@ -189,6 +217,15 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
       </aside>
     </div>
   );
+}
+
+// Server timestamps are UTC instants; show them in the branch's time zone (Asia/Kolkata in the seed).
+function fmtStamp(at) {
+  try {
+    return new Date(at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  } catch {
+    return String(at);
+  }
 }
 
 function Info({ icon: Icon, label, value, sub }) {

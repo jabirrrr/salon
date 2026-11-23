@@ -1,7 +1,9 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { MessageCircle } from "lucide-react";
 import { useStore } from "./store.jsx";
 import { NAV } from "./components/Shell.jsx";
-import { Toaster } from "./components/ui.jsx";
+import Shell from "./components/Shell.jsx";
+import { Empty, Toaster } from "./components/ui.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import SignIn from "./pages/SignIn.jsx";
 import DayView from "./pages/DayView.jsx";
@@ -10,21 +12,34 @@ import Stylists from "./pages/Stylists.jsx";
 import Customers from "./pages/Customers.jsx";
 import Hours from "./pages/Hours.jsx";
 import Summary from "./pages/Summary.jsx";
-import WhatsApp from "./pages/WhatsApp.jsx";
+// pages/WhatsApp.jsx (the simulator) is kept for later; it is cut from today's MVP (decision SCH-1).
 import Setup from "./pages/Setup.jsx";
 import Denied from "./pages/Denied.jsx";
 import MySchedule from "./pages/stylist/MySchedule.jsx";
 
 const PAGES = {
   "/day": DayView, "/needs-action": NeedsAction, "/stylists": Stylists, "/customers": Customers,
-  "/hours": Hours, "/summary": Summary, "/whatsapp": WhatsApp, "/setup": Setup,
+  "/hours": Hours, "/summary": Summary, "/setup": Setup,
 };
 
+function NotInMvp() {
+  return (
+    <Shell title="WhatsApp simulator" subtitle="Not in today's MVP" showBranch={false}>
+      <Empty icon={MessageCircle} title="Not in today's MVP">
+        The WhatsApp booking door is planned for a later version. Bookings are made at the front desk for now.
+      </Empty>
+    </Shell>
+  );
+}
+
 export default function App() {
-  const { user, myBranches } = useStore();
+  const { user, myBranches, booting } = useStore();
 
   let routes;
-  if (!user) {
+  if (booting) {
+    // Checking for an existing session (GET /api/auth/me) — don't jump to sign-in yet.
+    routes = <div className="grid min-h-full place-items-center p-8 text-sm text-muted">Loading…</div>;
+  } else if (!user) {
     routes = (
       <Routes>
         <Route path="/signin" element={<SignIn />} />
@@ -52,6 +67,7 @@ export default function App() {
           const Page = PAGES[n.to];
           return <Route key={n.to} path={n.to} element={n.roles.includes(user.role) ? <Page /> : <Denied />} />;
         })}
+        <Route path="/whatsapp" element={<NotInMvp />} />
         <Route path="*" element={<Navigate to="/day" replace />} />
       </Routes>
     );

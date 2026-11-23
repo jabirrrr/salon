@@ -16,9 +16,10 @@ export default function MySchedule() {
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(week, i));
   const rated = db.appointments.filter((x) => x.stylist === user.id && x.rating);
 
-  const save = (cid) => {
+  const save = async (cid) => {
     if (!draft.trim()) return api.notify("Write a note first", "error");
-    api.saveNote(cid, draft.trim(), user.id);
+    const r = await api.saveNote(cid, draft.trim());
+    if (!r.ok) return api.notify(r.message, "error");
     api.notify("Style note saved");
     setEditing(null);
   };

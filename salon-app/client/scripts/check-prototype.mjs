@@ -70,8 +70,10 @@ check("New East/West rows don't overlap for any customer",
 import { readFileSync } from "node:fs";
 import { canTransition, suggestSlots } from "../src/lib/rules.js";
 const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
-check("K2: new ids use 'NEW-' and no seed id does, so they can never clash",
-  src("store.jsx").includes("`NEW-${kind}-${n}`") && [...seed.APPOINTMENTS, ...seed.CUSTOMERS, ...seed.CLOSURES].every((x) => !x.id.startsWith("NEW-")));
+// K2 moved to the server (2026-11-23): the screens no longer make ids; the database does, so a new
+// id can't clash with a seed id. Check that the store takes the id from the server's answer.
+check("K2: the screens never make ids; new booking ids come from the server",
+  !src("store.jsx").includes("nextId") && src("store.jsx").includes("appt: { id: r.data.id }"));
 const at1730 = { id: "T", org: "demo", branch: "central", date: "2026-11-29", start: "17:30", stylist: "ST2", customer: "C3", service: "haircut", state: "booked" };
 check("U1: 'completed' refused before the end (17:30-18:15 at 18:00) -> TOO_EARLY_TO_COMPLETE",
   canTransition(db, at1730, "complete").code === "TOO_EARLY_TO_COMPLETE" && canTransition(db, at1730, "no_show").ok);
@@ -82,8 +84,11 @@ check("U2: customers cannot cancel in the WhatsApp chat (OQ-9 / W-31: 'please ca
 check("C-PHONE: every branch has its own fake phone number (+91-90000-001xx)",
   seed.BRANCHES.every((b) => isFakePhone(b.phone)) && new Set(seed.BRANCHES.map((b) => b.phone)).size === seed.BRANCHES.length
   && seed.BRANCHES.every((b) => !seed.CUSTOMERS.some((c) => c.phone === b.phone)));
-check("U3: simulator messages are tagged with the salon and filtered by it",
-  src("store.jsx").includes("entry: { org: user?.org, ...entry }") && src("pages/WhatsApp.jsx").includes("log.filter((m) => m.org === org.id)"));
+// U3: the WhatsApp simulator is cut from today's MVP (SCH-1): it is not routed, and the kept file still
+// filters its message log by salon for when it comes back.
+check("U3: simulator not routed today; kept file still filters its log by salon",
+  !src("App.jsx").includes('from "./pages/WhatsApp.jsx"') && src("App.jsx").includes("Not in today's MVP")
+  && src("pages/WhatsApp.jsx").includes("log.filter((m) => m.org === org.id)"));
 const any = suggestSlots(db, { org: "demo", preferred: null, service: "haircut", customer: "C2" });
 const perStylist = Object.values(any.reduce((m, x) => ({ ...m, [x.stylist]: (m[x.stylist] ?? 0) + 1 }), {}));
 check("U4: at most 5 suggestions and at most 2 per stylist (PRD §9.5 rule 3)",
