@@ -30,7 +30,7 @@ export default function Stylists() {
   return (
     <Shell title="Stylists" subtitle="Who works where, and their bookings at your branches">
       <div className="flex flex-wrap items-end gap-3">
-        <Tabs value={tab} onChange={setTab} tabs={[{ value: "today", label: `On shift today · ${db.branches.find((b) => b.id === branchId).name}`, dot: true }, { value: "all", label: "All stylists" }]} />
+        <Tabs value={tab} onChange={setTab} tabs={[{ value: "today", label: `On shift today · ${db.branches.find((b) => b.id === branchId)?.name ?? "your branch"}`, dot: true }, { value: "all", label: "All stylists" }]} />
         <label className="relative mb-2 ml-auto">
           <Search size={15} className="absolute left-3 top-2.5 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for stylist" className="focus-ring w-48 rounded-full bg-white py-2 pl-9 pr-3 text-sm shadow-sm outline-none" />
@@ -70,16 +70,16 @@ export default function Stylists() {
                   <div className="text-lg font-semibold leading-tight">{s.id}</div>
                   <div className="text-sm text-muted">{absent ? `Absent today (${absent.reason})` : s.label}</div>
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-                    {s.branches.map((b) => (
+                    {s.branches.filter((b) => mine.includes(b)).map((b) => (
                       <span key={b} className="flex items-center gap-1.5 text-xs">
-                        <span className={`h-2 w-2 rounded-full ${DOT[b]}`} /> {db.branches.find((x) => x.id === b).name}
+                        <span className={`h-2 w-2 rounded-full ${DOT[b]}`} /> {db.branches.find((x) => x.id === b)?.name ?? b}
                       </span>
                     ))}
                   </div>
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-                {byBranch.map((x) => <Stat key={x.b} label={`Shift · ${db.branches.find((b) => b.id === x.b).name}`} value={`${x.text}, ${x.time}`} />)}
+                {byBranch.map((x) => <Stat key={x.b} label={`Shift · ${db.branches.find((b) => b.id === x.b)?.name ?? x.b}`} value={`${x.text}, ${x.time}`} />)}
                 <Stat label="This week" value={`${thisWeek.filter((x) => ACTIVE.includes(x.state)).length} active · ${thisWeek.length} total`} />
                 {seesRatings && <Stat label="Rating (internal)" value={rated.length ? `${(rated.reduce((t, x) => t + x.rating.stars, 0) / rated.length).toFixed(1)}★ from ${rated.length}` : "No ratings yet"} />}
               </div>
@@ -87,7 +87,7 @@ export default function Stylists() {
                 <MiniTable
                   title={upcoming.length ? "Upcoming" : "Recent"}
                   rows={upcoming.length ? upcoming : [...rows].sort((a, b) => stamp(b.date, b.start) - stamp(a.date, a.start))}
-                  first={(x) => db.customers.find((c) => c.id === x.customer).name}
+                  first={(x) => db.customers.find((c) => c.id === x.customer)?.name ?? "Customer"}
                   onOpen={setOpen}
                 />
               </div>

@@ -13,7 +13,7 @@ export default function Setup() {
   const mine = myBranches.map((b) => b.id);
   const staff = db.users.filter((u) => u.org === user.org && (isOwner || (u.branches !== "all" && u.branches.some((b) => mine.includes(b)))));
   const services = db.services.filter((s) => s.org === user.org);
-  const branchNames = (u) => (u.branches === "all" ? "All branches" : u.branches.length ? u.branches.map((b) => db.branches.find((x) => x.id === b).name).join(", ") : "No branch");
+  const branchNames = (u) => (u.branches === "all" ? "All branches" : u.branches.length ? u.branches.map((b) => db.branches.find((x) => x.id === b)?.name).filter(Boolean).join(", ") || "Another branch" : "No branch");
 
   return (
     <Shell title="Staff & services" subtitle={isOwner ? org.name : `${myBranches.map((b) => b.name).join(", ")} branch · services are set by the owner`} showBranch={false}>
