@@ -15,4 +15,13 @@ export const config = {
   port: Number(process.env.PORT || 3000),
   appClock: process.env.APP_CLOCK || null,
   production: process.env.NODE_ENV === "production",
+  // WhatsApp door (decision WA-1). Read lazily; the values are never printed or logged.
+  get whatsapp() {
+    const e = process.env;
+    return {
+      verifyToken: e.META_VERIFY_TOKEN || "", appSecret: e.META_APP_SECRET || "", accessToken: e.META_ACCESS_TOKEN || "",
+      phoneNumberId: e.META_PHONE_NUMBER_ID || "",
+      allowedSenders: (e.WHATSAPP_ALLOWED_SENDERS || "").split(",").map((x) => x.replace(/[\s-]/g, "")).filter((x) => /^\+[1-9][0-9]{7,14}$/.test(x)),
+    };
+  },
 };
