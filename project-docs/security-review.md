@@ -208,3 +208,165 @@ When F1–F4 are fixed, remove `{ todo: … }` from SEC-13, IDOR-2b, SEC-14, SEC
 3. F12 — session/`login_attempts` clean-up later.
 
 **Developer:** run `npm test` yourself on your own database and paste the output next to this AI run.
+
+---
+
+# Round 2 — STY-1 (stylist Complete) and BRK-1 (stylist breaks), 2026-11-23
+
+**Who:** Security session (AI). **Asked by:** coordinator. **Code reviewed:** `main` after `0a42c8b` / `d2efe26` (merged into this branch first). Files: `salon-app/src/services/booking.js` (`changeState`, `lockBooked`, `checkBooking`), `salon-app/src/services/breaks.js`, `salon-app/src/services/slots.js`, `salon-app/src/routes/data.js` (breaks routes, bootstrap `breaks`), `salon-app/src/db/migrations/003_staff_breaks.sql`.
+**New commit:** `e04143a` — `salon-app/tests/06-security-breaks.test.js` (12 tests). **Report commit:** see `git log` (this section).
+
+## R2.1 Round-1 findings: status after Backend's changes (seen in code + 04-security tests now without `todo`)
+| # | Status |
+|---|---|
+| F1 bootstrap customer phones to every desk user | **Fixed by Backend** (`data.js` ~l.46: owner all; BM/R only customers with a booking at their branches or added there). SEC-13 passes. |
+| F2 history readable by stylists | **Fixed by Backend** (`deskOnly`, `data.js:121`). IDOR-2b passes. |
+| F3 absence reasons to stylists | **Fixed by Backend** (`data.js` ~l.38, ~l.84). SEC-14 passes. |
+| F4 lock-out off by one | **Fixed by Backend** (`auth.js:26` `n >= 5`). SEC-5b passes. |
+| F5 body-less POST → 415 | Open (Frontend/Coordinator), unchanged. |
+| F8 one bcrypt cost constant (12) | **Still open** (`auth.js:12` cost 10; `seed.js` default 10). |
+| F9–F15 | Open, Low, unchanged. |
+
+## R2.2 What was checked and holds
+| Check | Result | Test |
+|---|---|---|
+| STY-1: stylist completes **own** booking once started; desk still only after the end | OK | STY-SEC-1 |
+| Audit event: `actor_membership_id` = the stylist's membership, note "completed by stylist" | OK | STY-SEC-1 |
+| Another stylist's booking at my branch → 403; checked **before** the state (an already-completed booking of someone else also answers 403, not 409, so its state does not leak) | OK | STY-SEC-2 |
+| Other branch → 403; other salon → 404 (also from a stylist of the other salon); unknown id → 404; every refusal written to `access_denied_log` | OK | STY-SEC-3 |
+| Stylist cancel / no-show / reschedule / history still 403, even on their own started booking | OK | STY-SEC-4 |
+| Two parallel Completes → exactly one 200, one 409, one history event (row lock `FOR UPDATE`) | OK | STY-SEC-5 |
+| Extra body fields on Complete ignored; errors carry no internals | OK | STY-SEC-6 |
+| BRK-1 create: stylists only (owner, BM, R, other salon's owner → 403, logged); other salon's branch → 404; branch not mine → 403 | OK | BRK-SEC-1 |
+| A stylist can't create a break for someone else (`staff_id`/`stylist_id`/`org_id` refused by `.strict()`; the stylist always comes from the session); bounds (15–120, steps of 15, grid, date/time formats, `branch_id` ≤ 64) → 400/422, never 500 | OK | BRK-SEC-2 |
+| Race: 10 parallel overlapping breaks → exactly one 201, others 409 `BREAK_OVERLAP`; no constraint name in the answer (exclusion constraint `no_break_overlap`) | OK | BRK-SEC-3 |
+| Withdraw: other stylist 403, BM / owner 403, other salon 404, unknown 404 (logged); own → 200 | OK | BRK-SEC-4 |
+| Bootstrap `breaks`: stylist own only; BM/R their branches; R-Empty, other salon, other salon's stylist none; only `id, stylist, branch, date, start, minutes` (no creator) | OK | BRK-SEC-5 (+ Backend's 05-breaks) |
+| Slot search refuses stylists (403) and visitors (401), so stylists can't read others' free/busy | OK | BRK-SEC-6 |
+| Every new query filters by `org_id`; ids come from the session (`ctx.staffId`, `ctx.orgId`) | OK (code reading) | — |
+
+## R2.3 Findings (round 2)
+| # | Severity | Where | Finding | Status |
+|---|---|---|---|---|
+| F16 | Low | `salon-app/src/services/breaks.js:14-19,34` | No date horizon for breaks: a stylist can add a break years ahead. AI probe: `break in 2099 -> 201`. Bookings are limited to the salon's horizon; breaks are not. | **Requested from Backend**: refuse dates beyond `orgs.booking_horizon_days` (or e.g. 60 days) with 400/422. |
+| F17 | Low (product) | `salon-app/src/services/breaks.js:12,61` | The 90-minute daily limit is only a flag: a stylist can fill a whole shift with breaks and become unbookable. AI probe: five breaks 10:00–19:00 on Wed 2 Dec → all 201, `minutes_today: 540, over_limit: true`. By design (BRK-1), but it only helps if the desk can see the flag. | **Decision for Razeen/Coordinator**: keep as a flag (then **Frontend**: show `over_limit` to the BM/desk), or add a hard cap. |
+| F18 | Info | `salon-app/src/services/booking.js:171` | A stylist can mark Complete one minute after the start (by design, STY-1). The weekly summary then counts it as completed even if the customer leaves. Not a security issue; the history note "completed by stylist" keeps it traceable. | Note only. |
+| F19 | Info | `salon-app/src/services/breaks.js:67-77` | Withdraw does not re-check branch access: a stylist removed from a branch can still withdraw their own future break there. Only their own data; harmless. | Note only. |
+
+No High or Medium findings in STY-1 / BRK-1. No tests needed `todo` this round.
+
+## R2.4 Requests for other sessions
+- **Backend:** F16 (break horizon); F8 still open (one `BCRYPT_COST = 12`).
+- **Frontend:** F17 — if the flag is kept, show `over_limit` breaks to the BM/desk; F5 unchanged (send `{}` JSON on body-less POSTs such as Complete and withdraw).
+- **Coordinator / Razeen:** F17 decision (flag vs hard cap).
+
+## R2.5 Test run — AI run on salon_test_security (Neon), 2026-11-23, after merging `main` (d2efe26)
+Command: `npm test` in `salon-app/` — all files 01–06. Durations removed.
+Exit code **0**: **93 tests, 93 pass, 0 fail, 0 todo**.
+
+```
+> node --test --test-concurrency=1 tests/
+✔ SEED-1: seed loads PRD §30 + S-1 rows (28 appointments, 5 Demo branches, branch phones)
+✔ SEED-2: every phone (customers and branches) is in the fake range
+✔ DB-T1: one stylist, overlapping times -> 23P01 no_stylist_overlap
+✔ DB-T2: back-to-back is allowed
+✔ DB-T3/T9: links to another salon's branch or customer are refused (23503)
+✔ DB-T4: a cancelled booking frees the time
+✔ DB-T6: one customer in two chairs -> 23P01 no_customer_overlap
+✔ DB-T7: a booking that ends before it starts -> 23514
+✔ DB-T8: the buffer blocks the stylist, not the customer
+✔ DB-T5 (automated): two connections book the same stylist time; exactly one wins
+✔ SEED-3: the loader refuses databases that are not on the allow-list
+✔ Database timezone is UTC on a brand-new connection (audit M5)
+✔ AUTH-1: correct email + password -> 200 and an HttpOnly session cookie
+✔ AUTH-2: wrong password and unknown email give the same 401 message
+✔ AUTH-3/12: 10 wrong passwords at once -> locked; even the right password then gets 429
+✔ AUTH-4: branch list per role (deny by default)
+✔ AUTH-5: another salon's branch -> 404 (not found)
+✔ AUTH-6: same salon, not my branch -> 403, and the refusal is logged
+✔ AUTH-7: sign out ends the session
+✔ AUTH-8/11: changes need our Origin and JSON — sign-in included
+✔ AUTH-10: the session id changes at sign-in (no fixation)
+✔ AUTH-14: removed access works at once (no new sign-in needed)
+✔ AUTH-15: not signed in -> 401 everywhere; unknown route -> 404
+✔ Stylists never receive phone numbers or prices (PRD §13, §24.9)
+✔ Other salon sees none of Demo Salon's data
+✔ AC-01: each rule refuses with its exact name and saves nothing
+✔ Booking works, ends exactly at closing are fine, and a clash is refused
+✔ OQ-19: one customer cannot be in two chairs (CUSTOMER_CONFLICT)
+✔ AC-02: 10 parallel requests for one slot -> exactly 1 success
+✔ Stylists and other branches cannot book (403); other salon gets 404
+✔ AC-04: cancel (late flag), no-show and complete follow the state rules and write history
+✔ AC-05: reschedule is all-or-nothing; a failed move leaves the original unchanged
+✔ AC-09: one customer per phone in a salon (DUPLICATE_PHONE); fake numbers only
+✔ AC-06 + R-1: a branch manager adds a closure at their own branch only; affected bookings are counted, none changed
+✔ R-1a: a branch manager can record an absence for a shared stylist; other branches' bookings are reported
+✔ AC-07: weekly summary from the database equals PRD §30.8
+✔ AC-10: 'revenue' appears in no API field
+✔ Slot search (PRD §9.5): up to 20 free starts, each passes the booking rules; free/busy only
+✔ Slot search: closed day, past day and no branch give an empty list
+✔ Slot search access: stylist 403, other branch 403, other salon 404, bad input 400
+✔ Customer lookup (API contracts §2.4): found / not found by exact phone; stylist 403; non-fake 400
+✔ A customer added at a branch stays on that branch's screens (migration 002), and only there
+✔ STY-1: a stylist completes their OWN booking once it has started; not before; never someone else's
+✔ SEC-1: session cookie is HttpOnly, SameSite=Lax, Path=/, 12-hour lifetime, not Secure on the laptop
+✔ SEC-2: visitors who never sign in get no session cookie (saveUninitialized: false)
+✔ SEC-3: sign-out clears the cookie and the old cookie no longer works
+✔ SEC-4: a forged/unsigned session id is refused
+✔ SEC-5: lock-out is per email, written first, and the correct password is refused while locked
+✔ SEC-5b: lock-out starts at the 5th failure (architecture §2: '5 or more → 429')
+✔ SEC-6: Origin 'null' and a look-alike origin are refused, on sign-in too
+✔ SEC-7: invalid JSON -> 400 with our error shape, no stack trace or parser text
+✔ SEC-8: oversized JSON (over 100 kB) -> 413, not a 500
+✔ SEC-9: wrong JSON shapes are refused (array body, extra keys, __proto__)
+✔ SEC-10: a database surprise is a generic 500 — no SQL, no stack, no constraint names
+✔ SEC-11: security headers on API answers (no x-powered-by, nosniff, no-store)
+✔ IDOR-1: /api/appointments/:id/* — other salon 404, other branch 403, unknown id 404; nothing changes; all logged
+✔ IDOR-2: stylists cannot change bookings, even their own — except Complete of their own once started (STY-1)
+✔ IDOR-2b: stylists cannot read booking history (API contracts: O; BM, R only)
+✔ IDOR-3: /api/customers/:id/note — other salon 404, receptionist 403, stylist without that customer 403
+✔ IDOR-4: /api/closures/:id/withdraw — other salon 404, other branch 403, desk/stylist 403
+✔ IDOR-5: /api/absences/:id/withdraw — other salon 404, BM of another branch 403, desk 403
+✔ IDOR-6: branches, closures, services and bookings with ids from elsewhere
+✔ SEC-12: stylists never receive phone numbers, emails or prices
+✔ SEC-13: a receptionist with no branches gets no customer phone numbers
+✔ SEC-14: stylists don't see other stylists' absence reasons
+✔ RATE-1: 30 customer lookups per staff user per 10 minutes, then 429; others unaffected; stylists not counted
+✔ RATE-2: parallel lookups cannot slip past the limit (written first, then counted)
+✔ SEC-15: seed/reset only touch allow-listed databases
+✔ SEC-16: outside tests the server refuses to start without SESSION_SECRET
+✔ SEC-17: no .env file is tracked by git
+✔ BRK: a stylist adds a break inside the shift -> 201 with the day's minutes, flag and affected bookings
+✔ BRK: 15-minute grid and minutes 15..120 in steps of 15, else 400
+✔ BRK: outside the shift, absent, in the past, overlapping own break
+✔ BRK: stylists only (O, BM, R 403); not my branch 403; another salon's branch 404
+✔ BRK: withdraw own break only, and only before it ends
+✔ BRK: no booking during a break (STAFF_ON_BREAK); back-to-back at both edges is fine
+✔ BRK: slot search never offers a time inside a break
+✔ BRK: a booking can't be moved into a break; the original stays unchanged
+✔ BRK: bootstrap shows active breaks — stylist own only, owner all, BM / R their branches, R-Empty none
+✔ BRK: over 90 minutes in a day is allowed but flagged; exactly 90 is not
+✔ BRK: bookings already in the break time are counted and left unchanged
+✔ STY-SEC-1: desk can't complete before the end; the stylist completes their own started booking; actor is the stylist
+✔ STY-SEC-2: another stylist's booking -> 403 (same branch) and logged; state is checked only after ownership
+✔ STY-SEC-3: other branch -> 403, other salon -> 404, unknown -> 404, all logged, nothing changes
+✔ STY-SEC-4: stylists still can't cancel, no-show or move — not even their own started booking
+✔ STY-SEC-5: two parallel Completes of the same booking -> exactly one 200, one history event
+✔ STY-SEC-6: stylist Complete body is ignored safely and errors carry no internals
+✔ BRK-SEC-1: only stylists create breaks — desk roles and other salon's owner 403; other salon's branch 404; not my branch 403
+✔ BRK-SEC-2: a stylist can't create a break for someone else; strict, bounded input; no 500s
+✔ BRK-SEC-3: 10 parallel overlapping breaks -> exactly one 201, the rest 409 BREAK_OVERLAP (no constraint names)
+✔ BRK-SEC-4: withdraw — other stylist 403, desk 403, other salon 404, unknown 404; owner of the break 200; logged
+✔ BRK-SEC-5: who sees which breaks in bootstrap — no other stylist's, no other branch's, no other salon's
+✔ BRK-SEC-6: stylists can't use slot search to see other stylists' free/busy times
+ℹ tests 93
+ℹ suites 0
+ℹ pass 93
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 591446.8174
+```
+
+This is one AI run on this branch. It does not prove the system is secure; the developer's own run is still needed.
