@@ -1,0 +1,49 @@
+
+> salon-app@0.2.0 test
+> node --test --test-concurrency=1 tests/
+
+✔ SEED-1: seed loads PRD §30 + S-1 rows (28 appointments, 5 Demo branches, branch phones) (26110.6874ms)
+✔ SEED-2: every phone (customers and branches) is in the fake range (110.1867ms)
+✔ DB-T1: one stylist, overlapping times -> 23P01 no_stylist_overlap (227.3458ms)
+✔ DB-T2: back-to-back is allowed (907.5358ms)
+✔ DB-T3/T9: links to another salon's branch or customer are refused (23503) (1071.0941ms)
+✔ DB-T4: a cancelled booking frees the time (912.1941ms)
+✔ DB-T6: one customer in two chairs -> 23P01 no_customer_overlap (116.6744ms)
+✔ DB-T7: a booking that ends before it starts -> 23514 (789.8883ms)
+✔ DB-T8: the buffer blocks the stylist, not the customer (1779.4968ms)
+✔ DB-T5 (automated): two connections book the same stylist time; exactly one wins (1579.1256ms)
+✔ SEED-3: the loader refuses databases that are not on the allow-list (1.0447ms)
+✔ Database timezone is UTC on a brand-new connection (audit M5) (968.0506ms)
+✔ AUTH-1: correct email + password -> 200 and an HttpOnly session cookie (28090.5481ms)
+✔ AUTH-2: wrong password and unknown email give the same 401 message (760.649ms)
+✔ AUTH-3/12: 10 wrong passwords at once -> locked; even the right password then gets 429 (1292.1523ms)
+✔ AUTH-4: branch list per role (deny by default) (7508.6911ms)
+✔ AUTH-5: another salon's branch -> 404 (not found) (1622.8797ms)
+✔ AUTH-6: same salon, not my branch -> 403, and the refusal is logged (1844.2794ms)
+✔ AUTH-7: sign out ends the session (1516.9784ms)
+✔ AUTH-8/11: changes need our Origin and JSON — sign-in included (6.8593ms)
+✔ AUTH-10: the session id changes at sign-in (no fixation) (3472.3015ms)
+✔ AUTH-14: removed access works at once (no new sign-in needed) (2420.4993ms)
+✔ AUTH-15: not signed in -> 401 everywhere; unknown route -> 404 (1387.0331ms)
+✔ Stylists never receive phone numbers or prices (PRD §13, §24.9) (2540.5343ms)
+✔ Other salon sees none of Demo Salon's data (2529.3909ms)
+✔ AC-01: each rule refuses with its exact name and saves nothing (38191.3741ms)
+✔ Booking works, ends exactly at closing are fine, and a clash is refused (7689.7508ms)
+✔ OQ-19: one customer cannot be in two chairs (CUSTOMER_CONFLICT) (2750.7914ms)
+✔ AC-02: 10 parallel requests for one slot -> exactly 1 success (5462.4516ms)
+✔ Stylists and other branches cannot book (403); other salon gets 404 (5638.6249ms)
+✔ AC-04: cancel (late flag), no-show and complete follow the state rules and write history (13170.753ms)
+✔ AC-05: reschedule is all-or-nothing; a failed move leaves the original unchanged (10409.8761ms)
+✔ AC-09: one customer per phone in a salon (DUPLICATE_PHONE); fake numbers only (2770.2015ms)
+✔ AC-06 + R-1: a branch manager adds a closure at their own branch only; affected bookings are counted, none changed (2729.7024ms)
+✔ R-1a: a branch manager can record an absence for a shared stylist; other branches' bookings are reported (5254.9413ms)
+✔ AC-07: weekly summary from the database equals PRD §30.8 (3085.7238ms)
+✔ AC-10: 'revenue' appears in no API field (3129.9552ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 191208.9876
