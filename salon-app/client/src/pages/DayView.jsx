@@ -4,7 +4,7 @@ import Shell from "../components/Shell.jsx";
 import BookingModal from "../components/BookingModal.jsx";
 import AppointmentPanel from "../components/AppointmentPanel.jsx";
 import { useStore } from "../store.jsx";
-import { absenceOn, ACTIVE, closureOn, endOf, hoursOn, shiftOn, stylistsAt } from "../lib/rules.js";
+import { absenceOn, ACTIVE, breakEnd, breaksOn, closureOn, endOf, hoursOn, shiftOn, stylistsAt } from "../lib/rules.js";
 import { addDays, fmtDate, fmtDateLong, stamp, toHHMM, toMin } from "../lib/time.js";
 import { Avatar, Button, Empty, SourceTag, StatePill, STATE_LABEL } from "../components/ui.jsx";
 
@@ -112,6 +112,18 @@ export default function DayView() {
                       {sS > open0 && <Shade top={0} h={(sS - open0) * PX} label="Off shift" />}
                       {sE < close0 && <Shade top={(sE - open0) * PX} h={(close0 - sE) * PX} label={`Off shift (branch open until ${t(hours.close)})`} />}
                       {absence && <Shade top={0} h={height} label={`${st} absent — ${absence.reason}`} />}
+                      {/* BRK-1: breaks are grey blocks; nobody can be booked then. Only "Break" and the stylist are shown. */}
+                      {breaksOn(db, st, date).map((b) => (
+                        <div
+                          key={b.id}
+                          onClick={() => api.notify(`${st} is on a break then`, "error")}
+                          title={`Break · ${st}`}
+                          className="absolute inset-x-1.5 grid place-items-center overflow-hidden rounded-2xl bg-[#e4e5ee] text-[11px] font-medium text-[#5b5d78]"
+                          style={{ top: (toMin(b.start) - open0) * PX + 2, height: Math.max(b.minutes * PX - 4, 18) }}
+                        >
+                          Break · {st}
+                        </div>
+                      ))}
                       {appts.filter((x) => x.stylist === st).map((x) => {
                         const c = db.customers.find((k) => k.id === x.customer);
                         const svc = db.services.find((k) => k.id === x.service);
@@ -174,6 +186,12 @@ export default function DayView() {
               return (
                 <div key={st} className="card space-y-2 p-3">
                   <div className="label px-1">{absence ? `Absent (${absence.reason})` : `On shift ${t(shift.start)}–${t(shift.end)}`}</div>
+                  {breaksOn(db, st, date).map((b) => (
+                    <div key={b.id} className="flex items-center gap-3 rounded-2xl bg-[#e4e5ee] p-3 text-[#5b5d78]">
+                      <div className="w-16 text-xs font-semibold">{t(b.start)}<div className="font-normal">{t(breakEnd(b))}</div></div>
+                      <div className="text-sm font-medium">Break · {st}</div>
+                    </div>
+                  ))}
                   {list.map((x) => {
                     const c = db.customers.find((k) => k.id === x.customer);
                     const svc = db.services.find((k) => k.id === x.service);

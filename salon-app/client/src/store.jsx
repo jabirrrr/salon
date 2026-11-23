@@ -12,7 +12,7 @@ const readTimeFmt = () => {
   try { return localStorage.getItem("salon.timeFmt") === "12h" ? "12h" : "24h"; } catch { return "24h"; }
 };
 
-const EMPTY_DB = { orgs: [], branches: [], users: [], shifts: [], services: [], customers: [], absences: [], closures: [], appointments: [] };
+const EMPTY_DB = { orgs: [], branches: [], users: [], shifts: [], services: [], customers: [], absences: [], closures: [], appointments: [], breaks: [] };
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
 const LABEL = { owner: "Owner", branch_manager: "Branch manager", receptionist: "Receptionist", stylist: "Stylist" };
 
@@ -122,7 +122,7 @@ export function StoreProvider({ children }) {
     }
     const { now, ...rest } = r.data;
     setRuleClock(now);
-    dispatch({ type: "loaded", db: { ...EMPTY_DB, ...rest }, now: { date: now.date, time: now.time }, me: meAnswer });
+    dispatch({ type: "loaded", db: { ...EMPTY_DB, ...rest, breaks: rest.breaks ?? [] }, now: { date: now.date, time: now.time }, me: meAnswer });
     return r;
   }, []);
 
@@ -257,6 +257,17 @@ export function StoreProvider({ children }) {
         if (!r.ok && r.code === "VALIDATION_FAILED" && r.details?.rule === "already recorded")
           return { ...r, message: "That absence is already recorded." };
         return r;
+      },
+      // BRK-1: a stylist reports a break in advance (POST /api/breaks). The answer says the day's total
+      // break minutes, whether that is over the 90-minute flag, and how many bookings overlap it.
+      async addBreak({ branch, date, start, minutes }) {
+        if (!branch || !date || !start || !minutes) return { ok: false, code: "VALIDATION_FAILED", message: "Choose a date, a start time and a length." };
+        const r = await change("POST", "/breaks", { branch_id: branch, local_date: date, local_time: start, minutes: Number(minutes) });
+        if (!r.ok) return r;
+        return { ok: true, id: r.data?.id, minutesToday: r.data?.minutes_today, overLimit: !!r.data?.over_limit, affected: r.data?.affected_bookings ?? 0 };
+      },
+      async withdrawBreak(id) {
+        return change("POST", `/breaks/${encodeURIComponent(id)}/withdraw`, {});
       },
       async removeAbsence(id) {
         return change("POST", `/absences/${encodeURIComponent(id)}/withdraw`, {});

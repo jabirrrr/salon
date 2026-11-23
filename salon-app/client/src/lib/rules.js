@@ -23,7 +23,22 @@ export const ERRORS = {
   TOO_EARLY_TO_COMPLETE: { http: 422, staff: "You can mark it completed only after it ends." },
   MOVE_AFTER_START: { http: 422, staff: "The appointment has already started, so it can't be moved." },
   DUPLICATE_PHONE: { http: 409, staff: "A customer with this phone number already exists." },
+  // BRK-1 (stylist breaks)
+  STAFF_ON_BREAK: { http: 409, staff: "The stylist is on a break at that time." },
+  BREAK_OVERLAP: { http: 409, staff: "You already have a break at that time." },
 };
+
+// Breaks (decision BRK-1): a time block a stylist reports in advance. 90 minutes a day is a flag, not a block.
+export const BREAK_LIMIT_MINUTES = 90;
+export const BREAK_LENGTHS = [15, 30, 45, 60, 90, 120];
+const breaksOf = (db) => db.breaks ?? [];
+/** The stylist's break that overlaps [s, e) minutes on that date (any branch: a break belongs to the stylist). */
+export const breakOverlapping = (db, stylist, date, s, e) =>
+  breaksOf(db).find((b) => b.stylist === stylist && b.date === date && toMin(b.start) < e && s < toMin(b.start) + b.minutes);
+export const breaksOn = (db, stylist, date) =>
+  breaksOf(db).filter((b) => b.stylist === stylist && b.date === date).sort((a, b) => toMin(a.start) - toMin(b.start));
+export const breakMinutesOn = (db, stylist, date) => breaksOn(db, stylist, date).reduce((t, b) => t + b.minutes, 0);
+export const breakEnd = (b) => toHHMM(toMin(b.start) + b.minutes);
 
 // "Now" for the rules. Starts at the seed's prototype clock (npm run check uses that); the store sets
 // it to the server's clock from GET /api/bootstrap, so screens grey out the same times the server refuses.
@@ -85,6 +100,8 @@ export function checkBooking(db, user, req) {
   // 6. whole appointment inside the stylist's shift at THIS branch
   const sh = shiftOn(db, req.stylist, req.branch, req.date);
   if (!sh || s < toMin(sh.start) || e > toMin(sh.end)) return { ok: false, code: "STAFF_NOT_ON_SHIFT_AT_BRANCH" };
+  // 6a. not on a break (BRK-1; same position as the server: after shift, before stylist overlap)
+  if (breakOverlapping(db, req.stylist, req.date, s, be)) return { ok: false, code: "STAFF_ON_BREAK" };
   // 7. no overlapping active booking for this stylist at ANY branch
   const overlaps = (x) => {
     const xs = toMin(x.start);
@@ -190,6 +207,7 @@ export function needsAction(db, branchIds) {
       const s = toMin(x.start);
       const e = s + service(db, x.service).minutes;
       if (!sh || s < toMin(sh.start) || e > toMin(sh.end)) return { appt: x, reason: `${x.stylist} not on shift` };
+      if (breakOverlapping(db, x.stylist, x.date, s, blockEnd(db, x.service, x.start))) return { appt: x, reason: `${x.stylist} is on a break` };
       return null;
     })
     .filter(Boolean)
@@ -213,5 +231,12 @@ export function canTransition(db, appt, action) {
   // PRD §8 / BR-058: completed only at or after the END time (audit U1)
   const ended = nowStamp() >= stamp(appt.date, endOf(db, appt));
   if (action === "complete" && !ended) return { ok: false, code: "TOO_EARLY_TO_COMPLETE" };
+  return { ok: true };
+}
+
+/** STY-1: a stylist may complete their OWN booking once it has STARTED (the desk waits for the end). */
+export function canStylistComplete(appt, stylistId) {
+  if (appt.stylist !== stylistId || appt.state !== "booked") return { ok: false, code: "INVALID_STATE_TRANSITION" };
+  if (nowStamp() < stamp(appt.date, appt.start)) return { ok: false, code: "TOO_EARLY_TO_COMPLETE" };
   return { ok: true };
 }
