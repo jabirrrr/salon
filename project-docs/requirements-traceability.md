@@ -6,32 +6,34 @@ PRD requirement → milestone → planned test → what exists today → verifie
 - **Prototype** = shown in the M1 clickable prototype with fake data. That is **not** the real implementation and is never counted as done.
 - **DB proof** = the PostgreSQL rule was shown working in the developer's own `db-proof.sql` runs.
 - **Result** = the status of the real milestone test: NOT RUN / PASS / FAIL / BLOCKED. Each milestone's `test.md` holds the detail.
+- **Test names (added 2026-11-23):** for today's scope (decision SCH-1) the *Planned test* column quotes the automated test titles in `salon-app/tests/01-database.test.js`, `02-auth-access.test.js` and `03-booking.test.js` exactly, with the row ID from the milestone's `test.md` (e.g. M3-A1). *manual M…-M…* rows are screen tests in the milestone's `test.md` and in `salon-app/tests/manual/evening-demo-checklist.md`. Milestone folders: M3 = `milestone-03-booking-day-view/`, M4 = `milestone-04-states-needs-action/`, M5 = `milestone-05-summary-search/`.
+- **On 2026-11-23 none of these tests has been run against a database.** Every result for today's scope stays NOT RUN until the coordinator or the developer saves the output.
 
 ## 1. User stories
 | Req | Summary | Milestone | Planned test | Today | Result |
 |---|---|---|---|---|---|
-| US-01 | Owner sets up branches and hours | M3 (setup endpoints; PRD puts setup on Day 5 — placement to confirm when M3 is planned) | API §4 · AC-03 rows | Prototype: hours shown, closures added | NOT RUN |
-| US-02 | Owner gives staff a role and branch list | M2 (sign-in, access) + M3 (staff screens) | M2 AUTH-1–9, AUTH-14 | Prototype: demo accounts per role | NOT RUN |
-| US-03 | Manager sets a stylist's shift | M3 | API §4 shift tests | Prototype: shifts read-only | NOT RUN |
-| US-04 | Receptionist books an appointment | M3 | AC-01 | Prototype: booking form | NOT RUN |
-| US-05 | Bookings fit hours, closures, shifts, absences | M3 | AC-01 | Prototype: rules + check script (AI 31/31) | NOT RUN |
-| US-06 | No stylist overlap at any branch | M2 (constraint) + M3 (rules) | M2 DB-T1, DB-T2, DB-T8 · AC-01 | **DB proof** | DB-T1/T2/T8 PASS (developer) · AC-01 NOT RUN |
-| US-07 | Two users book the same slot at once | M2 + M3 | M2 DB-T5 · AC-02 | DB proof (two windows) | DB-T5 PASS — developer-reported, output not saved · AC-02 NOT RUN |
-| US-08 | Walk-in "now"; past start refused; timezone | M3 | AC-01, boundary tests | Prototype: past times refused | NOT RUN |
-| US-09 | Cancel with late flag, never delete | M4 | AC-04, AC-12 | Prototype | NOT RUN |
-| US-10 | Reschedule as one linked change | M4 | AC-05 | Prototype: Move | NOT RUN |
-| US-11 | No-show, complete, invalid transitions | M4 | AC-04 | Prototype (completed only after the end, audit U1) | NOT RUN |
-| US-12 | Closure added after bookings exist | M4 | AC-06 | Prototype: Needs action | NOT RUN |
-| US-13 | Stylist calls in sick | M4 | AC-06 | Prototype: absences | NOT RUN |
-| US-14 | Manager cannot reach another branch or org | M2 | AC-03 · M2 AUTH-4–6 | Prototype: branch picker · **DB proof** (DB-T3, DB-T9 foreign keys) | DB-T3/DB-T9 PASS (developer) · AUTH-4–6 NOT RUN |
-| US-15 | Stylist cannot change bookings | M2/M3 | AC-03 | Prototype: phone page read-only | NOT RUN |
-| US-16 | Receptionist cannot change setup | M2/M3 | AC-03 | Prototype: menu by role | NOT RUN |
-| US-17 | One customer per phone | M4 | AC-09 | Prototype: `DUPLICATE_PHONE` | NOT RUN |
+| US-01 | Owner sets up branches and hours | M3 (setup endpoints; PRD puts setup on Day 5 — placement to confirm when M3 is planned) | API §4 · AC-03 rows — setup editing **out of today's scope** (SCH-1); closures covered in M4-A4 | Prototype: hours shown, closures added | NOT RUN |
+| US-02 | Owner gives staff a role and branch list | M2 (sign-in) + M3 (sign-in per role, M3-M1) | `AUTH-4: branch list per role (deny by default)`, `AUTH-5: another salon's branch -> 404 (not found)`, `AUTH-6: same salon, not my branch -> 403, and the refusal is logged`, `AUTH-14: removed access works at once (no new sign-in needed)` · manual M3-M1, M3-M2 | Prototype: demo accounts per role | NOT RUN |
+| US-03 | Manager sets a stylist's shift | M3 | API §4 shift tests — **out of today's scope** (SCH-1 cuts editing screens) | Prototype: shifts read-only | NOT RUN |
+| US-04 | Receptionist books an appointment | M3 | M3-A1 `AC-01: each rule refuses with its exact name and saves nothing`, M3-A2 `Booking works, ends exactly at closing are fine, and a clash is refused` · manual M3-M3 | Prototype: booking form | NOT RUN |
+| US-05 | Bookings fit hours, closures, shifts, absences | M3 | M3-A1 `AC-01: each rule refuses with its exact name and saves nothing` · manual M3-M5 | Prototype: rules + check script (AI 31/31) | NOT RUN |
+| US-06 | No stylist overlap at any branch | M2 (constraint) + M3 | DB-T1/T2/T8 (`01-database.test.js`) · M3-A2 `Booking works, ends exactly at closing are fine, and a clash is refused`, M3-A3 `OQ-19: one customer cannot be in two chairs (CUSTOMER_CONFLICT)` · manual M3-M4 | **DB proof** | DB-T1/T2/T8 PASS (developer, `psql`, Milestone 2) · automated `01-database` versions, M3-A2, M3-A3 NOT RUN |
+| US-07 | Two users book the same slot at once | M2 + M3 | `DB-T5 (automated): two connections book the same stylist time; exactly one wins` · M3-A4 `AC-02: 10 parallel requests for one slot -> exactly 1 success` | DB proof (two windows) | DB-T5 PASS — developer-reported, output not saved · automated DB-T5 and M3-A4 NOT RUN |
+| US-08 | Walk-in "now"; past start refused; timezone | M3 | M3-A1 `AC-01: each rule refuses with its exact name and saves nothing` (past start) · walk-in "now" has no automated test (M3 issues Q-5) | Prototype: past times refused | NOT RUN |
+| US-09 | Cancel with late flag, never delete | M4 | M4-A1 `AC-04: cancel (late flag), no-show and complete follow the state rules and write history` · `DB-T4: a cancelled booking frees the time` · manual M4-M1, M4-M2 | Prototype | NOT RUN |
+| US-10 | Reschedule as one linked change | M4 | M4-A2 `AC-05: reschedule is all-or-nothing; a failed move leaves the original unchanged` · manual M4-M3 | Prototype: Move | NOT RUN |
+| US-11 | No-show, complete, invalid transitions | M4 | M4-A1 `AC-04: cancel (late flag), no-show and complete follow the state rules and write history` · manual M4-M4 | Prototype (completed only after the end, audit U1) | NOT RUN |
+| US-12 | Closure added after bookings exist | M4 | M4-A4 `AC-06 + R-1: a branch manager adds a closure at their own branch only; affected bookings are counted, none changed` · manual M4-M5 | Prototype: Needs action | NOT RUN |
+| US-13 | Stylist calls in sick | M4 | M4-A5 `R-1a: a branch manager can record an absence for a shared stylist; other branches' bookings are reported` · manual M4-M6 | Prototype: absences | NOT RUN |
+| US-14 | Manager cannot reach another branch or org | M2 + M3 | `AUTH-4: branch list per role (deny by default)`, `AUTH-5: another salon's branch -> 404 (not found)`, `AUTH-6: same salon, not my branch -> 403, and the refusal is logged`, M3-A5 `Stylists and other branches cannot book (403); other salon gets 404` · manual M3-M2 | Prototype: branch picker · **DB proof** (DB-T3, DB-T9 foreign keys) | DB-T3/DB-T9 PASS (developer) · AUTH-4–6 NOT RUN |
+| US-15 | Stylist cannot change bookings | M2/M3 | M3-A5 `Stylists and other branches cannot book (403); other salon gets 404` · manual M3-M1 | Prototype: phone page read-only | NOT RUN |
+| US-16 | Receptionist cannot change setup | M2/M3 | `AUTH-4: branch list per role (deny by default)`, `AUTH-5: another salon's branch -> 404 (not found)`, `AUTH-6: same salon, not my branch -> 403, and the refusal is logged` · manual M5-M4 | Prototype: menu by role | NOT RUN |
+| US-17 | One customer per phone | M4 | M4-A3 `AC-09: one customer per phone in a salon (DUPLICATE_PHONE); fake numbers only` · `DB-T6: one customer in two chairs -> 23P01 no_customer_overlap` · manual M4-M7 | Prototype: `DUPLICATE_PHONE` | NOT RUN |
 | US-18 | Style record follows the customer | M5 | AC-19 (part) | Prototype: notes | NOT RUN |
-| US-19 | Next free slot at any branch | M5 | AC-08, AC-17 (desk) | Prototype: simplified desk list | NOT RUN |
-| US-20 | Stylist sees own schedule across branches | M5 | NFR-07 (375 px) | Prototype: phone page | NOT RUN |
-| US-21 | Honest weekly summary | M5 | AC-07, AC-10 | Prototype: numbers match PRD §30.8 (AI check) | NOT RUN |
-| US-22 | Branch day calendar | M3 | M3 tests (to plan) | Prototype: day view | NOT RUN |
+| US-19 | Next free slot at any branch | M5 (desk only today) | No automated test — desk free-slot list is in the browser (M5 issues Q-2) · manual M5-M3 | Prototype: simplified desk list | NOT RUN |
+| US-20 | Stylist sees own schedule across branches | M5 | M5-A3 `Stylists never receive phone numbers or prices (PRD §13, §24.9)` · manual M5-M5 | Prototype: phone page | NOT RUN |
+| US-21 | Honest weekly summary | M5 | M5-A1 `AC-07: weekly summary from the database equals PRD §30.8`, M3-A6/M5-A2 `AC-10: 'revenue' appears in no API field` · manual M5-M1, M5-M2 | Prototype: numbers match PRD §30.8 (AI check) | NOT RUN |
+| US-22 | Branch day calendar | M3 | No automated test (screen) · manual M3-M3, M3-M8 | Prototype: day view | NOT RUN |
 | US-23 | Customer messages; regular greeted, new saved once | M6 | AC-16 | Prototype: simulator | NOT RUN |
 | US-24 | WhatsApp booking, same rules as the desk | M6 | AC-13 | Prototype: simulator uses the same rule copy | NOT RUN |
 | US-25 | Full branch → others today → tomorrow | M5 (search) + M6 | AC-17 | Prototype: §9.5 suggestions (audit U4, AI check) | NOT RUN |
@@ -44,29 +46,29 @@ PRD requirement → milestone → planned test → what exists today → verifie
 | US-32 | Closures and absences reach the WhatsApp door | M6 | AC-06, AC-13 | Prototype: simulator uses the same rules | NOT RUN |
 
 ## 2. Acceptance criteria (PRD §15.1)
-| Req | Summary | Milestone | Result |
-|---|---|---|---|
-| AC-01 | Invalid bookings refused with the exact error, 0 rows saved | M3 | NOT RUN |
-| AC-02 | 10 parallel desk requests × 50 runs → exactly 1 success | M3 | NOT RUN (two-window DB check reported only) |
-| AC-03 | Every §6 permission row; other org → 404 | M2 (sign-in/branches) → M3–M5 (each screen's endpoints) | NOT RUN |
-| AC-04 | Invalid transitions refused; every valid one writes history | M4 | NOT RUN |
-| AC-05 | Failed reschedule leaves the original unchanged | M4 | NOT RUN |
-| AC-06 | Closure/absence changes 0 rows; affected bookings listed under Needs action | M4 | NOT RUN |
-| AC-07 | Weekly summary equals the hand-calculated table | M5 | NOT RUN (prototype numbers match, AI check) |
-| AC-08 | Slot search shows no other customer's data | M5 | NOT RUN |
-| AC-09 | Same phone twice in one org → `DUPLICATE_PHONE`; other org accepted | M4 | NOT RUN |
-| AC-10 | "revenue" nowhere in UI, API or columns | Every milestone (script) | NOT RUN (prototype: none found, AI grep) |
-| AC-11 | Seed is fictional only | M2 (SEED-1, SEED-2) | NOT RUN |
-| AC-12 | No delete endpoints | M3–M5 (route review) | NOT RUN |
-| AC-13 | Same rules on the WhatsApp door | M6 | NOT RUN |
-| AC-14 | Mixed-door concurrency | M6 | NOT RUN |
-| AC-15 | Customer isolation | M6 | NOT RUN |
-| AC-16 | New WhatsApp number → exactly one customer | M6 | NOT RUN |
-| AC-17 | Suggestions follow §9.5 | M5 (desk) + M6 (WhatsApp) | NOT RUN |
-| AC-18 | One feedback request per completed visit; one rating | M7 (Should) | NOT RUN |
-| AC-19 | Photo needs consent; withdrawal hides photos | M7 (Should) | NOT RUN |
-| **AC-20** | **No real message leaves the machine** | M6 | ⚠ **Conflicts with D10-R2** (real WhatsApp to team numbers). Listed in F10 for Razeen; AC-20 must be reworded if he approves |
-| AC-21 | Ratings visibility | M7 (Should) | NOT RUN |
+| Req | Summary | Milestone | Automated / manual tests (2026-11-23) | Result |
+|---|---|---|---|---|
+| AC-01 | Invalid bookings refused with the exact error, 0 rows saved | M3 | M3-A1 `AC-01: each rule refuses with its exact name and saves nothing` | NOT RUN |
+| AC-02 | 10 parallel desk requests × 50 runs → exactly 1 success | M3 | M3-A4 `AC-02: 10 parallel requests for one slot -> exactly 1 success` (1 run of 10; PRD asks × 50 — M3 issues Q-3) | NOT RUN (two-window DB check reported only) |
+| AC-03 | Every §6 permission row; other org → 404 | M2 → M3 → M4 → M5 | `AUTH-4: branch list per role (deny by default)`, `AUTH-5: another salon's branch -> 404 (not found)`, `AUTH-6: same salon, not my branch -> 403, and the refusal is logged`, M3-A5 `Stylists and other branches cannot book (403); other salon gets 404`, `Other salon sees none of Demo Salon's data`; closure at another branch in M4-A4; summary 403 in M5-A1 | NOT RUN |
+| AC-04 | Invalid transitions refused; every valid one writes history | M4 | M4-A1 `AC-04: cancel (late flag), no-show and complete follow the state rules and write history` | NOT RUN |
+| AC-05 | Failed reschedule leaves the original unchanged | M4 | M4-A2 `AC-05: reschedule is all-or-nothing; a failed move leaves the original unchanged` | NOT RUN |
+| AC-06 | Closure/absence changes 0 rows; affected bookings listed under Needs action | M4 | M4-A4 `AC-06 + R-1: a branch manager adds a closure at their own branch only; affected bookings are counted, none changed`, M4-A5 `R-1a: a branch manager can record an absence for a shared stylist; other branches' bookings are reported`; Needs action list manual only (M4-M5, M4-M6) | NOT RUN |
+| AC-07 | Weekly summary equals the hand-calculated table | M5 | M5-A1 `AC-07: weekly summary from the database equals PRD §30.8` · manual M5-M1 | NOT RUN (prototype numbers match, AI check) |
+| AC-08 | Slot search shows no other customer's data | M5 | No automated test (M5 issues Q-2) · manual M5-M3 | NOT RUN |
+| AC-09 | Same phone twice in one org → `DUPLICATE_PHONE`; other org accepted | M4 | M4-A3 `AC-09: one customer per phone in a salon (DUPLICATE_PHONE); fake numbers only` | NOT RUN |
+| AC-10 | "revenue" nowhere in UI, API or columns | Every milestone; M3, M5 | M3-A6/M5-A2 `AC-10: 'revenue' appears in no API field` · manual M5-M2 | NOT RUN (prototype: none found, AI grep) |
+| AC-11 | Seed is fictional only | M2 | `SEED-1: seed loads PRD §30 + S-1 rows (28 appointments, 5 Demo branches, branch phones)`, `SEED-2: every phone (customers and branches) is in the fake range` | NOT RUN |
+| AC-12 | No delete endpoints | M4 | Route review M4-M9 (no test) | NOT RUN |
+| AC-13 | Same rules on the WhatsApp door | M6 | — | NOT RUN |
+| AC-14 | Mixed-door concurrency | M6 | — | NOT RUN |
+| AC-15 | Customer isolation | M6 | — | NOT RUN |
+| AC-16 | New WhatsApp number → exactly one customer | M6 | — | NOT RUN |
+| AC-17 | Suggestions follow §9.5 | M5 (desk, today: browser list only) + M6 (WhatsApp, cut) | No automated test | NOT RUN |
+| AC-18 | One feedback request per completed visit; one rating | M7 (Should) | — | NOT RUN |
+| AC-19 | Photo needs consent; withdrawal hides photos | M7 (Should) | — | NOT RUN |
+| **AC-20** | **No real message leaves the machine** | M6 | — | ⚠ **Conflicts with D10-R2** (real WhatsApp to team numbers). Listed in F10 for Razeen; AC-20 must be reworded if he approves |
+| AC-21 | Ratings visibility | M7 (Should) | — | NOT RUN |
 
 ## 3. Non-functional requirements (PRD §15.2)
 | Req | Milestone(s) | Verified by | Result |
@@ -93,7 +95,9 @@ PRD requirement → milestone → planned test → what exists today → verifie
 ## 5. Requirements from decisions after the PRD
 | Req | Summary | Source | Milestone | Today | Result |
 |---|---|---|---|---|---|
-| REQ-DEC-R1 | Branch managers run their own branch; limits for shared staff and timezone | R-1, audit S4/S5 | M2 (access) + M3/M4 (endpoints) | Prototype: BM sees own-branch staff, services read-only | NOT RUN · needs Razeen (F10) |
+| REQ-DEC-R1 | Branch managers run their own branch; limits for shared staff and timezone | R-1, audit S4/S5 | M2 (access) + M3/M4 (endpoints) | Prototype: BM sees own-branch staff, services read-only · tests M4-A4 (closure own branch only), M3-A5 | NOT RUN · needs Razeen (F10) |
+| REQ-DEC-R1a | Branch manager may record an absence for a shared stylist, with a warning naming the other branches and their affected bookings | R-1a | M4 | Test M4-A5 `R-1a: a branch manager can record an absence for a shared stylist; other branches' bookings are reported` · manual M4-M6 (warning on screen) | NOT RUN · listed for Razeen with R-1 (F10) |
+| REQ-CH010 | One `GET /api/bootstrap` call returns screen-shaped data (instead of per-screen endpoints) | CH-010 | M3 | Tests `Other salon sees none of Demo Salon's data`, `Stylists never receive phone numbers or prices (PRD §13, §24.9)`, M3-A6 | NOT RUN |
 | REQ-DEC-S1 | Five demo branches (East, West) | S-1 | M2 (SEED-1) | Prototype seed | NOT RUN · needs Razeen (F10) |
 | REQ-DEC-D10R2 | WhatsApp via Meta's test number, team numbers only, signed and de-duplicated webhook | D10-R2, audit S1–S3 | M6 | Meta test app set up by the developer; not connected | NOT RUN · needs Razeen (F10) |
 | REQ-DEC-DB1 | PostgreSQL 19 locally; Neon on the nearest version | DB-1 | M2, M6 | Installed (developer evidence) | Install PASS (developer) |
