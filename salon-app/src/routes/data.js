@@ -42,14 +42,15 @@ r.get("/bootstrap", wrap(async (req, res) => {
     ? await q("SELECT * FROM appointments WHERE org_id=$1 AND staff_id=$2", [ctx.orgId, ctx.staffId])
     : await q("SELECT * FROM appointments WHERE org_id=$1 AND branch_id = ANY($2)", [ctx.orgId, branchIds]);
   const customerIds = [...new Set(appts.map((a) => a.customer_id))];
-  // Customers are shared salon-wide (D7) for desk staff; a stylist sees only their own customers, never phones (PRD §13)
-  // F1: owner sees every salon customer; BM / receptionist only customers with a booking at their branches
-  // (others are found with POST /api/customers/lookup, rate-limited); a stylist only their own, never phones (PRD §13)
+  // F1: owner sees every salon customer; BM / receptionist only customers with a booking at their branches or added
+  // at their branches (others are found with POST /api/customers/lookup, rate-limited); a stylist only their own
+  // customers, never phones (PRD §13)
   const customers = isStylist
     ? await q("SELECT id, org_id, display_name, created_via, photo_consent, style_note, style_note_by FROM customers WHERE org_id=$1 AND id = ANY($2)", [ctx.orgId, customerIds])
     : ctx.role === "owner"
       ? await q("SELECT * FROM customers WHERE org_id=$1 ORDER BY display_name", [ctx.orgId])
-      : await q("SELECT * FROM customers WHERE org_id=$1 AND id = ANY($2) ORDER BY display_name", [ctx.orgId, customerIds]);
+      : await q(`SELECT * FROM customers WHERE org_id=$1 AND (id = ANY($2) OR created_branch_id = ANY($3)) ORDER BY display_name`,
+          [ctx.orgId, customerIds, branchIds]);   // + customers added at my branches (migration 002), so a new one stays
   const movedTo = Object.fromEntries(appts.filter((a) => a.rescheduled_from_id).map((a) => [a.rescheduled_from_id, a.id]));
   const memberUser = Object.fromEntries(people.map((p) => [p.membership_id, p.display_name]));
   const staffBranches = Object.fromEntries(people.filter((p) => p.staff_id).map((p) => [p.staff_id, p.branch_ids]));
@@ -150,13 +151,21 @@ r.post("/customers/lookup", wrap(async (req, res) => {
 }));
 r.post("/customers", wrap(async (req, res) => {
   await deskOnly(req);
-  const body = parse(z.object({ display_name: z.string().trim().min(1).max(80), phone: z.string().max(30), created_via: z.string().max(60).optional() }).strict(), req.body);
+  const body = parse(z.object({
+    display_name: z.string().trim().min(1).max(80), phone: z.string().max(30), created_via: z.string().max(60).optional(),
+    branch_id: z.string().min(1).max(64).optional(),
+  }).strict(), req.body);
+  // The branch where the customer is added, so it stays on that branch's screens (migration 002).
+  // Given: same access check as every branch route (other salon 404, not mine 403). Absent: my only branch, else NULL.
+  const createdBranch = body.branch_id
+    ? (await requireBranch(req.ctx, req, body.branch_id)).id
+    : req.ctx.branchIds.size === 1 ? [...req.ctx.branchIds][0] : null;
   const phone = fakePhone(body.phone);
   const existing = (await pool.query("SELECT id, display_name FROM customers WHERE org_id=$1 AND phone_e164=$2", [req.ctx.orgId, phone])).rows[0];
   if (existing) throw fail("DUPLICATE_PHONE", { existing_customer_id: existing.id, existing_name: existing.display_name });
   const { rows } = await pool.query(
-    "INSERT INTO customers (org_id, display_name, phone_e164, created_via) VALUES ($1,$2,$3,$4) RETURNING id",
-    [req.ctx.orgId, body.display_name, phone, body.created_via ?? "Front desk"]);
+    "INSERT INTO customers (org_id, display_name, phone_e164, created_via, created_branch_id) VALUES ($1,$2,$3,$4,$5) RETURNING id",
+    [req.ctx.orgId, body.display_name, phone, body.created_via ?? "Front desk", createdBranch]);
   res.status(201).json({ id: rows[0].id });
 }));
 r.put("/customers/:id/note", wrap(async (req, res) => {
