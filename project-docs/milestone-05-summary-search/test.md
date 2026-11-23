@@ -4,6 +4,8 @@ Columns per protocol §16. Statuses: NOT RUN · PASS · FAIL · BLOCKED. **PASS 
 
 **State on 2026-11-23: every test below is NOT RUN.** *Test name* quotes the `test("…")` title exactly.
 
+> **Update 2026-11-23 (evening):** the developer ran all 68 automated tests on Neon and every one passed: `../evidence-merged-main-npm-test-developer-run-2026-11-23.txt` (also an AI run: `../evidence-merged-main-npm-test-ai-run-2026-11-23-after-F1-F4.txt`). Rows that name an automated test below can be set to PASS (AI run + developer run) by matching the test name in that file; the row statuses are **not yet updated** (QA task), and the manual rows are still NOT RUN.
+
 **Reading the summary numbers:** PRD §30.8 is calculated at "now" = Mon 30 Nov 09:00, when A16 (Sun 29 Nov 17:00, Central) is still *booked*. The automated test runs after M4-A1 has marked A16 *completed*, so it expects Central **still booked 0, completed 7** instead of 1 and 6. On a **fresh seed** the screen must show the PRD's numbers exactly (M5-M1).
 
 ## A. Automated — `salon-app/tests/03-booking.test.js` and `02-auth-access.test.js`

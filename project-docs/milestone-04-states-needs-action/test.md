@@ -4,6 +4,8 @@ Columns per protocol §16. Statuses: NOT RUN · PASS · FAIL · BLOCKED. **PASS 
 
 **State on 2026-11-23: every test below is NOT RUN.** Demo clock in the tests: **Sunday 29 Nov 2026, 18:00 IST**. Tests in `03-booking.test.js` run in file order on one seed, so a later test can see an earlier test's bookings (noted where it matters). *Test name* quotes the `test("…")` title exactly.
 
+> **Update 2026-11-23 (evening):** the developer ran all 68 automated tests on Neon and every one passed: `../evidence-merged-main-npm-test-developer-run-2026-11-23.txt` (also an AI run: `../evidence-merged-main-npm-test-ai-run-2026-11-23-after-F1-F4.txt`). Rows that name an automated test below can be set to PASS (AI run + developer run) by matching the test name in that file; the row statuses are **not yet updated** (QA task), and the manual rows are still NOT RUN.
+
 ## A. Automated — `salon-app/tests/03-booking.test.js`
 | Test ID | Req ID | Description | Preconditions | Steps | Expected | Actual | Status | Evidence | Notes |
 |---|---|---|---|---|---|---|---|---|---|
