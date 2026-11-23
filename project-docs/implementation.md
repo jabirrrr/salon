@@ -15,12 +15,14 @@ A booking system for a salon company with several branches. Front-desk staff and
 | Area | State | Where |
 |---|---|---|
 | PRD v2.0 + user stories | Written (Day 3); D1–D7 approved by Razeen on 2026-11-14; D8–D15 and OQ defaults **approval reported by the developer, written evidence pending** | `day-03/docs/prd/` |
-| Day 4 design (wireframes, architecture, ERD, API) | Drafted and audited 4 times; **not signed by Razeen** | `day-04/docs/`, sign-off list = architecture §12 |
+| Day 4 design (wireframes, architecture, ERD, API) | Drafted and audited 4 times; **not signed by Razeen**; building started anyway on his instruction (G-1, reported by the developer) | `day-04/docs/`, sign-off list = architecture §12 |
 | Milestone 1 — UI prototype | Built **before Razeen's sign-off** (disclosed to him in the architecture's founder summary); fake data in the browser; AI check run 31/31 | `milestone-01-ui-prototype/` |
-| Milestone 2 — database, sign-in, access | **Not started.** Gate: G2, G3, G4 done; **G1 (Razeen's sign-off) open** | `milestone-02-database-signin-access/` |
+| Milestone 2 — database, sign-in, access | Server code drafted; **AI run on Neon 2026-11-23: `npm test` 37/37** (SEED, DB-T, AUTH tests) and an HTTP check — evidence in the folder. **Developer's own run: not yet** | `milestone-02-database-signin-access/` |
+| Milestones 3–5 — booking, states/Needs action, summary/search | Server code drafted; automated tests exist (`tests/03-booking.test.js`, also in the 37/37 AI run); screens being switched to the API today; **all milestone tests recorded NOT RUN** until the coordinator/developer fills results | `milestone-03-booking-day-view/`, `milestone-04-states-needs-action/`, `milestone-05-summary-search/` |
+| Database for today | **Neon** cloud PostgreSQL, region ap-southeast-1 (decision DB-2, CH-013); one test database per session (CH-011) | `decisions.md` DB-2 |
 | Database rules on the laptop | Proven by the developer's runs (PostgreSQL 19): double booking, buffer, customer overlap, salons apart, CHECK rules | `milestone-02-…/evidence-db-proof-*.txt` |
 | WhatsApp | Meta test app created by the developer; one test message received on the developer's phone; **nothing connected to our app** | `meta-whatsapp-setup.md`, `integration.md` |
-| Git | Repository in `salon-app/`, no commits | `milestone-02-…/evidence-git-and-service-ai-2026-11-21.txt` |
+| Git | Repository at the project root since 2026-11-23 (CH-012); baseline commit `8e2434d`; one branch per parallel session, merged into `main` by the coordinator; no remote | `parallel-work.md` |
 
 *Folders were renamed on 2026-11-23 (`milestone-01` → `milestone-01-ui-prototype`, `milestone-02` → `milestone-02-database-signin-access`). Evidence files keep the old paths as they were recorded.*
 
@@ -39,12 +41,35 @@ Mapped to the PRD's tiers (§17) and build days. A folder is created for each mi
 | # | Milestone | PRD tier / day | Objective | Exit criteria (summary) | Status |
 |---|---|---|---|---|---|
 | M1 | UI prototype | — (made early) | Clickable screens in the approved visual style, fake data | `npm run check` passes; screens open at 1440/375 px; developer's run recorded; Razeen's keep/change/drop | 🟡 see validation report |
-| M2 | Database, seed, sign-in, branch access | Tier A · Day 5 | Tables + constraints + seed; staff sign in; deny by default; 403/404 | Tests DB-T1–T9, SEED-1–3, AUTH-1–15 PASS with saved output | 🔴 blocked (G1) |
-| M3 | Booking engine + branch day view | Tier A · Day 6 | §9.2 rules on the server; create booking; day view; screens switch from fake data to the API | AC-01, AC-02 PASS; booking visible on the day view | Not planned yet |
-| M4 | States, history, Needs action, customers | Tier B · Day 7 | Cancel / move / no-show / complete; history; Needs action; one customer per phone; staff deactivation | AC-04–AC-06, AC-09 PASS · **PRD Checkpoint 1** | Not planned yet |
-| M5 | Slot search, weekly summary, style notes, stylist page | Tier C · Day 8 | Shared search (§9.5), summary (§14), notes, phone page | AC-07, AC-08, AC-17 (desk) PASS · **PRD Checkpoint 2** | Not planned yet |
-| M6 | Online + WhatsApp door | Tier D · Day 9 | Vercel + Neon demo (D15); WhatsApp via Meta's test number (D10-R2) using the same booking function | AC-13–AC-16 PASS; webhook security tests PASS; only team numbers | Not planned yet; needs Razeen's OK on D15 and D10-R2 |
+| M2 | Database, seed, sign-in, branch access | Tier A · Day 5 → **today** | Tables + constraints + seed; staff sign in; deny by default; 403/404 | Tests DB-T1–T9, SEED-1–3, AUTH-1–15 PASS with saved output | 🟡 AI run PASS (37/37 on Neon); developer run pending; AUTH-9, AUTH-13 have no test |
+| M3 | Booking engine + branch day view | Tier A · Day 6 | §9.2 rules on the server; create booking; day view; screens switch from fake data to the API | AC-01, AC-02 PASS; booking visible on the day view | 🟡 **today** — planned 2026-11-23, tests NOT RUN in its folder |
+| M4 | States, history, Needs action, customers | Tier B · Day 7 | Cancel / move / no-show / complete; history; Needs action; one customer per phone; staff deactivation | AC-04–AC-06, AC-09 PASS · **PRD Checkpoint 1** | 🟡 **today** — planned 2026-11-23, tests NOT RUN; staff deactivation screen cut (SCH-1) |
+| M5 | Slot search, weekly summary, style notes, stylist page | Tier C · Day 8 | Shared search (§9.5), summary (§14), notes, phone page | AC-07, AC-08, AC-17 (desk) PASS · **PRD Checkpoint 2** | 🟡 **today, reduced** (SCH-1: summary + desk slot search + stylist page; note editing and tomorrow/area suggestions cut) — tests NOT RUN |
+| M6 | Online + WhatsApp door | Tier D · Day 9 | Vercel + Neon demo (D15); WhatsApp via Meta's test number (D10-R2) using the same booking function | AC-13–AC-16 PASS; webhook security tests PASS; only team numbers | **Cut today (SCH-1)**; needs Razeen's OK on D15 and D10-R2 |
 | M7 | Stabilisation, Should items, Day 10 demo | Tier E · Day 10 | Full test run, fixes, timed demos; Should items only if every Must passes | All Must tests green with output; demo script run | Not planned yet |
+
+### 6.1 Today's schedule (decision SCH-1, 2026-11-23)
+Razeen asked for the MVP **today, by the evening**. Agreed scope: **PRD Tiers A + B** (never-cut core: M2–M4 and the branch day view) **+ weekly summary and desk slot search** (part of M5). **Cut for now:** WhatsApp door (M6; the simulator stays in the prototype only), online deploy, Should items (feedback, photos, ratings), staff/service editing screens.
+
+| Step | What | Who | Done when |
+|---|---|---|---|
+| 1 | Server: M2–M5 endpoints and tests `01`–`03` | Backend session | `npm test` green on its own database |
+| 2 | Screens switch from fake data to `/api/bootstrap` and the change endpoints (CH-010) | Frontend session | Every screen loads from the API |
+| 3 | Security middleware and `04-security` tests; `security-review.md` | Security session | Its tests green; review written |
+| 4 | Milestone folders M3–M5, traceability, changelog, risks, evening checklist | QA & docs session | Committed on its branch |
+| 5 | Merge every branch into `main`; full `npm test` on `main` | Coordinator | Output saved in the milestone folders |
+| 6 | **Developer's own run:** `npm test` + `salon-app/tests/manual/evening-demo-checklist.md` | Developer | Output and the filled checklist saved (WOW-1 checkpoints) |
+
+### 6.2 Parallel sessions (set up 2026-11-23)
+Four AI sessions work at the same time, each on its own git branch and worktree, each with its own test database (`salon_test_<name>`, CH-011). The coordinator (main session) merges them into `main`. Ownership and rules: `parallel-work.md`.
+
+| Session | Owns | Delivers today |
+|---|---|---|
+| Backend | `salon-app/src/routes`, `services`, `db` (not `guard.js`), `lib`, tests `01`–`03` | Server for M2–M5 |
+| Frontend | `salon-app/client/**` | Screens on the API |
+| Security | `salon-app/src/middleware/**`, tests `04-security*`, `security-review.md` | Middleware, security tests, review |
+| QA & docs | `project-docs/**` (not `security-review.md`, `parallel-work.md`), `salon-app/tests/manual/**` | Milestone folders M3–M5, traceability, change/risk updates, evening checklist |
+| Coordinator | `app.js`, `guard.js`, `.gitignore`, `parallel-work.md`, `decisions.md`, merges | Merged `main`, test runs, Neon set-up (DB-2) |
 
 **PRD descoping order (§17), checked after M4 and M5:** (1) all Should items; (2) the whole WhatsApp door; (3) "tomorrow" suggestions and area matching; (4) stylist note editing. **Never cut:** Tier A, Tier B and the day view (AC-02, AC-03).
 
@@ -61,7 +86,7 @@ flowchart LR
   M5 --> M7[M7 stabilise + demo]
   M6 --> M7
 ```
-- **Critical path:** G1 → M2 → M3 → M4 → M5 → M7.
+- **Critical path:** G1 → M2 → M3 → M4 → M5 → M7. *Since 2026-11-23 G1 is replaced by G-1 "build now" and M2–M5 run in parallel sessions today (§6.1–6.2).*
 - **Can run alongside:** writing tests for the next milestone; the Meta webhook design (M6) can be prepared during M4–M5.
 - **External/user-provided:** Razeen's sign-off and approvals; the developer's PostgreSQL password and Meta/Neon/Vercel accounts and secrets (never in documents); the assets in `assets.md`.
 
@@ -75,7 +100,7 @@ See `risk-register.md`. Top three: sign-off delay blocks all back-end work; the 
 See `testing-strategy.md` and each milestone's `test.md`. Rule: a test is PASS only with saved output that names who ran it.
 
 ## 11. Release strategy
-1. Develop and test on the laptop (`salon_dev`, `salon_test`).
+1. Develop and test against `salon_dev` / `salon_test` — on **Neon** since 2026-11-23 (DB-2); the laptop's PostgreSQL 19 stays available.
 2. Online demo on Vercel + Neon with fictional data, **only after Razeen approves D15** (M6).
 3. Real WhatsApp only to registered team numbers on Meta's test number (D10-R2, needs Razeen's OK). Real customers: not in the MVP; needs Razeen's written OK, a privacy notice and a provider agreement.
 
