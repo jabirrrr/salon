@@ -206,8 +206,7 @@ test("Regular customer books: services (WhatsApp-bookable only) → day → time
   const mine = (await say(ASHA, "2"))[0];
   assert.match(mine, /Your upcoming bookings:\nMon 30 Nov \d\d:\d\d · Haircut/);
   const ownCount = await count("SELECT count(*) n FROM appointments WHERE customer_id='C1' AND org_id='demo' AND status='booked' AND start_at > $1", [new Date("2026-11-29T12:30:00Z")]);
-  assert.equal(mine.split("
-").filter((l) => l.includes(" · ")).length, Math.min(ownCount, 5), "exactly my own upcoming bookings");
+  assert.equal(mine.split("\n").filter((l) => l.includes(" · ")).length, Math.min(ownCount, 5), "exactly my own upcoming bookings");
   for (const word of ["cancel my booking", "I want to change it", "Reschedule please"]) {
     const r = (await say(ASHA, word))[0];
     assert.match(r, /please call (South|East) on \+9190000001\d\d/, word);
