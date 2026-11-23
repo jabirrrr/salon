@@ -96,7 +96,7 @@ The main session acted as coordinator. Five sessions worked in parallel in their
 |---|---|
 | Research on the free WhatsApp API; backend and frontend API connections; testing the frontend and the servers for the database in Neon (my own description of where most of the time went; I did not split it by activity) | **7.25 hours in total** |
 
-Self-score: **8 /10** (my own score) — why: `[YOU]`
+Self-score: **8 /10** (my own score) — why (my words, 2026-11-23, spelling tidied): "I did the full-stack work; finding the free WhatsApp API cost me more time."
 
 ## 9. What I learned
 
