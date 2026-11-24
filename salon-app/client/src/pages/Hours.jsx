@@ -5,6 +5,7 @@ import { useStore } from "../store.jsx";
 import { shiftOn, stylistsAt } from "../lib/rules.js";
 import { dayName, fmtDate } from "../lib/time.js";
 import { Avatar, Button, ErrorNote, Field, inputCls, Modal } from "../components/ui.jsx";
+import Select from "../components/Select.jsx";
 
 // W5 Working hours: branch hours, stylist shifts, closures and absences (owner and branch manager).
 export default function Hours() {
@@ -142,7 +143,7 @@ function AbsenceModal({ stylists, onClose, today }) {
     <Modal title="Add absence" subtitle="The stylist can't be booked that day." onClose={onClose}
       footer={<><Button variant="soft" onClick={onClose}>Close</Button><Button onClick={save}>Save absence</Button></>}>
       <div className="space-y-3">
-        <Field label="Stylist"><select value={f.stylist} onChange={(e) => setF({ ...f, stylist: e.target.value })} className={inputCls}>{stylists.map((s) => <option key={s}>{s}</option>)}</select></Field>
+        <Field label="Stylist"><Select value={f.stylist} onChange={(v) => setF({ ...f, stylist: v })} options={stylists} /></Field>
         <Field label="Date"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /></Field>
         <Field label="Reason (required)"><input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="e.g. sick" className={inputCls} /></Field>
         {elsewhere.length > 0 && (

@@ -13,6 +13,7 @@ import PhotoThumb from "../components/PhotoThumb.jsx";
 import { recentPhotos } from "../lib/photos.js";
 import { fmtDate, fmtDateLong, rupees } from "../lib/time.js";
 import { Avatar, Empty, Modal, StatePill } from "../components/ui.jsx";
+import Select from "../components/Select.jsx";
 
 // Dashboard for owner and branch managers. Layout after the developer's reference picture (2026-11-24):
 // header chips + report button, four stat tiles with "See details", a tabbed bookings table, then a row of
@@ -213,14 +214,8 @@ export default function Dashboard() {
             ))}
           </div>
           {ids.length > 1 && (
-            <label className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs">
-              <SlidersHorizontal size={13} />
-              <span className="sr-only">Filter by branch</span>
-              <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-transparent outline-none">
-                <option value="all">All branches</option>
-                {myBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
-            </label>
+            <Select variant="pill" icon={SlidersHorizontal} aria-label="Filter by branch" className="ml-auto" value={branchFilter} onChange={setBranchFilter}
+              options={[{ value: "all", label: "All branches" }, ...myBranches.map((b) => ({ value: b.id, label: b.name }))]} />
           )}
         </div>
 

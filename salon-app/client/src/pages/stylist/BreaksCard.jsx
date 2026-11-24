@@ -4,6 +4,7 @@ import { useStore } from "../../store.jsx";
 import { absenceOn, breakEnd, breakMinutesOn, BREAK_LENGTHS, BREAK_LIMIT_MINUTES } from "../../lib/rules.js";
 import { fmtDate, isoDay, stamp, toHHMM, toMin } from "../../lib/time.js";
 import { Button, ErrorNote, Field, inputCls } from "../../components/ui.jsx";
+import Select from "../../components/Select.jsx";
 
 // BRK-1: a stylist reports a break in advance (start on the 15-minute grid, 15–120 minutes, inside the
 // shift). More than 90 minutes in a day is allowed but flagged. During a break nobody can book them.
@@ -77,22 +78,16 @@ export default function BreaksCard() {
           <input type="date" value={date} min={now.date} onChange={(e) => { setDate(e.target.value); setResult(null); }} className={inputCls} />
         </Field>
         <Field label="Length">
-          <select value={minutes} onChange={(e) => { setMinutes(Number(e.target.value)); setResult(null); }} className={inputCls}>
-            {BREAK_LENGTHS.map((m) => <option key={m} value={m}>{m} min</option>)}
-          </select>
+          <Select value={minutes} onChange={(v) => { setMinutes(Number(v)); setResult(null); }} options={BREAK_LENGTHS.map((m) => ({ value: m, label: `${m} min` }))} />
         </Field>
         {shifts.length > 1 && (
           <Field label="Branch">
-            <select value={shift?.branch ?? ""} onChange={(e) => { setBranchSel(e.target.value); setResult(null); }} className={inputCls}>
-              {shifts.map((s) => <option key={s.branch} value={s.branch}>{branchName(s.branch)}</option>)}
-            </select>
+            <Select value={shift?.branch ?? ""} onChange={(v) => { setBranchSel(v); setResult(null); }} options={shifts.map((s) => ({ value: s.branch, label: branchName(s.branch) }))} />
           </Field>
         )}
         <Field label="Start time">
-          <select value={startOk} onChange={(e) => { setStart(e.target.value); setResult(null); }} className={inputCls} disabled={!times.length}>
-            <option value="">{times.length ? "Choose…" : "No times left"}</option>
-            {times.map((x) => <option key={x} value={x}>{t(x)}</option>)}
-          </select>
+          <Select value={startOk} onChange={(v) => { setStart(v); setResult(null); }} disabled={!times.length}
+            placeholder={times.length ? "Choose…" : "No times left"} options={times.map((x) => ({ value: x, label: t(x) }))} />
         </Field>
       </div>
       <div className="mt-2 px-1 text-xs text-muted">

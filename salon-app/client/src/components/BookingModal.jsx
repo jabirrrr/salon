@@ -4,7 +4,8 @@ import { useStore } from "../store.jsx";
 import { checkBooking, ERRORS, findSlots, hoursOn, stylistsAt } from "../lib/rules.js";
 import { fmtDate, fmtPhone, stamp, toHHMM, toMin, rupees } from "../lib/time.js";
 import { Avatar, Button, ErrorNote, Field, inputCls, Modal } from "./ui.jsx";
-import PhoneInput, { tenDigits } from "./PhoneInput.jsx";
+import Select from "./Select.jsx";
+import PhoneInput,{ tenDigits } from "./PhoneInput.jsx";
 import { useCustomerLookup } from "./useCustomerLookup.js";
 
 // W7 Appointment creation (front desk). The same rules as the WhatsApp door (PRD §9.2).
@@ -164,23 +165,17 @@ export default function BookingModal({ initial, onClose }) {
           </Button>
           <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
             <Field label="Service">
-              <select value={form.service} onChange={set("service")} className={inputCls}>
-                {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.minutes} min</option>)}
-              </select>
+              <Select value={form.service} onChange={set("service")} options={services.map((s) => ({ value: s.id, label: `${s.name} · ${s.minutes} min` }))} />
             </Field>
             <Field label="Stylist">
-              <select value={form.stylist} onChange={set("stylist")} className={inputCls}>
-                {stylistsAt(db, branch).map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
+              <Select value={form.stylist} onChange={set("stylist")} options={stylistsAt(db, branch)} />
             </Field>
             <Field label="Date">
               <input type="date" value={form.date} min={now.date} onChange={set("date")} className={inputCls} />
             </Field>
             <Field label="Start time" hint={hours ? `Branch open ${t(hours.open)}–${t(hours.close)} · past times are greyed out` : "Branch closed that day"}>
-              <select value={form.start} onChange={set("start")} className={inputCls} disabled={!hours}>
-                <option value="">Choose…</option>
-                {times.map((x) => <option key={x} value={x} disabled={stamp(form.date, x) < nowStamp}>{tBoth(x)}</option>)}
-              </select>
+              <Select value={form.start} onChange={set("start")} disabled={!hours} placeholder="Choose…"
+                options={times.map((x) => ({ value: x, label: tBoth(x), disabled: stamp(form.date, x) < nowStamp }))} />
             </Field>
           </div>
           {svc && <div className="text-xs text-muted">{svc.name}: {svc.minutes} minutes · {rupees(svc.price)} (price shown to desk staff only)</div>}

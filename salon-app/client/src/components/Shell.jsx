@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, ChevronDown, Sparkles, FlaskConical, MoreHorizontal,
+  LayoutDashboard, CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, Sparkles, FlaskConical, MoreHorizontal,
 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { needsAction } from "../lib/rules.js";
 import { fmtDate } from "../lib/time.js";
 import { Avatar, TimeFormatToggle } from "./ui.jsx";
+import Select from "./Select.jsx";
 
 // The WhatsApp simulator is cut from today's MVP (decision SCH-1): it is not in the menu; its route shows
 // a short notice (App.jsx). pages/WhatsApp.jsx is kept for later.
@@ -97,19 +98,8 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
           </span>
           <TimeFormatToggle />
           {showBranch && myBranches.length > 0 && (
-            <label className="relative inline-flex items-center">
-              <span className="sr-only">Branch</span>
-              <select
-                value={branchId ?? ""}
-                onChange={(e) => api.setBranch(e.target.value)}
-                className="focus-ring appearance-none rounded-full bg-white py-2 pl-4 pr-9 text-sm font-medium shadow-sm"
-              >
-                {myBranches.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name} · {b.area}</option>
-                ))}
-              </select>
-              <ChevronDown size={15} className="pointer-events-none absolute right-3 text-muted" />
-            </label>
+            <Select variant="pill" aria-label="Branch" value={branchId ?? ""} onChange={(v) => api.setBranch(v)}
+              options={myBranches.map((b) => ({ value: b.id, label: `${b.name} · ${b.area}` }))} />
           )}
           <button onClick={api.logout} className="focus-ring rounded-full md:hidden" aria-label="Sign out">
             <Avatar name={user.id} size="sm" />

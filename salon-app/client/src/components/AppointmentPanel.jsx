@@ -4,6 +4,7 @@ import { useStore } from "../store.jsx";
 import { endOf, isLate, hoursOn, stylistsAt, ERRORS, checkBooking, canTransition } from "../lib/rules.js";
 import { fmtDate, fmtDateLong, fmtIso, fmtPhone, rupees, stamp, toHHMM, toMin } from "../lib/time.js";
 import { Avatar, Button, ErrorNote, Field, inputCls, SourceTag, StatePill } from "./ui.jsx";
+import Select from "./Select.jsx";
 
 // W8 Appointment detail + cancel, and W9 Reschedule (same branch only, reason required).
 export default function AppointmentPanel({ apptId, onClose, onOpen }) {
@@ -183,22 +184,18 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Date"><input type="date" value={move.date} onChange={(e) => setMove({ ...move, date: e.target.value })} className={inputCls} /></Field>
                   <Field label="Time">
-                    <select value={move.start} onChange={(e) => setMove({ ...move, start: e.target.value })} className={inputCls}>
-                      {!times.includes(move.start) && <option value={move.start}>{tBoth(move.start)}</option>}
-                      {times.map((x) => <option key={x} value={x} disabled={stamp(move.date, x) < nowStamp}>{tBoth(x)}</option>)}
-                    </select>
+                    <Select value={move.start} onChange={(v) => setMove({ ...move, start: v })}
+                      options={[
+                        ...(times.includes(move.start) ? [] : [{ value: move.start, label: tBoth(move.start) }]),
+                        ...times.map((x) => ({ value: x, label: tBoth(x), disabled: stamp(move.date, x) < nowStamp })),
+                      ]} />
                   </Field>
                   <Field label="Stylist">
-                    <select value={move.stylist} onChange={(e) => setMove({ ...move, stylist: e.target.value })} className={inputCls}>
-                      {stylistsAt(db, appt.branch).map((s) => <option key={s}>{s}</option>)}
-                    </select>
+                    <Select value={move.stylist} onChange={(v) => setMove({ ...move, stylist: v })} options={stylistsAt(db, appt.branch)} />
                   </Field>
                   <Field label="Who asked? (required)">
-                    <select value={move.reason} onChange={(e) => setMove({ ...move, reason: e.target.value })} className={inputCls}>
-                      <option value="">Choose…</option>
-                      <option value="customer">Customer</option>
-                      <option value="salon_initiated">Salon</option>
-                    </select>
+                    <Select value={move.reason} onChange={(v) => setMove({ ...move, reason: v })} placeholder="Choose…"
+                      options={[{ value: "customer", label: "Customer" }, { value: "salon_initiated", label: "Salon" }]} />
                   </Field>
                 </div>
                 <Field label="Note (optional)"><input value={move.note} onChange={(e) => setMove({ ...move, note: e.target.value })} className={inputCls} /></Field>
