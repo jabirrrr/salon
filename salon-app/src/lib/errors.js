@@ -26,11 +26,14 @@ export const MESSAGES = {
   DUPLICATE_PHONE: "A customer with this phone number already exists.",
   STAFF_ON_BREAK: "The stylist is on a break at that time.",
   BREAK_OVERLAP: "You already have a break at that time.",
+  PHOTO_CONSENT_REQUIRED: "Ask the client first. Consent is not recorded.",
+  PHOTO_LIMIT_REACHED: "This booking already has 5 photos.",
+  TOO_EARLY_FOR_PHOTO: "You can add a photo only once the appointment has started.",
 };
 
 const STATUS = {
   VALIDATION_FAILED: 400, STAFF_CONFLICT: 409, CUSTOMER_CONFLICT: 409, INVALID_STATE_TRANSITION: 409, DUPLICATE_PHONE: 409,
-  STAFF_ON_BREAK: 409, BREAK_OVERLAP: 409,
+  STAFF_ON_BREAK: 409, BREAK_OVERLAP: 409, PHOTO_CONSENT_REQUIRED: 403,
 };
 export const fail = (name, details) => new ApiError(STATUS[name] ?? 422, name, MESSAGES[name] ?? name, details);
 export const forbidden = () => new ApiError(403, "403", "You don't have access to this.");

@@ -24,7 +24,8 @@ export function createApp() {
   app.use("/api", (req, res, next) => {
     if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
       if (!config.appOrigin.includes(req.get("Origin"))) return next(new ApiError(403, "403", "Request from an unknown origin."));
-      if (!req.is("application/json")) return next(new ApiError(415, "415", "Please send JSON."));
+      const photoUpload = req.method === "POST" && /^\/appointments\/[^/]+\/photos$/.test(req.path);   // PHO-1: raw image body
+      if (!req.is("application/json") && !photoUpload) return next(new ApiError(415, "415", "Please send JSON."));
     }
     next();
   });
