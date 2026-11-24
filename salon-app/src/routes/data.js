@@ -48,12 +48,13 @@ r.get("/bootstrap", wrap(async (req, res) => {
   // at their branches (others are found with POST /api/customers/lookup, rate-limited); a stylist only their own
   // customers, never phones (PRD §13)
   const customers = isStylist
-    ? await q("SELECT id, org_id, display_name, created_via, photo_consent, style_note, style_note_by FROM customers WHERE org_id=$1 AND id = ANY($2)", [ctx.orgId, customerIds])
+    ? await q("SELECT id, org_id, display_name, created_via, photo_consent, photo_consent_at, photo_consent_by, photo_consent_via, style_note, style_note_by FROM customers WHERE org_id=$1 AND id = ANY($2)", [ctx.orgId, customerIds])
     : ctx.role === "owner"
       ? await q("SELECT * FROM customers WHERE org_id=$1 ORDER BY display_name", [ctx.orgId])
       : await q(`SELECT * FROM customers WHERE org_id=$1 AND (id = ANY($2) OR created_branch_id = ANY($3)) ORDER BY display_name`,
           [ctx.orgId, customerIds, branchIds]);   // + customers added at my branches (migration 002), so a new one stays
   const movedTo = Object.fromEntries(appts.filter((a) => a.rescheduled_from_id).map((a) => [a.rescheduled_from_id, a.id]));
+  const memberStaff = Object.fromEntries(people.map((p) => [p.membership_id, p.staff_id ?? p.display_name]));   // 006: "recorded by ST2"
   const memberUser = Object.fromEntries(people.map((p) => [p.membership_id, p.display_name]));
   const staffBranches = Object.fromEntries(people.filter((p) => p.staff_id).map((p) => [p.staff_id, p.branch_ids]));
   const canSeeReason = (staffId) => (isStylist ? staffId === ctx.staffId
@@ -79,7 +80,9 @@ r.get("/bootstrap", wrap(async (req, res) => {
     services: services.map((s) => ({ id: s.id, org: s.org_id, name: s.name, minutes: s.duration_minutes, buffer: s.buffer_minutes,
       price: isStylist ? undefined : s.price, whatsapp: s.bookable_on_whatsapp, active: s.active })),
     customers: customers.map((c) => ({ id: c.id, org: c.org_id, name: c.display_name, phone: c.phone_e164 ?? null, createdVia: c.created_via,
-      photoConsent: c.photo_consent, note: c.style_note ? { text: c.style_note, by: c.style_note_by } : null })),
+      photoConsent: c.photo_consent,
+      photoConsentGranted: c.photo_consent_at ? { date: toLocal(c.photo_consent_at).date, by: memberStaff[c.photo_consent_by] ?? null, via: c.photo_consent_via } : null,
+      note: c.style_note ? { text: c.style_note, by: c.style_note_by } : null })),
     closures: closures.map((c) => ({ id: c.id, branch: c.branch_id, label: c.name, from: c.start_date, to: c.end_date })),
     breaks,
     photos,
@@ -139,7 +142,13 @@ r.post("/breaks/:id/withdraw", wrap(async (req, res) => res.json(await withdrawB
 // Style photos (PHO-1: demo, sample images only). Upload body = the raw image bytes (JPEG / PNG / WebP, max 2 MB).
 // Who may upload is checked BEFORE the body is read; the raw parser is mounted for this route only.
 const photoAccess = async (req, res, next) => {
-  try { if (!req.ctx) throw unauthenticated(); req.photoAppt = await checkUpload(req.ctx, req, req.params.id); next(); }
+  try {
+    if (!req.ctx) throw unauthenticated();
+    const consent = req.query.consent;                                            // only "in_person" (or absent)
+    if (consent !== undefined && consent !== "in_person") throw fail("VALIDATION_FAILED", { fields: ["consent"], rule: "only in_person" });
+    req.photoAppt = await checkUpload(req.ctx, req, req.params.id, { inPerson: consent === "in_person" });
+    next();
+  }
   catch (e) { next(fromDb(e) ?? e); }
 };
 const rawImage = express.raw({ type: () => true, limit: PHOTO_MAX_BYTES });

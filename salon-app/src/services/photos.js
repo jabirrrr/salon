@@ -1,5 +1,7 @@
 // Style photos (decision PHO-1: demo version, SAMPLE IMAGES ONLY; Razeen must confirm before any real use).
 // UPLOAD: the stylist, on their OWN booking, once it has started (or is completed), only with photo consent.
+//   In-person consent (2026-11-24, Razeen to confirm in writing): ?consent=in_person on the upload records the
+//   customer's spoken OK on the customer (who + when, migration 006) together with the first photo, in one transaction.
 // VIEW: owner (all), branch manager (their branches), the stylist who took it; receptionists never.
 // WITHDRAW: the stylist who took it, the owner, the branch manager of that branch. Withdraw deletes the file.
 import { randomUUID } from "node:crypto";
@@ -19,8 +21,9 @@ const deny = async (ctx, req, code) => { await logDenied(ctx, req, code); throw 
 /**
  * Runs BEFORE the body is read: who may upload to this booking. Returns the booking row.
  * other salon / unknown 404; not my branch 403; not a stylist or not my booking 403; consent 403; too early 422.
+ * inPerson = the stylist marked "the customer agreed in person": then missing consent is recorded instead of refused.
  */
-export async function checkUpload(ctx, req, appointmentId) {
+export async function checkUpload(ctx, req, appointmentId, { inPerson = false } = {}) {
   if (ctx.role !== "stylist" || !ctx.staffId) return deny(ctx, req, 403);
   const a = (await pool.query(
     `SELECT a.*, c.photo_consent FROM appointments a JOIN customers c ON c.id = a.customer_id AND c.org_id = a.org_id
@@ -30,7 +33,8 @@ export async function checkUpload(ctx, req, appointmentId) {
   if (a.staff_id !== ctx.staffId) return deny(ctx, req, 403);
   if (a.status === "booked") { if (now() < a.start_at) throw fail("TOO_EARLY_FOR_PHOTO"); }
   else if (a.status !== "completed") throw fail("INVALID_STATE_TRANSITION");
-  if (!a.photo_consent) { await logDenied(ctx, req, 403); throw fail("PHOTO_CONSENT_REQUIRED"); }
+  if (!a.photo_consent && !inPerson) { await logDenied(ctx, req, 403); throw fail("PHOTO_CONSENT_REQUIRED"); }
+  a.recordConsent = !a.photo_consent;                          // saved with the photo, never on its own
   return a;
 }
 
@@ -50,10 +54,12 @@ export async function savePhoto(ctx, appt, contentType, body) {
   await storage.put(ctx.orgId, fileKey, clean);
   try {
     return await tx(async (c) => {
-      await c.query("SELECT 1 FROM appointments WHERE id=$1 AND org_id=$2 FOR UPDATE", [appt.id, ctx.orgId]);   // count safely
+      const { rows: [locked] } = await c.query(
+        "SELECT status FROM appointments WHERE id=$1 AND org_id=$2 FOR UPDATE", [appt.id, ctx.orgId]);   // count safely
       const { rows: [{ n }] } = await c.query(
         "SELECT count(*)::int AS n FROM style_photos WHERE org_id=$1 AND appointment_id=$2 AND withdrawn_at IS NULL", [ctx.orgId, appt.id]);
       if (n >= PHOTOS_PER_APPOINTMENT) throw fail("PHOTO_LIMIT_REACHED");
+      if (appt.recordConsent) await recordInPersonConsent(c, ctx, appt, locked.status);
       const { rows: [{ id }] } = await c.query(
         `INSERT INTO style_photos (org_id, branch_id, appointment_id, customer_id, staff_id, file_key, mime, bytes, created_by, created_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
@@ -64,6 +70,19 @@ export async function savePhoto(ctx, appt, contentType, body) {
     await storage.remove(ctx.orgId, fileKey);                   // nothing saved → no file left behind
     throw e;
   }
+}
+
+/** In-person consent: on the customer (who + when) and in the booking's history. No-op if consent already exists. */
+async function recordInPersonConsent(c, ctx, appt, status) {
+  const at = now();
+  const { rowCount } = await c.query(
+    `UPDATE customers SET photo_consent = true, photo_consent_at = $3, photo_consent_by = $4, photo_consent_via = 'in_person'
+      WHERE id = $1 AND org_id = $2 AND NOT photo_consent`, [appt.customer_id, ctx.orgId, at, ctx.membershipId]);
+  if (!rowCount) return;
+  await c.query(
+    `INSERT INTO appointment_events (org_id, appointment_id, seq, from_status, to_status, actor_membership_id, note, at)
+     VALUES ($1, $2, (SELECT coalesce(max(seq), 0) + 1 FROM appointment_events WHERE org_id = $1 AND appointment_id = $2), $3, $3, $4, $5, $6)`,
+    [ctx.orgId, appt.id, status, ctx.membershipId, `photo consent granted in person, recorded by ${ctx.staffId}`, at]);
 }
 
 /** Loads an ACTIVE photo the caller may see (VIEW rule); refusals are logged. */
