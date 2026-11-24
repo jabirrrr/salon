@@ -73,11 +73,11 @@ test("ADMIN: service validation (strict) and duplicate names -> 409 in our error
   assert.equal(made.status, 201); assert.deepEqual(Object.keys(made.body), ["id"]);
   for (const dupe of ["Hair spa", "hair SPA", "  Haircut  "]) {
     const r = await post(o, "/api/services", { ...ok, name: dupe });
-    assert.equal(r.status, 409, dupe); assert.equal(r.body.error, "DUPLICATE_SERVICE_NAME");
+    assert.equal(r.status, 409, dupe); assert.equal(r.body.error, "SERVICE_NAME_TAKEN");
     assert.ok(!/services_|constraint|unique|duplicate key/i.test(JSON.stringify(r.body)), JSON.stringify(r.body));
   }
   const rename = await put(o, "/api/services/colour", { name: "HAIRCUT" });
-  assert.equal(rename.status, 409); assert.equal(rename.body.error, "DUPLICATE_SERVICE_NAME");
+  assert.equal(rename.status, 409); assert.equal(rename.body.error, "SERVICE_NAME_TAKEN");
   assert.equal((await put(o, "/api/services/colour", { name: "Hair colour" })).status, 200);     // its own name is fine
   const x = (await signIn(EMAIL.XO)).agent;                                                       // names are per salon
   assert.equal((await post(x, "/api/services", { ...ok, name: "Hair spa" })).status, 201);
@@ -158,9 +158,11 @@ test("ADMIN: staff validation — strict body, 15-minute grid, end after start, 
     { shifts: [...ST1_WEEK, { branch_id: "central", weekday: 3, start: "08:00", end: "09:15", extra: 1 }] },
     { branch_ids: ["north"] },                                                                       // shifts left at central
   ];
+  const named = (body) => (JSON.stringify(body).includes("xmain") || JSON.stringify(body).includes("no-such-branch")) && body.branch_ids ? "UNKNOWN_BRANCH"
+    : body.shifts?.length === 2 ? "SHIFT_OVERLAP" : "VALIDATION_FAILED";
   for (const body of bad) {
     const r = await put(o, "/api/staff/ST1", body);
-    assert.equal(r.status, 400, JSON.stringify(body)); assert.equal(r.body.error, "VALIDATION_FAILED", JSON.stringify(body));
+    assert.equal(r.status, 400, JSON.stringify(body)); assert.equal(r.body.error, named(body), JSON.stringify(body));
   }
   // shifts only for stylists; the owner has every branch
   assert.equal((await put(o, "/api/staff/m-BM-Central", { shifts: [] })).status, 400);
@@ -216,6 +218,7 @@ test("ADMIN: changing shifts never cancels bookings; affected ones are counted a
   const r = await put(o, "/api/staff/ST1", { shifts: later });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.affected_bookings, [{ branch_id: "central", n: 2 }]);
+  assert.equal(r.body.affected_total, 2);
   const st = (await pool.query("SELECT status FROM appointments WHERE id = ANY($1)", [ids])).rows;
   assert.deepEqual(st, [{ status: "booked" }, { status: "booked" }]);                                  // nothing cancelled
   const na = ours(needsAction((await o.get("/api/bootstrap")).body, ["central"]));
@@ -223,7 +226,7 @@ test("ADMIN: changing shifts never cancels bookings; affected ones are counted a
   assert.equal(ours(needsAction((await rc.get("/api/bootstrap")).body, ["central"])).length, 2);      // the desk sees the same
   // back to the seed week: nothing affected any more
   const back = await put(o, "/api/staff/ST1", { shifts: ST1_WEEK });
-  assert.deepEqual(back.body.affected_bookings, []);
+  assert.deepEqual(back.body.affected_bookings, []); assert.equal(back.body.affected_total, 0);
   assert.deepEqual(ours(needsAction((await o.get("/api/bootstrap")).body, ["central"])), []);
   // moving ST2 off North: their future North bookings (if any) are reported per branch, never cancelled
   const n = await put(o, "/api/staff/ST2", { branch_ids: ["central"], shifts: [5, 6, 7].map((d) => ({ branch_id: "central", weekday: d, start: "10:00", end: "19:00" })) });
@@ -251,7 +254,7 @@ test("ADMIN: switching a person off ends their access at once (session and sign-
   assert.equal((await put(o, "/api/staff/ST3", { active: true })).status, 200);
   assert.equal((await signIn(ST3)).res.status, 200);
   const self = await put(o, "/api/staff/m-O1", { active: false });
-  assert.equal(self.status, 422); assert.equal(self.body.error, "CANNOT_DEACTIVATE_SELF");
+  assert.equal(self.status, 422); assert.equal(self.body.error, "CANNOT_SWITCH_OFF_SELF");
   assert.equal((await o.get("/api/bootstrap")).status, 200);
   const trail = (await o.get("/api/changes?entity=staff&id=ST3")).body;
   assert.deepEqual(trail.map((t) => [t.field, t.old, t.new]), [["active", false, true], ["active", true, false]]);

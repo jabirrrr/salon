@@ -33,7 +33,7 @@ const editServiceSchema = z.object({
 }).strict().refine((b) => Object.keys(b).length > 0, "send at least one field");
 const SERVICE_COLUMNS = ["name", "duration_minutes", "buffer_minutes", "price", "bookable_on_whatsapp", "active"];
 
-/** 23505 on either services name index -> DUPLICATE_SERVICE_NAME (our shape, no constraint names). */
+/** 23505 on either services name index -> SERVICE_NAME_TAKEN (our shape, no constraint names). */
 const dupName = (e) => e?.code === "23505" && ["services_org_id_name_key", "services_org_lower_name"].includes(e.constraint);
 
 async function nameTaken(c, orgId, svcName, exceptId = null) {
@@ -50,7 +50,7 @@ export async function createService(ctx, req, body) {
   const b = parse(createServiceSchema, body);
   try {
     return await tx(async (c) => {
-      if (await nameTaken(c, ctx.orgId, b.name)) throw fail("DUPLICATE_SERVICE_NAME");
+      if (await nameTaken(c, ctx.orgId, b.name)) throw fail("SERVICE_NAME_TAKEN");
       const wa = b.bookable_on_whatsapp ?? true;
       const { rows: [{ id }] } = await c.query(
         `INSERT INTO services (org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active)
@@ -60,7 +60,7 @@ export async function createService(ctx, req, body) {
         { name: b.name, duration_minutes: b.duration_minutes, buffer_minutes: b.buffer_minutes, price: b.price, bookable_on_whatsapp: wa, active: true });
       return { id };
     });
-  } catch (e) { if (dupName(e)) throw fail("DUPLICATE_SERVICE_NAME"); throw e; }
+  } catch (e) { if (dupName(e)) throw fail("SERVICE_NAME_TAKEN"); throw e; }
 }
 
 /** PUT /api/services/:id -> 200 { ok: true, service } — any of the fields; existing bookings never change. */
@@ -71,7 +71,7 @@ export async function editService(ctx, req, id, body) {
     return await tx(async (c) => {
       const old = (await c.query("SELECT * FROM services WHERE id=$1 AND org_id=$2 FOR UPDATE", [id, ctx.orgId])).rows[0];
       if (!old) { await logDenied(ctx, req, 404); throw notFound(); }
-      if (b.name !== undefined && await nameTaken(c, ctx.orgId, b.name, id)) throw fail("DUPLICATE_SERVICE_NAME");
+      if (b.name !== undefined && await nameTaken(c, ctx.orgId, b.name, id)) throw fail("SERVICE_NAME_TAKEN");
       const changed = SERVICE_COLUMNS.filter((k) => b[k] !== undefined && b[k] !== old[k]);
       if (changed.length) {
         await c.query(`UPDATE services SET ${changed.map((k, i) => `${k}=$${i + 3}`).join(", ")} WHERE id=$1 AND org_id=$2`,
@@ -81,7 +81,7 @@ export async function editService(ctx, req, id, body) {
       const s = (await c.query("SELECT * FROM services WHERE id=$1 AND org_id=$2", [id, ctx.orgId])).rows[0];
       return { ok: true, service: serviceOut(s) };
     });
-  } catch (e) { if (dupName(e)) throw fail("DUPLICATE_SERVICE_NAME"); throw e; }
+  } catch (e) { if (dupName(e)) throw fail("SERVICE_NAME_TAKEN"); throw e; }
 }
 
 // ---------- Staff ----------
@@ -119,7 +119,7 @@ async function outsideShifts(c, orgId, staffId) {
 
 /**
  * PUT /api/staff/:id — :id is the stylist id (staff.id) or, for people without a staff row, the membership id.
- * -> 200 { ok: true, staff: { id, role, active, branch_ids, shifts }, affected_bookings: [{ branch_id, n }] }
+ * -> 200 { ok: true, staff: { id, role, active, branch_ids, shifts }, affected_bookings: [{ branch_id, n }], affected_total }
  * affected_bookings = this stylist's future 'booked' bookings that are not inside one of their shifts at that branch
  * after the change (they show in Needs action as "not on shift"). Nothing is ever cancelled.
  */
@@ -143,7 +143,7 @@ export async function editStaff(ctx, req, id, body) {
 
     // --- active
     if (b.active === false && p.active) {
-      if (p.membership_id === ctx.membershipId) throw fail("CANNOT_DEACTIVATE_SELF");
+      if (p.membership_id === ctx.membershipId) throw fail("CANNOT_SWITCH_OFF_SELF");
       if (p.role === "owner") {
         const owners = (await c.query("SELECT id, active FROM memberships WHERE org_id=$1 AND role='owner'", [ctx.orgId])).rows;   // locked above
         if (!owners.some((o) => o.active && o.id !== p.membership_id)) throw fail("LAST_ACTIVE_OWNER");
@@ -157,7 +157,7 @@ export async function editStaff(ctx, req, id, body) {
       const wanted = [...new Set(b.branch_ids)].sort();
       if (wanted.length !== b.branch_ids.length) throw fail("VALIDATION_FAILED", { fields: ["branch_ids"], rule: "listed twice" });
       const known = (await c.query("SELECT id FROM branches WHERE org_id=$1 AND archived_at IS NULL AND id = ANY($2)", [ctx.orgId, wanted])).rows;
-      if (known.length !== wanted.length) throw fail("VALIDATION_FAILED", { fields: ["branch_ids"], rule: "unknown branch" });
+      if (known.length !== wanted.length) throw fail("UNKNOWN_BRANCH", { fields: ["branch_ids"] });
       branches = wanted;
     }
 
@@ -172,7 +172,7 @@ export async function editStaff(ctx, req, id, body) {
         if (toMin(s.end) <= toMin(s.start)) bad("end must be after start");
         if (!branches.includes(s.branch_id)) bad("branch is not one of this person's branches");
         b.shifts.slice(0, i).forEach((o) => {
-          if (o.weekday === s.weekday && toMin(s.start) < toMin(o.end) && toMin(o.start) < toMin(s.end)) bad("overlaps another shift that day");
+          if (o.weekday === s.weekday && toMin(s.start) < toMin(o.end) && toMin(o.start) < toMin(s.end)) throw fail("SHIFT_OVERLAP", { fields: [`shifts.${i}`] });
         });
       });
     } else if (b.branch_ids !== undefined && shifts.some((s) => !branches.includes(s.branch_id))) {
@@ -199,11 +199,13 @@ export async function editStaff(ctx, req, id, body) {
       await audit(c, ctx, "staff", who, "shifts", oldShifts, shifts);
     }
 
+    const affected = p.staff_id ? await outsideShifts(c, ctx.orgId, p.staff_id) : [];
     return {
       ok: true,
       staff: { id: who, role: p.role, active: b.active ?? p.active, branch_ids: p.role === "owner" ? "all" : branches,
         shifts: p.staff_id ? await shiftsOf(c, ctx.orgId, p.staff_id) : [] },
-      affected_bookings: p.staff_id ? await outsideShifts(c, ctx.orgId, p.staff_id) : [],
+      affected_bookings: affected,
+      affected_total: affected.reduce((n, x) => n + x.n, 0),
     };
   });
 }
