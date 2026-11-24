@@ -161,6 +161,10 @@ check("Dashboard table tabs: upcoming W02,B01,B02,E03; today A15,A12,A16; cancel
   same(D.bookingRows(dbN, ALL, NOWC, "upcoming").map((x) => x.id), ["W02", "B01", "B02", "E03"])
   && same(D.bookingRows(dbN, ALL, NOWC, "today").map((x) => x.id), ["A15", "A12", "A16"])
   && D.bookingRows(dbN, ALL, NOWC, "cancelled").every((x, i, a) => x.state === "cancelled" && x.date >= "2026-11-23" && (i === 0 || `${a[i - 1].date}${a[i - 1].start}` >= `${x.date}${x.start}`)));
+const by = D.last7ByState(dbN, ALL, NOWC);
+check("Dashboard graph: per-day split by state; completed + booked equals the 7-day booking count; ends on the clock date",
+  by.length === 7 && by[6].date === NOWC.date && same(by.map((d) => d.completed + d.booked), D.last7Days(dbN, ALL, NOWC).map((d) => d.count))
+  && by[6].completed === 2 && by[6].booked === 1);
 check("Dashboard: no 'revenue' in any label or on the page; booked value says 'not collected'",
   !JSON.stringify(D.LABELS).toLowerCase().includes("revenue") && !src("pages/Dashboard.jsx").toLowerCase().includes("revenue")
   && D.LABELS.bookedValue === "Booked value (not collected)");

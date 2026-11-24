@@ -128,3 +128,14 @@ export function bookingRows(db, branchIds, now, tab) {
   }
   return nextUp(db, branchIds, now, 10);
 }
+
+/** Chart series: per day for the 7 days ending on the clock date, how many bookings ended in each state. */
+export const CHART_STATES = ["completed", "booked", "cancelled", "no_show"];
+export function last7ByState(db, branchIds, now) {
+  const rows = db.appointments.filter(inBranches(branchIds));
+  return [6, 5, 4, 3, 2, 1, 0].map((back) => {
+    const date = addDays(now.date, -back);
+    const day = rows.filter((x) => x.date === date);
+    return Object.fromEntries([["date", date], ...CHART_STATES.map((s) => [s, day.filter((x) => x.state === s).length])]);
+  });
+}

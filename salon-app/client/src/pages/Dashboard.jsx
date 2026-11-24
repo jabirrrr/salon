@@ -7,7 +7,8 @@ import Shell from "../components/Shell.jsx";
 import AppointmentPanel from "../components/AppointmentPanel.jsx";
 import { useStore } from "../store.jsx";
 import { endOf, needsAction } from "../lib/rules.js";
-import { bookingRows, branchToday, breaksToday, LABELS, last7Days, staffNow, todayCounts } from "../lib/dashboard.js";
+import { bookingRows, branchToday, breaksToday, LABELS, last7ByState, staffNow, todayCounts } from "../lib/dashboard.js";
+import WeekChart from "../components/WeekChart.jsx";
 import { fmtDate, fmtDateLong, rupees } from "../lib/time.js";
 import { Avatar, Empty, StatePill } from "../components/ui.jsx";
 
@@ -37,7 +38,7 @@ export default function Dashboard() {
   const rows = bookingRows(db, tableIds, now, tab);
   const na = needsAction(db, ids);
   const breaks = breaksToday(db, ids, now);
-  const days = last7Days(db, ids, now);
+  const days = last7ByState(db, ids, now);
   const who = user.role === "owner" ? "All branches" : myBranches.map((b) => b.name).join(", ");
   const name = (id) => db.branches.find((b) => b.id === id)?.name ?? id;
   const svc = (id) => db.services.find((s) => s.id === id)?.name ?? "";
@@ -157,6 +158,13 @@ export default function Dashboard() {
         )}
       </section>
 
+      {/* Graph: bookings per day, by what happened to them */}
+      <section className="card mt-5 p-4 md:p-5">
+        <h2 className="font-semibold">Bookings, last 7 days</h2>
+        <p className="mb-3 text-xs text-muted">Counted by appointment date, ending today. Moved bookings are counted once, at their new time.</p>
+        <WeekChart days={days} />
+      </section>
+
       {/* Branches today */}
       <section className="card mt-5 p-4 md:p-5">
         <div className="mb-3 flex items-center justify-between">
@@ -204,8 +212,8 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* Needs action · breaks · last 7 days */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+      {/* Needs action · breaks */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <section className="card min-w-0 p-4">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-semibold">Needs action</h2>
@@ -240,10 +248,6 @@ export default function Dashboard() {
           ) : <p className="text-sm text-muted">No breaks reported today.</p>}
         </section>
 
-        <section className="card min-w-0 p-4">
-          <h2 className="mb-3 font-semibold">Last 7 days</h2>
-          <Bars days={days} />
-        </section>
       </div>
 
       {open && <AppointmentPanel key={open} apptId={open} onClose={() => setOpen(null)} onOpen={setOpen} />}
@@ -273,27 +277,5 @@ function Tile({ icon: Icon, tone, value, label, sub, to }) {
         See details <ArrowRight size={14} />
       </Link>
     </div>
-  );
-}
-
-/** Bookings per day (booked + completed). Plain CSS bars with text labels for screen readers. */
-function Bars({ days }) {
-  const max = Math.max(1, ...days.map((d) => d.count));
-  const total = days.reduce((s, d) => s + d.count, 0);
-  return (
-    <figure>
-      <div role="list" aria-label={`Bookings per day, last 7 days: ${total} in total`} className="flex h-28 items-end gap-2">
-        {days.map((d) => (
-          <div key={d.date} role="listitem" aria-label={`${fmtDate(d.date)}: ${d.count} booking${d.count === 1 ? "" : "s"}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-            <span className="text-[11px] font-medium" aria-hidden="true">{d.count}</span>
-            <div className="w-full rounded-t-lg bg-ink" style={{ height: `${(d.count / max) * 100}%`, minHeight: d.count ? 4 : 2, opacity: d.count ? 0.85 : 0.15 }} />
-          </div>
-        ))}
-      </div>
-      <div className="mt-1 flex gap-2" aria-hidden="true">
-        {days.map((d) => <span key={d.date} className="min-w-0 flex-1 truncate text-center text-[10px] text-muted">{fmtDate(d.date).slice(0, 3)}</span>)}
-      </div>
-      <figcaption className="mt-2 text-[11px] text-muted">Booked + completed, by appointment date.</figcaption>
-    </figure>
   );
 }
