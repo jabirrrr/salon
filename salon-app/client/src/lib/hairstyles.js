@@ -1,23 +1,19 @@
 // Hairstyle templates for the stylist's style note (decision TPL-1, 2026-11-24).
-// DRAFT starter list written by the AI assistant: generic style names only. Mohamed and Razeen should edit it
-// (add, remove, reword) before real use. Notes must describe the STYLE only: never a customer's name, face or
-// anything personal (same rule as photos).
-// A template's `text` is what gets written into the note when the stylist picks it. The server keeps notes to 500 characters.
+// The list below is the one the developer (Mohamed) supplied on 2026-11-24: 3 categories, 31 service names.
+// It still needs Razeen's OK. Notes must describe the STYLE only: never a customer's name, face or anything
+// personal (same rule as photos).
+// Picking a template writes its name into the note. The server keeps notes to 500 characters.
 export const NOTE_MAX = 500;
 
-export const HAIRSTYLE_TEMPLATES = [
-  { id: "layers", label: "Layered cut", text: "Layered cut" },
-  { id: "bob", label: "Bob", text: "Bob cut" },
-  { id: "trim", label: "Trim only", text: "Trim only, keep the length" },
-  { id: "fade", label: "Fade", text: "Fade on the sides" },
-  { id: "crop", label: "Short crop", text: "Short crop" },
-  { id: "fringe", label: "Fringe / bangs", text: "Fringe (bangs)" },
-  { id: "balayage", label: "Balayage", text: "Balayage colour" },
-  { id: "highlights", label: "Highlights", text: "Highlights" },
-  { id: "rootcolour", label: "Root colour", text: "Root colour touch-up" },
-  { id: "straight", label: "Smooth / straight", text: "Smooth, straight finish" },
-  { id: "curls", label: "Curls / waves", text: "Curls / waves finish" },
-  { id: "updo", label: "Updo", text: "Updo" },
+const group = (category, names) => ({
+  category,
+  items: names.map((name) => ({ id: `${category}-${name}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label: name, text: name })),
+});
+
+export const HAIRSTYLE_GROUPS = [
+  group("Haircuts", ["Basic haircut", "Layer cut", "Step cut", "U-cut", "V-cut", "Bob cut", "Pixie cut", "Feather cut", "Blunt cut", "Fringe or bangs cut", "Trim", "Kids’ haircut"]),
+  group("Men’s haircuts", ["Classic haircut", "Fade haircut", "Taper fade", "Crew cut", "Undercut", "Textured crop", "Pompadour", "Buzz cut", "Haircut with styling"]),
+  group("Hair styling", ["Blow-dry", "Straightening with iron", "Curling with iron", "Waves", "Updo", "Bun", "Braids", "Ponytail", "Bridal hairstyle", "Party hairstyle"]),
 ];
 
 const SEP = "; ";

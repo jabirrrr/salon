@@ -4,7 +4,7 @@ import { useStore } from "../../store.jsx";
 import { endOf, ACTIVE, absenceOn, canStylistComplete } from "../../lib/rules.js";
 import BreaksCard from "./BreaksCard.jsx";
 import BookingPhotos from "./BookingPhotos.jsx";
-import { HAIRSTYLE_TEMPLATES, NOTE_MAX, hasTemplate, toggleTemplate } from "../../lib/hairstyles.js";
+import { HAIRSTYLE_GROUPS, NOTE_MAX, hasTemplate, toggleTemplate } from "../../lib/hairstyles.js";
 import { addDays, fmtDate, mondayOf, toMin } from "../../lib/time.js";
 import { Avatar, Button, inputCls, StatePill, TimeFormatToggle } from "../../components/ui.jsx";
 
@@ -97,16 +97,23 @@ export default function MySchedule() {
                     </div>
                     {editing === c.id ? (
                       <div className="mt-2 space-y-2">
-                        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Hairstyle templates">
-                          {HAIRSTYLE_TEMPLATES.map((tp) => {
-                            const on = hasTemplate(draft, tp);
-                            return (
-                              <button key={tp.id} type="button" aria-pressed={on} onClick={() => setDraft(toggleTemplate(draft, tp))}
-                                className={`focus-ring rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${on ? "border-ink bg-ink text-white" : "border-line bg-white hover:bg-panel"}`}>
-                                {tp.label}
-                              </button>
-                            );
-                          })}
+                        <div className="scroll-thin max-h-56 space-y-2 overflow-y-auto pr-1" role="group" aria-label="Hairstyle templates">
+                          {HAIRSTYLE_GROUPS.map((g) => (
+                            <div key={g.category}>
+                              <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-muted">{g.category}</div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {g.items.map((tp) => {
+                                  const on = hasTemplate(draft, tp);
+                                  return (
+                                    <button key={tp.id} type="button" aria-pressed={on} onClick={() => setDraft(toggleTemplate(draft, tp))}
+                                      className={`focus-ring rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${on ? "border-ink bg-ink text-white" : "border-line bg-white hover:bg-panel"}`}>
+                                      {tp.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                         <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} maxLength={NOTE_MAX} placeholder="Pick templates above, then add your own details. Style only: no names." className={inputCls} />
                         <div className="flex justify-end gap-2">
