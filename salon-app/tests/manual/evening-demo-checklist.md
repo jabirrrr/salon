@@ -149,4 +149,20 @@ Added 2026-11-24. **Start with a fresh seed** (stop the server, `npm run reset`,
 | 11.10 | As O1, phone view 375 px (F12 → device toolbar) | Dashboard readable, no sideways scrolling | | |
 | 11.11 | Switch **12 h** then **24 h** | Every time on the Dashboard changes format (e.g. 5:00 PM ↔ 17:00) | | |
 
+## 12. Stylist photos — SAMPLE IMAGES ONLY (decision PHO-1, CH-020, `project-docs/photos-safety.md`)
+Added 2026-11-24. **Use only sample images: an illustration or a picture with no person in it. Never a photo of a real person or a face.** Prepare three files first: a small sample image (JPEG, PNG or WebP, under 2 MB), a sample image **over 2 MB**, and a file that is not an image (for example a `.txt` file). Demo clock: **Sun 29 Nov 2026, 18:00**. In the seed only **Karthik (C3)** has photo consent; Asha (C1) and Ravi (C2) do not.
+
+| # | Step | Expected | Actual | Result |
+|---|---|---|---|---|
+| 12.1 | Sign in as **ST1**, open **A15** (Central, Sun 29 Nov 10:00, Karthik, completed) | An "Add photo" option is offered (customer has consent; booking is completed) | | |
+| 12.2 | Add the small **sample image** | Saved; a thumbnail appears on the booking | | |
+| 12.3 | **Remove / withdraw** the photo | Thumbnail disappears. Write down what the screen says (hidden or deleted) — PRD BR-078 expects hidden and kept | | |
+| 12.4 | Open **A01** (Central, Tue 24 Nov 11:00, Asha, completed) | Shows **"No photo consent"**; no way to upload | | |
+| 12.5 | On A15, try the **non-image file** | Refused with plain words (only JPEG, PNG or WebP); nothing saved | | |
+| 12.6 | On A15, try the **over-2 MB** sample image | Refused with plain words (2 MB limit); nothing saved | | |
+| 12.7 | On A15, add the small sample image again (so one photo exists). Sign in as **O1**, open the **Dashboard** | A **"Recent styles"** strip shows the photo | | |
+| 12.8 | Sign in as **BM-Central**, open the Dashboard | "Recent styles" shows the Central photo | | |
+| 12.9 | As O1, open the photo in its own tab and copy its address (`…/api/photos/<id>`). Sign in as **R-Central**: look at A15, the Dashboard and Customers; then paste the photo address in the address bar | No photo anywhere for the receptionist; the pasted address is refused (403 or not found), the image does not open | | |
+| 12.10 | In a terminal at the project folder run `git status` | Nothing listed under `salon-app/uploads/` (photo files are git-ignored) | | |
+
 **Not covered tonight (cut by SCH-1):** WhatsApp door, online deploy, feedback/ratings/photos, staff and service editing, "tomorrow" suggestions.
