@@ -77,8 +77,8 @@ export default function WeekChart({ days }) {
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label={`Bookings per day, last 7 days, ${sum} in total. Use "Show as table" for the numbers.`}>
             {ticks.map((v) => (
               <g key={v}>
-                <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="#eceef6" strokeWidth="1" />
-                <text x={PAD.l - 6} y={y(v) + 3.5} textAnchor="end" fontSize="10" fill="#8b8da6">{v}</text>
+                <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="#eedcc0" strokeWidth="1" />
+                <text x={PAD.l - 6} y={y(v) + 3.5} textAnchor="end" fontSize="10" fill="#6f5444">{v}</text>
               </g>
             ))}
             {days.map((d, i) => {
@@ -101,8 +101,8 @@ export default function WeekChart({ days }) {
                     ) : <rect key={k} x={x} y={y0 - h} width={barW} height={h} fill={SERIES[k].color} />;
                   })}
                   </g>
-                  {t > 0 && <text className="bar-label" style={{ animationDelay: `${i * 70 + 380}ms` }} x={cx} y={y(t) - 5} textAnchor="middle" fontSize="11" fontWeight="600" fill="#16162e">{t}</text>}
-                  <text x={cx} y={H - 8} textAnchor="middle" fontSize="10.5" fill={hover === i ? "#16162e" : "#8b8da6"}>{fmtDate(d.date).slice(0, 3)}</text>
+                  {t > 0 && <text className="bar-label" style={{ animationDelay: `${i * 70 + 380}ms` }} x={cx} y={y(t) - 5} textAnchor="middle" fontSize="11" fontWeight="600" fill="#2b1810">{t}</text>}
+                  <text x={cx} y={H - 8} textAnchor="middle" fontSize="10.5" fill={hover === i ? "#2b1810" : "#6f5444"}>{fmtDate(d.date).slice(0, 3)}</text>
                   {/* hit target: the whole column, bigger than the bar */}
                   <rect x={PAD.l + colW * i} y={PAD.t} width={colW} height={plotH + PAD.b} fill="transparent" tabIndex={0}
                     aria-label={`${fmtDate(d.date)}: ${t} bookings — ${CHART_STATES.map((k) => `${d[k]} ${SERIES[k].label.toLowerCase()}`).join(", ")}`}
@@ -111,7 +111,7 @@ export default function WeekChart({ days }) {
                 </g>
               );
             })}
-            {hover != null && <rect x={PAD.l + colW * hover + 2} y={PAD.t} width={colW - 4} height={plotH} fill="#16162e" opacity="0.04" pointerEvents="none" rx="8" />}
+            {hover != null && <rect x={PAD.l + colW * hover + 2} y={PAD.t} width={colW - 4} height={plotH} fill="#2b1810" opacity="0.04" pointerEvents="none" rx="8" />}
           </svg>
           {hover != null && (
             <div role="status" className="pointer-events-none absolute top-0 z-10 w-40 rounded-xl bg-white p-2.5 text-xs shadow-lg ring-1 ring-line"

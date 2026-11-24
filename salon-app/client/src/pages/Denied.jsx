@@ -16,7 +16,7 @@ export default function Denied({ noBranch }) {
         <p className="mt-2 text-sm text-muted">Ask the owner if you need it. This refusal is logged.</p>
         <p className="mt-1 font-mono text-[10px] text-muted">403 · signed in as {user.id}</p>
         <div className="mt-6 flex justify-center gap-2">
-          {!noBranch && <Link to={user.role === "stylist" ? "/me" : "/day"} className="focus-ring rounded-full bg-ink px-4 py-2 text-sm font-medium text-white">{user.role === "stylist" ? "Back to my schedule" : "Back to day view"}</Link>}
+          {!noBranch && <Link to={user.role === "stylist" ? "/me" : "/day"} className="focus-ring rounded-full bg-brand px-4 py-2 text-sm font-medium text-white">{user.role === "stylist" ? "Back to my schedule" : "Back to day view"}</Link>}
           <Button variant="soft" icon={LogOut} onClick={api.logout}>Sign out</Button>
         </div>
       </div>

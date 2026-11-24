@@ -24,7 +24,7 @@ export const NAV = [
 
 function Logo() {
   return (
-    <div className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-[#2f7bf5] to-[#8b5cf6] text-white shadow-md" title="Salon Desk">
+    <div className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-[#884a39] to-[#c38154] text-white shadow-md" title="Salon Desk">
       <Sparkles size={18} />
     </div>
   );
@@ -65,7 +65,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
               }
             >
               <n.icon size={17} strokeWidth={1.8} />
-              {n.badge && naCount > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#f2508f] px-1 text-[9px] font-semibold text-white">{naCount}</span>}
+              {n.badge && naCount > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#d4572f] px-1 text-[9px] font-semibold text-white">{naCount}</span>}
             </NavLink>
           ))}
         </nav>
@@ -117,7 +117,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
               <>
                 <span className={`grid h-8 w-8 place-items-center rounded-full ${isActive ? "bg-ink text-white" : ""}`}><n.icon size={16} /></span>
                 {n.label.split(" ")[0]}
-                {n.badge && naCount > 0 && <span className="absolute right-2 top-0 h-2 w-2 rounded-full bg-[#f2508f]" />}
+                {n.badge && naCount > 0 && <span className="absolute right-2 top-0 h-2 w-2 rounded-full bg-[#d4572f]" />}
               </>
             )}
           </NavLink>

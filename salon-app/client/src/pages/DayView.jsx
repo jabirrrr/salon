@@ -118,7 +118,7 @@ export default function DayView() {
                           key={b.id}
                           onClick={() => api.notify(`${st} is on a break then`, "error")}
                           title={`Break · ${st}`}
-                          className="absolute inset-x-1.5 grid place-items-center overflow-hidden rounded-2xl bg-[#e4e5ee] text-[11px] font-medium text-[#5b5d78]"
+                          className="absolute inset-x-1.5 grid place-items-center overflow-hidden rounded-2xl bg-[#ecdcc2] text-[11px] font-medium text-[#6f5444]"
                           style={{ top: (toMin(b.start) - open0) * PX + 2, height: Math.max(b.minutes * PX - 4, 18) }}
                         >
                           Break · {st}
@@ -151,8 +151,8 @@ export default function DayView() {
                       })}
                       {nowLine != null && (
                         <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: nowLine }}>
-                          <span className="h-2 w-2 rounded-full bg-[#f2508f]" />
-                          <span className="h-px flex-1 bg-[#f2508f]" />
+                          <span className="h-2 w-2 rounded-full bg-[#d4572f]" />
+                          <span className="h-px flex-1 bg-[#d4572f]" />
                         </div>
                       )}
                     </div>
@@ -187,7 +187,7 @@ export default function DayView() {
                 <div key={st} className="card space-y-2 p-3">
                   <div className="label px-1">{absence ? `Absent (${absence.reason})` : `On shift ${t(shift.start)}–${t(shift.end)}`}</div>
                   {breaksOn(db, st, date).map((b) => (
-                    <div key={b.id} className="flex items-center gap-3 rounded-2xl bg-[#e4e5ee] p-3 text-[#5b5d78]">
+                    <div key={b.id} className="flex items-center gap-3 rounded-2xl bg-[#ecdcc2] p-3 text-[#6f5444]">
                       <div className="w-16 text-xs font-semibold">{t(b.start)}<div className="font-normal">{t(breakEnd(b))}</div></div>
                       <div className="text-sm font-medium">Break · {st}</div>
                     </div>
@@ -226,7 +226,7 @@ export default function DayView() {
 function Shade({ top, h, label }) {
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 grid place-items-center rounded-2xl bg-[repeating-linear-gradient(135deg,#eef0f8_0,#eef0f8_6px,#f7f8fd_6px,#f7f8fd_12px)] text-[10px] text-muted"
+      className="pointer-events-none absolute inset-x-0 grid place-items-center rounded-2xl bg-[repeating-linear-gradient(135deg,#f3e6cf_0,#f3e6cf_6px,#f7f8fd_6px,#f7f8fd_12px)] text-[10px] text-muted"
       style={{ top, height: h }}
     >
       {h > 24 && label}

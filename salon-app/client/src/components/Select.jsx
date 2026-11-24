@@ -7,7 +7,7 @@ import { Check, ChevronDown } from "lucide-react";
 // Keyboard: Enter / Space / Arrow keys open it; arrows, Home, End move; Enter picks; Escape or Tab closes; typing jumps.
 // The list is drawn on <body> so a modal's scroll area never clips it, and it flips above when there is no room below.
 // variant "field" = form box (default), "pill" = small rounded filter in a header.
-const FIELD = "focus-ring flex w-full items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3.5 py-2.5 text-left text-sm transition hover:bg-[#eceefa] data-[open=true]:border-accent data-[open=true]:bg-white";
+const FIELD = "focus-ring flex w-full items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3.5 py-2.5 text-left text-sm transition hover:bg-[#f3e6cf] data-[open=true]:border-accent data-[open=true]:bg-white";
 const PILL = "focus-ring inline-flex items-center gap-2 rounded-full bg-white py-2 pl-4 pr-3 text-sm font-medium shadow-sm transition hover:bg-panel";
 const MAX_LIST = 264;
 
@@ -124,7 +124,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
           role="listbox"
           onMouseDown={(e) => e.preventDefault()}   // keep focus on the box
           style={{ position: "fixed", left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: pos.width, maxHeight: pos.maxHeight }}
-          className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-2xl bg-white p-1.5 shadow-[0_12px_32px_-8px_rgb(40_50_110/.3)] ring-1 ring-line"
+          className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-2xl bg-white p-1.5 shadow-[0_12px_32px_-8px_rgb(120_70_40/.3)] ring-1 ring-line"
         >
           {opts.map((o, i) => (
             <li

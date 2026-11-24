@@ -74,7 +74,7 @@ export default function Summary() {
                 </div>
                 <div>
                   <div className="label">Rating (internal)</div>
-                  <div className="flex items-center gap-1 font-semibold">{s.ratingAvg ? <><Star size={14} className="fill-[#f5b524] text-[#f5b524]" />{s.ratingAvg.toFixed(1)} <span className="text-xs font-normal text-muted">from {s.ratingCount}</span></> : <span className="text-sm font-normal text-muted">None</span>}</div>
+                  <div className="flex items-center gap-1 font-semibold">{s.ratingAvg ? <><Star size={14} className="fill-[#ffc26f] text-[#ffc26f]" />{s.ratingAvg.toFixed(1)} <span className="text-xs font-normal text-muted">from {s.ratingCount}</span></> : <span className="text-sm font-normal text-muted">None</span>}</div>
                 </div>
               </div>
             </section>
@@ -91,7 +91,7 @@ export default function Summary() {
             {list.rows.map((x) => {
               const c = db.customers.find((k) => k.id === x.customer);
               return (
-                <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-2.5 text-left hover:bg-[#e9ebf8]">
+                <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-2.5 text-left hover:bg-[#f1e2c8]">
                   <Avatar name={c.name} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium">{c.name} <span className="font-mono text-[10px] text-muted">{x.id}</span></div>

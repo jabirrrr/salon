@@ -9,7 +9,7 @@ import { absenceOn, shiftOn, ACTIVE, breakEnd, breakMinutesOn, breaksOn, BREAK_L
 import { dayName, mondayOf, addDays, stamp } from "../lib/time.js";
 import { Avatar, Stat, Tabs, Empty } from "../components/ui.jsx";
 
-const DOT = { north: "bg-[#6c8cff]", central: "bg-[#f2508f]", south: "bg-[#2fbf86]", east: "bg-[#a970ff]", west: "bg-[#ff8a4c]", xmain: "bg-[#f5a524]" };
+const DOT = { north: "bg-[#c38154]", central: "bg-[#d4572f]", south: "bg-[#2fbf86]", east: "bg-[#a970ff]", west: "bg-[#ff8a4c]", xmain: "bg-[#ffc26f]" };
 
 // Stylists board — the reference's card grid, one card per stylist the user may see.
 export default function Stylists() {
@@ -67,7 +67,7 @@ export default function Stylists() {
               <div className="flex gap-4">
                 <div className="relative">
                   <Avatar name={s.id} size="lg" />
-                  {upcoming.length > 0 && <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-[#f2508f] ring-2 ring-white" title="Has upcoming bookings" />}
+                  {upcoming.length > 0 && <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-[#d4572f] ring-2 ring-white" title="Has upcoming bookings" />}
                 </div>
                 <div className="min-w-0 flex-1 pr-6">
                   <div className="text-lg font-semibold leading-tight">{s.id}</div>

@@ -25,7 +25,7 @@ export default function Hours() {
             {[1, 2, 3, 4, 5, 6, 7].map((d) => {
               const h = br.hours[d];
               return (
-                <div key={d} className={`rounded-2xl px-1 py-2.5 ${h ? "bg-panel" : "bg-[repeating-linear-gradient(135deg,#eef0f8_0,#eef0f8_6px,#f7f8fd_6px,#f7f8fd_12px)]"}`}>
+                <div key={d} className={`rounded-2xl px-1 py-2.5 ${h ? "bg-panel" : "bg-[repeating-linear-gradient(135deg,#f3e6cf_0,#f3e6cf_6px,#f7f8fd_6px,#f7f8fd_12px)]"}`}>
                   <div className="text-xs font-semibold">{dayName(d)}</div>
                   <div className="mt-1 text-[10px] leading-tight text-muted">{h ? <>{t(h.open)}<br />{t(h.close)}</> : "Closed"}</div>
                 </div>

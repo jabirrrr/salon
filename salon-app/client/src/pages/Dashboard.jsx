@@ -65,7 +65,7 @@ export default function Dashboard() {
           <CalendarCheck2 size={13} /> Last updated: {fmtDate(now.date)}, {t(now.time)}
           <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} />
         </button>
-        <Link to="/summary" className="focus-ring ml-auto inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-[#2a2a4a]">
+        <Link to="/summary" className="focus-ring ml-auto inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-xs font-medium text-white hover:bg-[#6f3b2e]">
           <BarChart3 size={14} /> Weekly report
         </Link>
       </div>
@@ -153,7 +153,7 @@ export default function Dashboard() {
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
                   {c.stylists.length ? c.stylists.map((s) => (
-                    <span key={s.st} className={`rounded-full px-2 py-0.5 ${s.status === "working" ? "bg-[#e8f8ef] text-[#1d6f4d]" : s.status === "break" ? "bg-[#e4e5ee] text-[#5b5d78]" : s.status === "absent" ? "bg-[#fff1f2] text-[#a1203a]" : "bg-white text-muted"}`}>
+                    <span key={s.st} className={`rounded-full px-2 py-0.5 ${s.status === "working" ? "bg-[#e8f8ef] text-[#1d6f4d]" : s.status === "break" ? "bg-[#ecdcc2] text-[#6f5444]" : s.status === "absent" ? "bg-[#fff1f2] text-[#a1203a]" : "bg-white text-muted"}`}>
                       {s.st}{s.status === "break" ? ` · break until ${t(s.breakUntil)}` : s.status === "absent" ? " · absent" : s.status === "off" ? " · off now" : ""}
                     </span>
                   )) : <span className="text-muted">Nobody on shift today.</span>}
@@ -335,7 +335,7 @@ export default function Dashboard() {
 
 const STATUS_TONE = {
   working: "bg-[#e8f8ef] text-[#1d6f4d]",
-  break: "bg-[#e4e5ee] text-[#5b5d78]",
+  break: "bg-[#ecdcc2] text-[#6f5444]",
   absent: "bg-[#fff1f2] text-[#a1203a]",
   off: "bg-panel text-muted",
 };
@@ -344,7 +344,7 @@ const TONES = {
   green: "bg-[#e3f7ec] text-[#1d8a5b]",
   orange: "bg-[#ffeedd] text-[#c4661f]",
   pink: "bg-[#ffe3ea] text-[#c23a5c]",
-  blue: "bg-[#e3ecff] text-[#2f62d6]",
+  blue: "bg-[#fdebd0] text-[#2f62d6]",
 };
 
 function Tile({ icon: Icon, tone, value, label, sub, to }) {

@@ -3,11 +3,11 @@ import { X, CheckCircle2, AlertTriangle, Info } from "lucide-react";
 import { useStore } from "../store.jsx";
 
 const AVATAR_TONES = [
-  "from-[#ffd9e6] to-[#e8dcff] text-[#8c2f62]",
-  "from-[#d9ecff] to-[#e3e0ff] text-[#2f4fa3]",
-  "from-[#dff7ea] to-[#dcecff] text-[#1f6b4b]",
-  "from-[#ffe8cf] to-[#ffdcd6] text-[#8f4a22]",
-  "from-[#e9e4ff] to-[#ffe0f0] text-[#5a3aa6]",
+  "from-[#ffe3b5] to-[#fdebd0] text-[#884a39]",
+  "from-[#f3d3b0] to-[#fbe6c8] text-[#6f3b2e]",
+  "from-[#dfe8d6] to-[#f3ecd0] text-[#3f5a3a]",
+  "from-[#ffd9a8] to-[#f6c9b0] text-[#7a3f2c]",
+  "from-[#eadbc8] to-[#f9e0bb] text-[#5a3a2a]",
 ];
 const tone = (key) => AVATAR_TONES[[...key].reduce((s, ch) => s + ch.charCodeAt(0), 0) % AVATAR_TONES.length];
 
@@ -37,7 +37,7 @@ export function StatePill({ state, badge, children }) {
 
 export function SourceTag({ source }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${source === "whatsapp" ? "bg-[#e3f7ec] text-[#1d6f4d]" : "bg-[#eef0f8] text-[#5b5d77]"}`}>
+    <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${source === "whatsapp" ? "bg-[#e3f7ec] text-[#1d6f4d]" : "bg-[#f3e6cf] text-[#6f5444]"}`}>
       {source === "whatsapp" ? "WhatsApp" : "Desk"}
     </span>
   );
@@ -45,8 +45,8 @@ export function SourceTag({ source }) {
 
 export function Button({ variant = "primary", className = "", icon: Icon, children, ...props }) {
   const v = {
-    primary: "bg-ink text-white hover:bg-[#2a2a4a]",
-    accent: "bg-accent text-white hover:bg-[#1f69e0]",
+    primary: "bg-brand text-white hover:bg-[#6f3b2e]",
+    accent: "bg-accent text-white hover:bg-[#6f3b2e]",
     soft: "bg-white text-ink ring-1 ring-line hover:bg-panel",
     ghost: "text-ink hover:bg-white/70",
     danger: "bg-[#ffe3e6] text-[#a1203a] hover:bg-[#ffd4da]",
@@ -84,7 +84,7 @@ export function Modal({ title, subtitle, onClose, children, footer, wide }) {
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#16162e]/25 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#2b1810]/25 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -154,7 +154,7 @@ export function Tabs({ tabs, value, onChange }) {
           className={`focus-ring relative whitespace-nowrap rounded-t-2xl px-5 py-3 text-sm transition ${value === t.value ? "bg-panel font-semibold" : "text-muted hover:text-ink"}`}
         >
           {t.label}
-          {t.dot && <span className="absolute right-2.5 top-2.5 h-1.5 w-1.5 rounded-full bg-[#f2508f]" />}
+          {t.dot && <span className="absolute right-2.5 top-2.5 h-1.5 w-1.5 rounded-full bg-[#d4572f]" />}
         </button>
       ))}
     </div>

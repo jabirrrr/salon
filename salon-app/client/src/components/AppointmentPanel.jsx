@@ -78,7 +78,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
   ].filter(Boolean);
 
   return (
-    <div className="fixed inset-0 z-[55] flex justify-end bg-[#16162e]/15" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[55] flex justify-end bg-[#2b1810]/15" onMouseDown={onClose}>
       <aside
         role="dialog"
         aria-label={`Booking ${appt.id}`}

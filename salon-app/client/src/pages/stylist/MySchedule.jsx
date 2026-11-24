@@ -60,8 +60,8 @@ export default function MySchedule() {
           <button aria-label="Next week" onClick={() => setWeek(addDays(week, 7))} className="grid h-8 w-8 place-items-center rounded-full hover:bg-panel"><ChevronRight size={16} /></button>
         </div>
         {rated.length > 0 && (
-          <div className="mt-3 flex items-center gap-1.5 text-xs text-[#4d4f6b]">
-            <Star size={13} className="fill-[#f5b524] text-[#f5b524]" />
+          <div className="mt-3 flex items-center gap-1.5 text-xs text-[#5a4034]">
+            <Star size={13} className="fill-[#ffc26f] text-[#ffc26f]" />
             Your rating {(rated.reduce((t, x) => t + x.rating.stars, 0) / rated.length).toFixed(1)} from {rated.length} (internal only)
           </div>
         )}
@@ -123,7 +123,7 @@ export default function MySchedule() {
                       </div>
                     ) : (
                       <button onClick={() => { setEditing(c.id); setDraft(c.note?.text ?? ""); }} className="mt-2 flex w-full items-start gap-2 rounded-xl bg-white px-2.5 py-2 text-left text-xs">
-                        {c.note ? <StickyNote size={13} className="mt-0.5 shrink-0 text-muted" /> : <Sparkles size={13} className="mt-0.5 shrink-0 text-[#f2508f]" />}
+                        {c.note ? <StickyNote size={13} className="mt-0.5 shrink-0 text-muted" /> : <Sparkles size={13} className="mt-0.5 shrink-0 text-[#d4572f]" />}
                         <span className="flex-1">{c.note ? c.note.text : <span className="font-medium text-[#a3354f]">New client — add a style note</span>}</span>
                         <Pencil size={12} className="mt-0.5 text-muted" />
                       </button>
