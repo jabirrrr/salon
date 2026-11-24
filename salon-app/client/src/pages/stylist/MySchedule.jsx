@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, LogOut, StickyNote, Star, Pencil, Sparkles, 
 import { useStore } from "../../store.jsx";
 import { endOf, ACTIVE, absenceOn, canStylistComplete } from "../../lib/rules.js";
 import BreaksCard from "./BreaksCard.jsx";
+import BookingPhotos from "./BookingPhotos.jsx";
 import { addDays, fmtDate, mondayOf, toMin } from "../../lib/time.js";
 import { Avatar, Button, inputCls, StatePill, TimeFormatToggle } from "../../components/ui.jsx";
 
@@ -113,6 +114,7 @@ export default function MySchedule() {
                         {completing === x.id ? "Saving…" : "Mark as completed"}
                       </Button>
                     )}
+                    <BookingPhotos appt={x} />
                   </div>
                 );
               })}

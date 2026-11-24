@@ -4,6 +4,7 @@
 // hints on screen (greyed-out times, "is free" messages, slot search).
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from "react";
 import { setRuleClock, stylistsAt } from "./lib/rules.js";
+import { clearPhotoCache, forgetPhoto } from "./lib/photoCache.js";
 import { fmtBoth, fmtT, isFakePhone, normalisePhone, stamp } from "./lib/time.js";
 
 const Ctx = createContext(null);
@@ -12,7 +13,7 @@ const readTimeFmt = () => {
   try { return localStorage.getItem("salon.timeFmt") === "12h" ? "12h" : "24h"; } catch { return "24h"; }
 };
 
-const EMPTY_DB = { orgs: [], branches: [], users: [], shifts: [], services: [], customers: [], absences: [], closures: [], appointments: [], breaks: [] };
+const EMPTY_DB = { orgs: [], branches: [], users: [], shifts: [], services: [], customers: [], absences: [], closures: [], appointments: [], breaks: [], photos: [] };
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
 const LABEL = { owner: "Owner", branch_manager: "Branch manager", receptionist: "Receptionist", stylist: "Stylist" };
 
@@ -38,6 +39,7 @@ function reducer(state, action) {
       return { ...state, db: action.db, now: action.now, me: action.me ?? state.me, booting: false, branchId };
     }
     case "signedOut":
+      clearPhotoCache();
       return { ...state, db: EMPTY_DB, me: null, branchId: null, booting: false, extraCustomers: [] };
     case "rememberCustomer":
       return { ...state, extraCustomers: [...state.extraCustomers.filter((c) => c.id !== action.customer.id), action.customer] };
@@ -122,7 +124,7 @@ export function StoreProvider({ children }) {
     }
     const { now, ...rest } = r.data;
     setRuleClock(now);
-    dispatch({ type: "loaded", db: { ...EMPTY_DB, ...rest, breaks: rest.breaks ?? [] }, now: { date: now.date, time: now.time }, me: meAnswer });
+    dispatch({ type: "loaded", db: { ...EMPTY_DB, ...rest, breaks: rest.breaks ?? [], photos: rest.photos ?? [] }, now: { date: now.date, time: now.time }, me: meAnswer });
     return r;
   }, []);
 
@@ -265,6 +267,28 @@ export function StoreProvider({ children }) {
         const r = await change("POST", "/breaks", { branch_id: branch, local_date: date, local_time: start, minutes: Number(minutes) });
         if (!r.ok) return r;
         return { ok: true, id: r.data?.id, minutesToday: r.data?.minutes_today, overLimit: !!r.data?.over_limit, affected: r.data?.affected_bookings ?? 0 };
+      },
+      // PHO-1: upload the RAW image bytes (not JSON), with the image's own Content-Type.
+      async uploadPhoto(apptId, file) {
+        let res;
+        try {
+          res = await fetch(`/api/appointments/${encodeURIComponent(apptId)}/photos`, {
+            method: "POST", credentials: "include", headers: { "Content-Type": file.type }, body: file,
+          });
+        } catch {
+          return { ok: false, code: "NETWORK", message: "Can't reach the server. Check that it is running, then try again." };
+        }
+        let data = null;
+        try { data = await res.json(); } catch { data = null; }
+        if (res.status === 401) { dispatch({ type: "signedOut" }); return { ok: false, status: 401, code: "401", message: "Please sign in." }; }
+        if (!res.ok) return { ok: false, status: res.status, code: data?.error ?? String(res.status), message: data?.message, details: data?.details };
+        await loadAll();
+        return { ok: true, id: data?.id };
+      },
+      async withdrawPhoto(id) {
+        const r = await change("POST", `/photos/${encodeURIComponent(id)}/withdraw`, {});
+        if (r.ok) forgetPhoto(id);
+        return r;
       },
       async withdrawBreak(id) {
         return change("POST", `/breaks/${encodeURIComponent(id)}/withdraw`, {});

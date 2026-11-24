@@ -111,3 +111,57 @@ export function last7Days(db, branchIds, now) {
     return { date, count: rows.filter((x) => x.date === date).length };
   });
 }
+
+/**
+ * Rows for the bookings table tabs:
+ *  upcoming  = the next 10 status-'booked' bookings from the clock time on;
+ *  today     = every booking on the clock date (any status), in time order;
+ *  cancelled = cancelled bookings dated from 7 days back onwards, newest first.
+ */
+export function bookingRows(db, branchIds, now, tab) {
+  const rows = db.appointments.filter(inBranches(branchIds));
+  const byTime = (a, b) => stamp(a.date, a.start) - stamp(b.date, b.start);
+  if (tab === "today") return rows.filter((x) => x.date === now.date).sort(byTime);
+  if (tab === "cancelled") {
+    const from = addDays(now.date, -6);
+    return rows.filter((x) => x.state === "cancelled" && x.date >= from).sort((a, b) => byTime(b, a));
+  }
+  return nextUp(db, branchIds, now, 10);
+}
+
+/** Chart series: per day for the 7 days ending on the clock date, how many bookings ended in each state. */
+export const CHART_STATES = ["completed", "booked", "cancelled", "no_show"];
+export function last7ByState(db, branchIds, now) {
+  const rows = db.appointments.filter(inBranches(branchIds));
+  return [6, 5, 4, 3, 2, 1, 0].map((back) => {
+    const date = addDays(now.date, -back);
+    const day = rows.filter((x) => x.date === date);
+    return Object.fromEntries([["date", date], ...CHART_STATES.map((s) => [s, day.filter((x) => x.state === s).length])]);
+  });
+}
+
+/**
+ * "Stylists today": every stylist on shift today at one of the branches, once each, with what they are doing
+ * at the clock time, their bookings today (booked + completed, at these branches), their next booking, and how
+ * many style photos they have added (PHO-1; 0 when the server sends none).
+ */
+export function stylistsTodayList(db, branchIds, now) {
+  const seen = new Map();
+  for (const b of branchIds)
+    for (const s of stylistsToday(db, b, now)) {
+      const prev = seen.get(s.st);
+      if (!prev || prev.status === "off") seen.set(s.st, { ...s, branch: b });
+    }
+  return [...seen.values()]
+    .map((s) => ({
+      stylist: s.st,
+      branch: s.branch,
+      status: s.status,
+      breakUntil: s.breakUntil,
+      absenceReason: s.absence?.reason ?? null,
+      bookingsToday: db.appointments.filter((x) => x.stylist === s.st && x.date === now.date && branchIds.includes(x.branch) && ACTIVE.includes(x.state)).length,
+      next: nextUp(db, branchIds, now, 50).find((x) => x.stylist === s.st) ?? null,
+      photos: (db.photos ?? []).filter((p) => p.stylist === s.st).length,
+    }))
+    .sort((a, b) => a.stylist.localeCompare(b.stylist));
+}

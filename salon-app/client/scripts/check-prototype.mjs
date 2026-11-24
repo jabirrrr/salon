@@ -3,7 +3,7 @@
 import * as seed from "../src/data/seed.js";
 import { weeklySummary } from "../src/lib/summary.js";
 import { checkBooking, needsAction, findSlots } from "../src/lib/rules.js";
-import { isFakePhone } from "../src/lib/time.js";
+import { isFakePhone, stamp } from "../src/lib/time.js";
 
 const db = {
   orgs: seed.ORGS, branches: seed.BRANCHES, users: seed.USERS, shifts: seed.SHIFTS, services: seed.SERVICES,
@@ -157,12 +157,47 @@ check("Dashboard: last 7 days ends on the clock date (all: 1,3,1,3,1,2,3; Centra
   same(D.last7Days(dbN, ALL, NOWC).map((d) => d.count), [1, 3, 1, 3, 1, 2, 3])
   && same(D.last7Days(dbN, ["central"], NOWC).map((d) => d.count), [0, 2, 1, 0, 1, 0, 3])
   && D.last7Days(dbN, ALL, NOWC)[6].date === NOWC.date && D.last7Days(dbN, ALL, NOWC)[0].date === "2026-11-23");
+check("Dashboard table tabs: upcoming W02,B01,B02,E03; today A15,A12,A16; cancelled newest first from 7 days back",
+  same(D.bookingRows(dbN, ALL, NOWC, "upcoming").map((x) => x.id), ["W02", "B01", "B02", "E03"])
+  && same(D.bookingRows(dbN, ALL, NOWC, "today").map((x) => x.id), ["A15", "A12", "A16"])
+  && D.bookingRows(dbN, ALL, NOWC, "cancelled").every((x, i, a) => x.state === "cancelled" && x.date >= "2026-11-23" && (i === 0 || `${a[i - 1].date}${a[i - 1].start}` >= `${x.date}${x.start}`)));
+const by = D.last7ByState(dbN, ALL, NOWC);
+check("Dashboard graph: per-day split by state; completed + booked equals the 7-day booking count; ends on the clock date",
+  by.length === 7 && by[6].date === NOWC.date && same(by.map((d) => d.completed + d.booked), D.last7Days(dbN, ALL, NOWC).map((d) => d.count))
+  && by[6].completed === 2 && by[6].booked === 1);
+const stl = D.stylistsTodayList({ ...dbN, photos: [{ id: "p1", stylist: "ST2" }] }, ["central"], NOWC);
+check("Dashboard 'Stylists today' (Central): ST1 working 1 booking next B01; ST2 working 2 bookings, nothing next, 1 photo",
+  same(stl.map((x) => [x.stylist, x.status, x.bookingsToday, x.next?.id ?? null, x.photos]), [["ST1", "working", 1, "B01", 0], ["ST2", "working", 2, null, 1]])
+  && D.stylistsTodayList(dbN, ALL, NOWC).length === 4);
 check("Dashboard: no 'revenue' in any label or on the page; booked value says 'not collected'",
   !JSON.stringify(D.LABELS).toLowerCase().includes("revenue") && !src("pages/Dashboard.jsx").toLowerCase().includes("revenue")
   && D.LABELS.bookedValue === "Booked value (not collected)");
 check("Dashboard: owner/manager only in the menu; stylists refused by address; no phone shown",
   src("components/Shell.jsx").includes('{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "manager"] }')
   && src("App.jsx").includes('<Route path="/dashboard" element={<Denied />} />') && !src("pages/Dashboard.jsx").includes("fmtPhone"));
+
+// 9. PHO-1 style photos (demo, sample images only): file checks and who may add a photo
+const P = await import("../src/lib/photos.js");
+check("PHO-1: file check accepts JPEG/PNG/WebP up to 2 MB; refuses other types, empty and too-big files in plain words",
+  P.checkPhotoFile({ type: "image/jpeg", size: 1000 }).ok && P.checkPhotoFile({ type: "image/webp", size: 2 * 1024 * 1024 }).ok
+  && P.checkPhotoFile({ type: "image/gif", size: 10 }).code === "415" && P.checkPhotoFile({ type: "image/png", size: 2 * 1024 * 1024 + 1 }).code === "413"
+  && P.checkPhotoFile({ type: "image/png", size: 0 }).code === "VALIDATION_FAILED" && !P.checkPhotoFile(null).ok
+  && P.checkPhotoFile({ type: "image/png", size: 3 * 1048576 }).message.includes("2 MB"));
+const nowS = stamp(seed.NOW.date, seed.NOW.time);
+const a16 = seed.APPOINTMENTS.find((x) => x.id === "A16"); // ST2, Sun 29 Nov 17:00, booked, started
+const consentOf = (cid) => seed.CUSTOMERS.find((c) => c.id === cid).photoConsent;
+const dbP = (photos, consent) => ({ ...db, photos, customers: db.customers.map((c) => (c.id === a16.customer ? { ...c, photoConsent: consent } : c)) });
+check("PHO-1: own started booking + consent -> may add; no consent -> 'consent'; someone else's -> 'not_mine'",
+  P.canAddPhoto(dbP([], true), a16, "ST2", nowS).ok && P.canAddPhoto(dbP([], false), a16, "ST2", nowS).reason === "consent"
+  && P.canAddPhoto(dbP([], true), a16, "ST1", nowS).reason === "not_mine" && typeof consentOf(a16.customer) === "boolean");
+check("PHO-1: not started -> 'not_started'; cancelled -> 'state'; 5 photos -> 'limit'",
+  P.canAddPhoto(dbP([], true), { ...a16, date: "2026-12-02" }, "ST2", nowS).reason === "not_started"
+  && P.canAddPhoto(dbP([], true), { ...a16, state: "cancelled" }, "ST2", nowS).reason === "state"
+  && P.canAddPhoto(dbP([1, 2, 3, 4, 5].map((i) => ({ id: `p${i}`, appointment: "A16", date: "2026-11-29", time: "17:30" })), true), a16, "ST2", nowS).reason === "limit");
+const ph = [1, 2, 3, 4, 5, 6, 7].map((i) => ({ id: `q${i}`, appointment: "A16", date: `2026-11-2${i}`, time: "12:00" }));
+check("PHO-1: dashboard strip = newest 6 photos first; missing 'photos' (older server) = none; no 'revenue' in photo texts",
+  same(P.recentPhotos({ photos: ph }).map((p) => p.id), ["q7", "q6", "q5", "q4", "q3", "q2"]) && P.recentPhotos({}).length === 0
+  && !src("lib/photos.js").toLowerCase().includes("revenue"));
 
 // 6. Isolation and fake data
 check("Other Salon Ltd. rows never reach Demo slot search",
