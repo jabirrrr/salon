@@ -165,6 +165,10 @@ const by = D.last7ByState(dbN, ALL, NOWC);
 check("Dashboard graph: per-day split by state; completed + booked equals the 7-day booking count; ends on the clock date",
   by.length === 7 && by[6].date === NOWC.date && same(by.map((d) => d.completed + d.booked), D.last7Days(dbN, ALL, NOWC).map((d) => d.count))
   && by[6].completed === 2 && by[6].booked === 1);
+const stl = D.stylistsTodayList({ ...dbN, photos: [{ id: "p1", stylist: "ST2" }] }, ["central"], NOWC);
+check("Dashboard 'Stylists today' (Central): ST1 working 1 booking next B01; ST2 working 2 bookings, nothing next, 1 photo",
+  same(stl.map((x) => [x.stylist, x.status, x.bookingsToday, x.next?.id ?? null, x.photos]), [["ST1", "working", 1, "B01", 0], ["ST2", "working", 2, null, 1]])
+  && D.stylistsTodayList(dbN, ALL, NOWC).length === 4);
 check("Dashboard: no 'revenue' in any label or on the page; booked value says 'not collected'",
   !JSON.stringify(D.LABELS).toLowerCase().includes("revenue") && !src("pages/Dashboard.jsx").toLowerCase().includes("revenue")
   && D.LABELS.bookedValue === "Booked value (not collected)");

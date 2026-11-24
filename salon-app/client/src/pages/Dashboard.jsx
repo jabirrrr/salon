@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowRight, BarChart3, BellRing, CalendarCheck2, Coffee, Eye, IndianRupee, LayoutGrid, RefreshCw, Scissors, SlidersHorizontal, UserMinus,
+  ArrowRight, BarChart3, Camera, ImageIcon, BellRing, CalendarCheck2, Coffee, Eye, IndianRupee, LayoutGrid, RefreshCw, Scissors, SlidersHorizontal, UserMinus,
 } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import AppointmentPanel from "../components/AppointmentPanel.jsx";
 import { useStore } from "../store.jsx";
 import { endOf, needsAction } from "../lib/rules.js";
-import { bookingRows, branchToday, breaksToday, LABELS, last7ByState, staffNow, todayCounts } from "../lib/dashboard.js";
+import { bookingRows, branchToday, breaksToday, LABELS, last7ByState, staffNow, stylistsTodayList, todayCounts } from "../lib/dashboard.js";
 import WeekChart from "../components/WeekChart.jsx";
 import PhotoThumb from "../components/PhotoThumb.jsx";
 import { recentPhotos } from "../lib/photos.js";
@@ -42,6 +42,8 @@ export default function Dashboard() {
   const na = needsAction(db, ids);
   const breaks = breaksToday(db, ids, now);
   const days = last7ByState(db, ids, now);
+  const photos = recentPhotos(db, 6);
+  const stylists = stylistsTodayList(db, ids, now);
   const who = user.role === "owner" ? "All branches" : myBranches.map((b) => b.name).join(", ");
   const name = (id) => db.branches.find((b) => b.id === id)?.name ?? id;
   const svc = (id) => db.services.find((s) => s.id === id)?.name ?? "";
@@ -78,6 +80,126 @@ export default function Dashboard() {
         <Tile icon={IndianRupee} tone="blue" value={rupees(counts.bookedValue)} label={LABELS.bookedValue}
           sub="Today, booked + completed" to="/summary" />
       </div>
+
+      {/* Recent styles (PHO-1, demo with sample images only): near the top. Receptionists never receive photos. */}
+      <section className="card mt-5 p-4 md:p-5">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">Recent styles</h2>
+          <span className="text-xs text-muted">Finished styles added by stylists · only customers who agreed to photos</span>
+        </div>
+        {photos.length ? (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+            {photos.map((p) => (
+              <li key={p.id} className="min-w-0 rounded-[1.25rem] bg-panel p-2">
+                <PhotoThumb id={p.id} alt={`Style by ${p.stylist}, ${fmtDate(p.date)}`} className="aspect-square w-full" onClick={() => setPhoto(p)} />
+                <div className="mt-2 px-1 text-xs">
+                  <div className="truncate font-medium">{firstName(p.customer)} · {p.stylist}</div>
+                  <div className="truncate text-muted">{fmtDate(p.date)} · {name(p.branch)}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="relative">
+            {/* placeholder tiles so the space never looks empty */}
+            <ul aria-hidden="true" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <li key={i} className={`${i === 2 ? "hidden sm:block" : i >= 3 ? "hidden xl:block" : ""} rounded-[1.25rem] border-2 border-dashed border-line p-2`}>
+                  <div className="grid aspect-square place-items-center rounded-xl bg-panel/70 text-[#c9cbe0]"><ImageIcon size={26} /></div>
+                  <div className="mt-2 h-2.5 w-3/4 rounded-full bg-panel" />
+                  <div className="mt-1.5 h-2.5 w-1/2 rounded-full bg-panel" />
+                </li>
+              ))}
+            </ul>
+            <div className="absolute inset-0 grid place-items-center p-4">
+              <div className="max-w-xs rounded-2xl bg-white/95 px-4 py-3 text-center shadow-sm ring-1 ring-line">
+                <div className="flex items-center justify-center gap-2 text-sm font-medium"><Camera size={15} className="text-accent" /> No style photos yet</div>
+                <p className="mt-0.5 text-xs text-muted">Stylists add them from their phone page.</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Today: branch cards + every stylist on shift. Rows always fill the width (no blank column). */}
+      <section className="card mt-5 p-4 md:p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">{myBranches.length === 1 ? `${myBranches[0].name} today` : "Branches today"}</h2>
+          <Link to="/day" className="focus-ring inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs hover:bg-panel">Open day view <ArrowRight size={13} /></Link>
+        </div>
+        <div className={myBranches.length === 1 ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : "space-y-4"}>
+          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))]">
+            {myBranches.map((b) => {
+              const c = branchToday(db, b.id, now);
+              return (
+              <article key={b.id} className="min-w-0 rounded-[1.25rem] bg-panel p-3">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold">{b.name}</span>
+                  <span className="text-xs text-muted">{b.area}</span>
+                </div>
+                {c.closure && <div className="mt-1.5 inline-block rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11px] font-medium text-[#a1203a]">Closed today · {c.closure.label}</div>}
+                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-white px-2.5 py-1.5"><div className="label">Completed</div><div className="font-semibold">{c.completed}</div></div>
+                  <div className="rounded-xl bg-white px-2.5 py-1.5"><div className="label">Still booked</div><div className="font-semibold">{c.stillBooked}</div></div>
+                </div>
+                <div className="mt-2 rounded-xl bg-white px-2.5 py-1.5 text-xs">
+                  <div className="label">Next booking</div>
+                  {c.next ? (
+                    <button className="text-left hover:underline" onClick={() => setOpen(c.next.id)}>
+                      {c.next.date !== now.date && `${fmtDate(c.next.date)} · `}{t(c.next.start)} · {c.next.stylist} · {svc(c.next.service)}
+                    </button>
+                  ) : <span className="text-muted">Nothing upcoming.</span>}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                  {c.stylists.length ? c.stylists.map((s) => (
+                    <span key={s.st} className={`rounded-full px-2 py-0.5 ${s.status === "working" ? "bg-[#e8f8ef] text-[#1d6f4d]" : s.status === "break" ? "bg-[#e4e5ee] text-[#5b5d78]" : s.status === "absent" ? "bg-[#fff1f2] text-[#a1203a]" : "bg-white text-muted"}`}>
+                      {s.st}{s.status === "break" ? ` · break until ${t(s.breakUntil)}` : s.status === "absent" ? " · absent" : s.status === "off" ? " · off now" : ""}
+                    </span>
+                  )) : <span className="text-muted">Nobody on shift today.</span>}
+                </div>
+                {c.absences.length > 0 && (
+                  <div className="mt-2 flex items-start gap-1.5 text-[11px] text-muted">
+                    <UserMinus size={12} className="mt-0.5 shrink-0" />
+                    <span>{c.absences.map((a) => `${a.stylist} absent${a.reason ? ` (${a.reason})` : ""}`).join(", ")}</span>
+                  </div>
+                )}
+              </article>
+              );
+            })}
+          </div>
+          <div className="min-w-0">
+            <h3 className="mb-2 text-sm font-semibold">Stylists today</h3>
+            {stylists.length ? (
+              <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+                {stylists.map((s) => (
+                  <li key={s.stylist} className="min-w-0 rounded-[1.25rem] border border-line p-3">
+                    <div className="flex items-center gap-2.5">
+                      <Avatar name={s.stylist} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold leading-tight">{s.stylist}</div>
+                        <div className="truncate text-[11px] text-muted">{name(s.branch)}</div>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${STATUS_TONE[s.status]}`}>
+                        {s.status === "working" ? "Working" : s.status === "break" ? `Break until ${t(s.breakUntil)}` : s.status === "absent" ? "Absent" : "Off now"}
+                      </span>
+                    </div>
+                    <dl className="mt-2.5 grid grid-cols-3 gap-2 text-xs">
+                      <div className="rounded-xl bg-panel px-2 py-1.5"><dt className="label">Today</dt><dd className="font-semibold">{s.bookingsToday} booking{s.bookingsToday === 1 ? "" : "s"}</dd></div>
+                      <div className="col-span-2 min-w-0 rounded-xl bg-panel px-2 py-1.5">
+                        <dt className="label">Next</dt>
+                        <dd className="truncate font-medium">
+                          {s.next ? <button className="hover:underline" onClick={() => setOpen(s.next.id)}>{s.next.date !== now.date && `${fmtDate(s.next.date)} · `}{t(s.next.start)} · {svc(s.next.service)}</button> : <span className="text-muted">Nothing upcoming</span>}
+                        </dd>
+                      </div>
+                    </dl>
+                    {s.photos > 0 && <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted"><Camera size={12} /> {s.photos} style photo{s.photos === 1 ? "" : "s"}</div>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="rounded-[1.25rem] bg-panel px-3 py-4 text-sm text-muted">Nobody is on shift today.</p>}
+          </div>
+        </div>
+      </section>
 
       {/* Bookings table with tabs */}
       <section className="card mt-5 p-4 md:p-5">
@@ -168,72 +290,6 @@ export default function Dashboard() {
         <WeekChart days={days} />
       </section>
 
-      {/* Branches today */}
-      <section className="card mt-5 p-4 md:p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Branches today</h2>
-          <Link to="/day" className="focus-ring inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs hover:bg-panel">Open day view <ArrowRight size={13} /></Link>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {myBranches.map((b) => {
-            const c = branchToday(db, b.id, now);
-            return (
-              <article key={b.id} className="min-w-0 rounded-[1.25rem] bg-panel p-3">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold">{b.name}</span>
-                  <span className="text-xs text-muted">{b.area}</span>
-                </div>
-                {c.closure && <div className="mt-1.5 inline-block rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11px] font-medium text-[#a1203a]">Closed today · {c.closure.label}</div>}
-                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-white px-2.5 py-1.5"><div className="label">Completed</div><div className="font-semibold">{c.completed}</div></div>
-                  <div className="rounded-xl bg-white px-2.5 py-1.5"><div className="label">Still booked</div><div className="font-semibold">{c.stillBooked}</div></div>
-                </div>
-                <div className="mt-2 rounded-xl bg-white px-2.5 py-1.5 text-xs">
-                  <div className="label">Next booking</div>
-                  {c.next ? (
-                    <button className="text-left hover:underline" onClick={() => setOpen(c.next.id)}>
-                      {c.next.date !== now.date && `${fmtDate(c.next.date)} · `}{t(c.next.start)} · {c.next.stylist} · {svc(c.next.service)}
-                    </button>
-                  ) : <span className="text-muted">Nothing upcoming.</span>}
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-                  {c.stylists.length ? c.stylists.map((s) => (
-                    <span key={s.st} className={`rounded-full px-2 py-0.5 ${s.status === "working" ? "bg-[#e8f8ef] text-[#1d6f4d]" : s.status === "break" ? "bg-[#e4e5ee] text-[#5b5d78]" : s.status === "absent" ? "bg-[#fff1f2] text-[#a1203a]" : "bg-white text-muted"}`}>
-                      {s.st}{s.status === "break" ? ` · break until ${t(s.breakUntil)}` : s.status === "absent" ? " · absent" : s.status === "off" ? " · off now" : ""}
-                    </span>
-                  )) : <span className="text-muted">Nobody on shift today.</span>}
-                </div>
-                {c.absences.length > 0 && (
-                  <div className="mt-2 flex items-start gap-1.5 text-[11px] text-muted">
-                    <UserMinus size={12} className="mt-0.5 shrink-0" />
-                    <span>{c.absences.map((a) => `${a.stylist} absent${a.reason ? ` (${a.reason})` : ""}`).join(", ")}</span>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Recent styles (PHO-1, demo with sample images only). Receptionists never receive photos. */}
-      <section className="card mt-5 p-4 md:p-5">
-        <h2 className="font-semibold">Recent styles</h2>
-        <p className="mb-3 text-xs text-muted">Photos of finished styles, added by stylists (only for customers who agreed).</p>
-        {recentPhotos(db, 6).length ? (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-            {recentPhotos(db, 6).map((p) => (
-              <li key={p.id} className="min-w-0 rounded-[1.25rem] bg-panel p-2">
-                <PhotoThumb id={p.id} alt={`Style by ${p.stylist}, ${fmtDate(p.date)}`} className="aspect-square w-full" onClick={() => setPhoto(p)} />
-                <div className="mt-2 px-1 text-xs">
-                  <div className="truncate font-medium">{firstName(p.customer)} · {p.stylist}</div>
-                  <div className="truncate text-muted">{fmtDate(p.date)} · {name(p.branch)}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : <Empty title="No style photos yet">Stylists can add photos of a finished style from their phone page.</Empty>}
-      </section>
-
       {/* Needs action · breaks */}
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <section className="card min-w-0 p-4">
@@ -281,6 +337,13 @@ export default function Dashboard() {
     </Shell>
   );
 }
+
+const STATUS_TONE = {
+  working: "bg-[#e8f8ef] text-[#1d6f4d]",
+  break: "bg-[#e4e5ee] text-[#5b5d78]",
+  absent: "bg-[#fff1f2] text-[#a1203a]",
+  off: "bg-panel text-muted",
+};
 
 const TONES = {
   green: "bg-[#e3f7ec] text-[#1d8a5b]",

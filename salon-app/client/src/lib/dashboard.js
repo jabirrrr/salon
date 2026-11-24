@@ -139,3 +139,29 @@ export function last7ByState(db, branchIds, now) {
     return Object.fromEntries([["date", date], ...CHART_STATES.map((s) => [s, day.filter((x) => x.state === s).length])]);
   });
 }
+
+/**
+ * "Stylists today": every stylist on shift today at one of the branches, once each, with what they are doing
+ * at the clock time, their bookings today (booked + completed, at these branches), their next booking, and how
+ * many style photos they have added (PHO-1; 0 when the server sends none).
+ */
+export function stylistsTodayList(db, branchIds, now) {
+  const seen = new Map();
+  for (const b of branchIds)
+    for (const s of stylistsToday(db, b, now)) {
+      const prev = seen.get(s.st);
+      if (!prev || prev.status === "off") seen.set(s.st, { ...s, branch: b });
+    }
+  return [...seen.values()]
+    .map((s) => ({
+      stylist: s.st,
+      branch: s.branch,
+      status: s.status,
+      breakUntil: s.breakUntil,
+      absenceReason: s.absence?.reason ?? null,
+      bookingsToday: db.appointments.filter((x) => x.stylist === s.st && x.date === now.date && branchIds.includes(x.branch) && ACTIVE.includes(x.state)).length,
+      next: nextUp(db, branchIds, now, 50).find((x) => x.stylist === s.st) ?? null,
+      photos: (db.photos ?? []).filter((p) => p.stylist === s.st).length,
+    }))
+    .sort((a, b) => a.stylist.localeCompare(b.stylist));
+}
