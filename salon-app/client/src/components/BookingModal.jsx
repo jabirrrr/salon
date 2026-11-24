@@ -103,7 +103,7 @@ export default function BookingModal({ initial, onClose }) {
       }
     >
       <div className="grid gap-5 md:grid-cols-[1fr_1fr]">
-        <div className="space-y-4">
+        <div className="flex flex-col gap-3">
           <Field label="Customer">
             {chosen ? (
               <div className="flex items-center gap-3 rounded-2xl bg-panel px-3 py-2.5">
@@ -155,14 +155,14 @@ export default function BookingModal({ initial, onClose }) {
           <Button
             variant="soft"
             icon={Zap}
-            className="w-full justify-center"
+            className="self-start"
             disabled={!slots.length}
             onClick={suggest}
             title="Fills in the stylist, date and time of the earliest free slot for this service"
           >
             {suggesting >= 0 ? "Suggest another slot" : "Suggest a slot for me"}
           </Button>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
             <Field label="Service">
               <select value={form.service} onChange={set("service")} className={inputCls}>
                 {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.minutes} min</option>)}
@@ -192,18 +192,18 @@ export default function BookingModal({ initial, onClose }) {
           {result?.code !== live?.code && <ErrorNote result={result} />}
         </div>
 
-        <div className="rounded-[1.25rem] bg-panel p-4">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Zap size={15} className="text-accent" /> Next free times</div>
-          <p className="mb-3 text-xs text-muted">Earliest free times at this branch. Tap one to fill the form.</p>
-          <div className="space-y-2">
+        <div className="self-start rounded-[1.25rem] bg-panel p-3.5">
+          <div className="mb-1 flex items-center gap-2 text-sm font-semibold"><Zap size={15} className="text-accent" /> Next free times</div>
+          <p className="mb-2.5 text-xs text-muted">Earliest free times at this branch. Tap one to fill the form.</p>
+          <div className="space-y-1.5">
             {slots.map((s) => (
               <button
                 key={`${s.date}${s.start}${s.stylist}`}
                 onClick={() => { setForm((f) => ({ ...f, date: s.date, start: s.start, stylist: s.stylist })); setResult(null); }}
-                className="pill pill-booked w-full justify-between !py-2 !pl-4 text-left text-xs hover:brightness-95"
+                className="pill pill-booked focus-ring w-full justify-between !gap-3 !py-1 !pl-3 !pr-1 text-left text-xs hover:brightness-95"
               >
                 <span>{fmtDate(s.date)} · {t(s.start)} · {s.stylist}</span>
-                <span className="pill-badge">{svc.minutes}</span>
+                <span className="pill-badge !h-5 !min-w-5 !text-[10px]">{svc.minutes}</span>
               </button>
             ))}
             {!slots.length && <div className="text-xs text-muted">No free time in the next 7 days at this branch.</div>}

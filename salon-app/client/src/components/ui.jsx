@@ -54,10 +54,10 @@ export function Button({ variant = "primary", className = "", icon: Icon, childr
   return (
     <button
       type="button"
-      className={`focus-ring inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${v} ${className}`}
+      className={`focus-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium leading-none transition disabled:cursor-not-allowed disabled:opacity-40 ${v} ${className}`}
       {...props}
     >
-      {Icon && <Icon size={16} strokeWidth={2} />}
+      {Icon && <Icon size={15} strokeWidth={2} />}
       {children}
     </button>
   );
