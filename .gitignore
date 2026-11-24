@@ -18,3 +18,6 @@ Thumbs.db
 
 # one-time local setup files (contain generated passwords)
 *.local.sql
+
+# Uploaded style photos (PHO-1): never committed
+salon-app/uploads/
