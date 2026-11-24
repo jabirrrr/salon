@@ -1,27 +1,40 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BellRing, CalendarCheck2, CheckCheck, Clock3, Coffee, IndianRupee, Scissors, UserMinus, CalendarOff, ChevronRight } from "lucide-react";
+import {
+  ArrowRight, BarChart3, BellRing, CalendarCheck2, Coffee, Eye, IndianRupee, LayoutGrid, RefreshCw, Scissors, SlidersHorizontal, UserMinus,
+} from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import AppointmentPanel from "../components/AppointmentPanel.jsx";
 import { useStore } from "../store.jsx";
-import { needsAction } from "../lib/rules.js";
-import { branchToday, breaksToday, LABELS, last7Days, nextUp, staffNow, todayCounts } from "../lib/dashboard.js";
+import { endOf, needsAction } from "../lib/rules.js";
+import { bookingRows, branchToday, breaksToday, LABELS, last7Days, staffNow, todayCounts } from "../lib/dashboard.js";
 import { fmtDate, fmtDateLong, rupees } from "../lib/time.js";
-import { Avatar, Empty } from "../components/ui.jsx";
+import { Avatar, Empty, StatePill } from "../components/ui.jsx";
 
-// Dashboard for owner and branch managers (developer request 2026-11-24). Everything comes from the data the
-// server already sent (GET /api/bootstrap, limited to the user's branches) and the demo clock — never the real
-// clock. No phone numbers anywhere. "Booked value" is not money received (governance rule K5).
+// Dashboard for owner and branch managers. Layout after the developer's reference picture (2026-11-24):
+// header chips + report button, four stat tiles with "See details", a tabbed bookings table, then a row of
+// branch cards. Data: GET /api/bootstrap (only the user's branches) and the demo clock. No phone numbers.
+// "Booked value" is never money received (governance rule K5).
+const TABS = [
+  { value: "upcoming", label: "Upcoming bookings" },
+  { value: "today", label: "All today" },
+  { value: "cancelled", label: "Cancelled bookings" },
+];
+
 export default function Dashboard() {
-  const { db, user, myBranches, now, t } = useStore();
+  const { db, user, myBranches, now, t, api } = useStore();
   const [open, setOpen] = useState(null);
+  const [tab, setTab] = useState("upcoming");
+  const [branchFilter, setBranchFilter] = useState("all");
+  const [refreshing, setRefreshing] = useState(false);
 
   if (!now?.date) return <div className="grid min-h-full place-items-center p-8 text-sm text-muted">Loading…</div>;
 
   const ids = myBranches.map((b) => b.id);
+  const tableIds = branchFilter === "all" ? ids : [branchFilter];
   const counts = todayCounts(db, ids, now);
   const staff = staffNow(db, ids, now);
-  const next = nextUp(db, ids, now, 5);
+  const rows = bookingRows(db, tableIds, now, tab);
   const na = needsAction(db, ids);
   const breaks = breaksToday(db, ids, now);
   const days = last7Days(db, ids, now);
@@ -30,130 +43,207 @@ export default function Dashboard() {
   const svc = (id) => db.services.find((s) => s.id === id)?.name ?? "";
   const firstName = (id) => (db.customers.find((c) => c.id === id)?.name ?? "Customer").split(" ")[0];
 
+  const refresh = async () => {
+    setRefreshing(true);
+    await api.reload();
+    setRefreshing(false);
+  };
+
   return (
-    <Shell title="Dashboard" subtitle={`${fmtDateLong(now.date)} · ${who}`} showBranch={false}>
-      {/* KPI tiles for today */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Tile icon={CalendarCheck2} label={LABELS.bookingsToday} value={counts.bookingsToday} />
-        <Tile icon={Clock3} label={LABELS.stillToCome} value={counts.stillToCome} />
-        <Tile icon={CheckCheck} label={LABELS.completed} value={counts.completed} />
-        <Link to="/needs-action" className="focus-ring rounded-[1.5rem]">
-          <Tile icon={BellRing} label={LABELS.needsAction} value={counts.needsAction} alert={counts.needsAction > 0} link />
+    <Shell title="Welcome to Dashboard" subtitle={`${fmtDateLong(now.date)} · ${who}`} showBranch={false}>
+      {/* Chips + report button */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs shadow-sm"><LayoutGrid size={13} /> Overview</span>
+        <button onClick={refresh} className="focus-ring inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs shadow-sm hover:bg-panel" title="Load the latest data from the server">
+          <CalendarCheck2 size={13} /> Last updated: {fmtDate(now.date)}, {t(now.time)}
+          <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} />
+        </button>
+        <Link to="/summary" className="focus-ring ml-auto inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-[#2a2a4a]">
+          <BarChart3 size={14} /> Weekly report
         </Link>
-        <Tile icon={IndianRupee} label={LABELS.bookedValue} value={rupees(counts.bookedValue)} />
-        <Tile icon={Scissors} label={LABELS.staff} value={staff.working.length}
-          sub={`${staff.working.length} working · ${staff.onBreak.length} on break · ${staff.absent.length} absent today`} />
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        {/* Branch cards */}
-        <section aria-label="Branches today" className="grid min-w-0 gap-4 sm:grid-cols-2">
-          {!myBranches.length && <Empty title="No branches to show." />}
+      {/* Stat tiles */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Tile icon={CalendarCheck2} tone="green" value={counts.bookingsToday} label={LABELS.bookingsToday}
+          sub={`${counts.completed} completed · ${counts.stillToCome} still to come`} to="/day" />
+        <Tile icon={Scissors} tone="orange" value={staff.working.length} label="Stylists working now"
+          sub={`${staff.onBreak.length} on break · ${staff.absent.length} absent today`} to="/stylists" />
+        <Tile icon={BellRing} tone="pink" value={counts.needsAction} label={LABELS.needsAction}
+          sub={counts.needsAction ? "Bookings that can't happen as planned" : "Nothing to fix"} to="/needs-action" />
+        <Tile icon={IndianRupee} tone="blue" value={rupees(counts.bookedValue)} label={LABELS.bookedValue}
+          sub="Today, booked + completed" to="/summary" />
+      </div>
+
+      {/* Bookings table with tabs */}
+      <section className="card mt-5 p-4 md:p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="tablist" aria-label="Bookings" className="flex flex-wrap gap-2">
+            {TABS.map((x) => (
+              <button key={x.value} role="tab" aria-selected={tab === x.value} onClick={() => setTab(x.value)}
+                className={`focus-ring rounded-full px-4 py-2 text-xs font-medium transition ${tab === x.value ? "bg-ink text-white" : "border border-line bg-white hover:bg-panel"}`}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+          {ids.length > 1 && (
+            <label className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs">
+              <SlidersHorizontal size={13} />
+              <span className="sr-only">Filter by branch</span>
+              <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-transparent outline-none">
+                <option value="all">All branches</option>
+                {myBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+
+        {!rows.length ? (
+          <div className="mt-4"><Empty title={tab === "cancelled" ? "No cancellations in the last 7 days." : tab === "today" ? "No bookings today." : "No upcoming bookings."} /></div>
+        ) : (
+          <>
+            {/* Table (tablet and up) */}
+            <div className="mt-4 hidden md:block">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="bg-panel text-xs text-muted">
+                    <th className="rounded-l-2xl px-4 py-3 font-medium">Start time</th>
+                    <th className="px-3 py-3 font-medium">Service</th>
+                    <th className="px-3 py-3 font-medium">Ends</th>
+                    <th className="px-3 py-3 font-medium">Customer</th>
+                    <th className="px-3 py-3 font-medium">Stylist</th>
+                    <th className="px-3 py-3 font-medium">Branch</th>
+                    <th className="px-3 py-3 font-medium">Status</th>
+                    <th className="rounded-r-2xl px-4 py-3 text-right font-medium">Manage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((x, i) => (
+                    <tr key={x.id} className={i % 2 ? "bg-panel/60" : ""}>
+                      <td className="rounded-l-2xl px-4 py-3">{x.date === now.date ? "Today" : fmtDate(x.date)} · {t(x.start)}</td>
+                      <td className="px-3 py-3">{svc(x.service)}</td>
+                      <td className="px-3 py-3">{t(endOf(db, x))}</td>
+                      <td className="px-3 py-3">{firstName(x.customer)}</td>
+                      <td className="px-3 py-3">{x.stylist}</td>
+                      <td className="px-3 py-3">{name(x.branch)}</td>
+                      <td className="px-3 py-3"><StatePill state={x.state} /></td>
+                      <td className="rounded-r-2xl px-4 py-3 text-right">
+                        <button onClick={() => setOpen(x.id)} aria-label={`Open booking at ${t(x.start)} for ${firstName(x.customer)}`}
+                          className="focus-ring inline-grid h-8 w-8 place-items-center rounded-full bg-accent-soft text-accent hover:brightness-95">
+                          <Eye size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* Stacked rows (phone) */}
+            <ul className="mt-4 space-y-2 md:hidden">
+              {rows.map((x) => (
+                <li key={x.id}>
+                  <button onClick={() => setOpen(x.id)} className="focus-ring flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-2.5 text-left text-sm">
+                    <span className="w-16 shrink-0 text-xs font-semibold">{x.date === now.date ? "Today" : fmtDate(x.date)}<br />{t(x.start)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{firstName(x.customer)} · {svc(x.service)}</span>
+                      <span className="block truncate text-xs text-muted">{x.stylist} · {name(x.branch)}</span>
+                    </span>
+                    <StatePill state={x.state} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      {/* Branches today */}
+      <section className="card mt-5 p-4 md:p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">Branches today</h2>
+          <Link to="/day" className="focus-ring inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs hover:bg-panel">Open day view <ArrowRight size={13} /></Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {myBranches.map((b) => {
             const c = branchToday(db, b.id, now);
             return (
-              <article key={b.id} className="card min-w-0 p-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-semibold">{b.name}</h2>
+              <article key={b.id} className="min-w-0 rounded-[1.25rem] bg-panel p-3">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold">{b.name}</span>
                   <span className="text-xs text-muted">{b.area}</span>
-                  {c.closure && <span className="pill pill-needs !py-0.5 !pr-3 text-[11px]">Closed today · {c.closure.label}</span>}
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                  <Mini label="Completed" value={c.completed} />
-                  <Mini label="Still booked" value={c.stillBooked} />
+                {c.closure && <div className="mt-1.5 inline-block rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11px] font-medium text-[#a1203a]">Closed today · {c.closure.label}</div>}
+                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-white px-2.5 py-1.5"><div className="label">Completed</div><div className="font-semibold">{c.completed}</div></div>
+                  <div className="rounded-xl bg-white px-2.5 py-1.5"><div className="label">Still booked</div><div className="font-semibold">{c.stillBooked}</div></div>
                 </div>
-                <div className="mt-3 rounded-2xl bg-panel px-3 py-2 text-xs">
-                  <div className="label mb-0.5">Next booking</div>
+                <div className="mt-2 rounded-xl bg-white px-2.5 py-1.5 text-xs">
+                  <div className="label">Next booking</div>
                   {c.next ? (
                     <button className="text-left hover:underline" onClick={() => setOpen(c.next.id)}>
                       {c.next.date !== now.date && `${fmtDate(c.next.date)} · `}{t(c.next.start)} · {c.next.stylist} · {svc(c.next.service)}
                     </button>
                   ) : <span className="text-muted">Nothing upcoming.</span>}
                 </div>
-                <div className="mt-3 text-xs">
-                  <div className="label mb-1">On shift today</div>
-                  {c.stylists.length ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {c.stylists.map((s) => (
-                        <span key={s.st} className={`rounded-full px-2 py-0.5 ${s.status === "working" ? "bg-[#e8f8ef] text-[#1d6f4d]" : s.status === "break" ? "bg-[#e4e5ee] text-[#5b5d78]" : s.status === "absent" ? "bg-[#fff1f2] text-[#a1203a]" : "bg-panel text-muted"}`}>
-                          {s.st}{s.status === "break" ? ` · break until ${t(s.breakUntil)}` : s.status === "absent" ? " · absent" : s.status === "off" ? " · off now" : ""}
-                        </span>
-                      ))}
-                    </div>
-                  ) : <span className="text-muted">Nobody on shift today.</span>}
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                  {c.stylists.length ? c.stylists.map((s) => (
+                    <span key={s.st} className={`rounded-full px-2 py-0.5 ${s.status === "working" ? "bg-[#e8f8ef] text-[#1d6f4d]" : s.status === "break" ? "bg-[#e4e5ee] text-[#5b5d78]" : s.status === "absent" ? "bg-[#fff1f2] text-[#a1203a]" : "bg-white text-muted"}`}>
+                      {s.st}{s.status === "break" ? ` · break until ${t(s.breakUntil)}` : s.status === "absent" ? " · absent" : s.status === "off" ? " · off now" : ""}
+                    </span>
+                  )) : <span className="text-muted">Nobody on shift today.</span>}
                 </div>
                 {c.absences.length > 0 && (
-                  <div className="mt-2 flex items-start gap-1.5 text-xs text-muted">
-                    <UserMinus size={13} className="mt-0.5 shrink-0" />
+                  <div className="mt-2 flex items-start gap-1.5 text-[11px] text-muted">
+                    <UserMinus size={12} className="mt-0.5 shrink-0" />
                     <span>{c.absences.map((a) => `${a.stylist} absent${a.reason ? ` (${a.reason})` : ""}`).join(", ")}</span>
                   </div>
                 )}
               </article>
             );
           })}
+        </div>
+      </section>
+
+      {/* Needs action · breaks · last 7 days */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+        <section className="card min-w-0 p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="font-semibold">Needs action</h2>
+            {na.length > 0 && <Link to="/needs-action" className="inline-flex items-center gap-1 text-xs text-accent hover:underline">See all <ArrowRight size={12} /></Link>}
+          </div>
+          {na.length ? (
+            <ul className="space-y-1.5">
+              {na.slice(0, 3).map((n) => (
+                <li key={n.appt.id}>
+                  <button onClick={() => setOpen(n.appt.id)} className="focus-ring w-full rounded-2xl bg-[#fff6e8] px-3 py-2 text-left text-xs text-[#7a4b12] hover:brightness-95">
+                    <span className="font-medium">{fmtDate(n.appt.date)} {t(n.appt.start)} · {name(n.appt.branch)}</span> — {n.reason}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted">Nothing needs action.</p>}
         </section>
 
-        <div className="min-w-0 space-y-5">
-          {/* Next up */}
-          <section className="card p-4">
-            <h2 className="mb-2 font-semibold">Next up</h2>
-            {next.length ? (
-              <ol className="space-y-1.5">
-                {next.map((x) => (
-                  <li key={x.id}>
-                    <button onClick={() => setOpen(x.id)} className="focus-ring flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-2 text-left text-sm hover:bg-[#e9ebf8]">
-                      <span className="w-20 shrink-0 text-xs font-semibold">{x.date !== now.date ? <>{fmtDate(x.date)}<br /></> : null}{t(x.start)}</span>
-                      <span className="min-w-0 flex-1 truncate">{firstName(x.customer)} · {svc(x.service)}</span>
-                      <span className="shrink-0 text-xs text-muted">{x.stylist} · {name(x.branch)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            ) : <p className="text-sm text-muted">No upcoming bookings.</p>}
-          </section>
+        <section className="card min-w-0 p-4">
+          <h2 className="mb-2 flex items-center gap-2 font-semibold"><Coffee size={15} /> Breaks today</h2>
+          {breaks.length ? (
+            <ul className="space-y-1.5">
+              {breaks.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-panel px-3 py-2 text-xs">
+                  <Avatar name={b.stylist} size="xs" />
+                  <span className="font-medium">{b.stylist}</span>
+                  <span>{t(b.start)}–{t(b.end)}</span>
+                  {b.over && <span className="ml-auto rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11px] font-medium text-[#a1203a]">Over 90 min</span>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted">No breaks reported today.</p>}
+        </section>
 
-          {/* Needs action preview */}
-          <section className="card p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="font-semibold">Needs action</h2>
-              {na.length > 0 && <Link to="/needs-action" className="flex items-center text-xs text-accent hover:underline">See all <ChevronRight size={13} /></Link>}
-            </div>
-            {na.length ? (
-              <ul className="space-y-1.5">
-                {na.slice(0, 3).map((n) => (
-                  <li key={n.appt.id}>
-                    <button onClick={() => setOpen(n.appt.id)} className="focus-ring w-full rounded-2xl bg-[#fff6e8] px-3 py-2 text-left text-xs text-[#7a4b12] hover:brightness-95">
-                      <span className="font-medium">{fmtDate(n.appt.date)} {t(n.appt.start)} · {name(n.appt.branch)}</span> — {n.reason}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-sm text-muted">Nothing needs action.</p>}
-          </section>
-
-          {/* Breaks today */}
-          <section className="card p-4">
-            <h2 className="mb-2 flex items-center gap-2 font-semibold"><Coffee size={15} /> Breaks today</h2>
-            {breaks.length ? (
-              <ul className="space-y-1.5">
-                {breaks.map((b) => (
-                  <li key={b.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-panel px-3 py-2 text-xs">
-                    <Avatar name={b.stylist} size="xs" />
-                    <span className="font-medium">{b.stylist}</span>
-                    <span>{t(b.start)}–{t(b.end)}</span>
-                    {b.over && <span className="ml-auto rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11px] font-medium text-[#a1203a]">Over 90 min</span>}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-sm text-muted">No breaks reported today.</p>}
-          </section>
-
-          {/* Last 7 days */}
-          <section className="card p-4">
-            <h2 className="mb-3 font-semibold">Last 7 days</h2>
-            <Bars days={days} />
-          </section>
-        </div>
+        <section className="card min-w-0 p-4">
+          <h2 className="mb-3 font-semibold">Last 7 days</h2>
+          <Bars days={days} />
+        </section>
       </div>
 
       {open && <AppointmentPanel key={open} apptId={open} onClose={() => setOpen(null)} onOpen={setOpen} />}
@@ -161,24 +251,27 @@ export default function Dashboard() {
   );
 }
 
-function Tile({ icon: Icon, label, value, sub, alert, link }) {
-  return (
-    <div className={`card h-full p-4 ${link ? "transition hover:-translate-y-0.5" : ""}`}>
-      <div className="flex items-center gap-2 text-xs text-muted">
-        <span className={`grid h-7 w-7 place-items-center rounded-full ${alert ? "bg-[#ffe0ec] text-[#9b3569]" : "bg-accent-soft text-accent"}`}><Icon size={14} /></span>
-        {label}
-      </div>
-      <div className="mt-2 text-2xl font-semibold">{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-muted">{sub}</div>}
-    </div>
-  );
-}
+const TONES = {
+  green: "bg-[#e3f7ec] text-[#1d8a5b]",
+  orange: "bg-[#ffeedd] text-[#c4661f]",
+  pink: "bg-[#ffe3ea] text-[#c23a5c]",
+  blue: "bg-[#e3ecff] text-[#2f62d6]",
+};
 
-function Mini({ label, value }) {
+function Tile({ icon: Icon, tone, value, label, sub, to }) {
   return (
-    <div className="rounded-2xl bg-panel px-3 py-2">
-      <div className="label">{label}</div>
-      <div className="font-semibold">{value}</div>
+    <div className="card flex flex-col p-4">
+      <div className="flex items-center gap-3">
+        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${TONES[tone]}`}><Icon size={18} /></span>
+        <div className="min-w-0">
+          <div className="text-2xl font-semibold leading-tight">{value}</div>
+          <div className="truncate text-xs text-muted">{label}</div>
+        </div>
+      </div>
+      {sub && <div className="mt-2 text-[11px] text-muted">{sub}</div>}
+      <Link to={to} className="focus-ring mt-3 flex items-center justify-between border-t border-line pt-2.5 text-xs text-muted hover:text-ink">
+        See details <ArrowRight size={14} />
+      </Link>
     </div>
   );
 }
@@ -193,7 +286,7 @@ function Bars({ days }) {
         {days.map((d) => (
           <div key={d.date} role="listitem" aria-label={`${fmtDate(d.date)}: ${d.count} booking${d.count === 1 ? "" : "s"}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
             <span className="text-[11px] font-medium" aria-hidden="true">{d.count}</span>
-            <div className="w-full rounded-t-lg bg-gradient-to-t from-[#2f7bf5] to-[#8b5cf6]" style={{ height: `${(d.count / max) * 100}%`, minHeight: d.count ? 4 : 2, opacity: d.count ? 1 : 0.25 }} />
+            <div className="w-full rounded-t-lg bg-ink" style={{ height: `${(d.count / max) * 100}%`, minHeight: d.count ? 4 : 2, opacity: d.count ? 0.85 : 0.15 }} />
           </div>
         ))}
       </div>

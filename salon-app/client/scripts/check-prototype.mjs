@@ -157,6 +157,10 @@ check("Dashboard: last 7 days ends on the clock date (all: 1,3,1,3,1,2,3; Centra
   same(D.last7Days(dbN, ALL, NOWC).map((d) => d.count), [1, 3, 1, 3, 1, 2, 3])
   && same(D.last7Days(dbN, ["central"], NOWC).map((d) => d.count), [0, 2, 1, 0, 1, 0, 3])
   && D.last7Days(dbN, ALL, NOWC)[6].date === NOWC.date && D.last7Days(dbN, ALL, NOWC)[0].date === "2026-11-23");
+check("Dashboard table tabs: upcoming W02,B01,B02,E03; today A15,A12,A16; cancelled newest first from 7 days back",
+  same(D.bookingRows(dbN, ALL, NOWC, "upcoming").map((x) => x.id), ["W02", "B01", "B02", "E03"])
+  && same(D.bookingRows(dbN, ALL, NOWC, "today").map((x) => x.id), ["A15", "A12", "A16"])
+  && D.bookingRows(dbN, ALL, NOWC, "cancelled").every((x, i, a) => x.state === "cancelled" && x.date >= "2026-11-23" && (i === 0 || `${a[i - 1].date}${a[i - 1].start}` >= `${x.date}${x.start}`)));
 check("Dashboard: no 'revenue' in any label or on the page; booked value says 'not collected'",
   !JSON.stringify(D.LABELS).toLowerCase().includes("revenue") && !src("pages/Dashboard.jsx").toLowerCase().includes("revenue")
   && D.LABELS.bookedValue === "Booked value (not collected)");

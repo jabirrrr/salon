@@ -111,3 +111,20 @@ export function last7Days(db, branchIds, now) {
     return { date, count: rows.filter((x) => x.date === date).length };
   });
 }
+
+/**
+ * Rows for the bookings table tabs:
+ *  upcoming  = the next 10 status-'booked' bookings from the clock time on;
+ *  today     = every booking on the clock date (any status), in time order;
+ *  cancelled = cancelled bookings dated from 7 days back onwards, newest first.
+ */
+export function bookingRows(db, branchIds, now, tab) {
+  const rows = db.appointments.filter(inBranches(branchIds));
+  const byTime = (a, b) => stamp(a.date, a.start) - stamp(b.date, b.start);
+  if (tab === "today") return rows.filter((x) => x.date === now.date).sort(byTime);
+  if (tab === "cancelled") {
+    const from = addDays(now.date, -6);
+    return rows.filter((x) => x.state === "cancelled" && x.date >= from).sort((a, b) => byTime(b, a));
+  }
+  return nextUp(db, branchIds, now, 10);
+}
