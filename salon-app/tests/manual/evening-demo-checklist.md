@@ -27,7 +27,7 @@ Every demo account uses the test password `DEMO_PASSWORD` in `salon-app/src/db/s
 ## 1. Sign in per role (M3-M1, M3-M2)
 | # | Step | Expected | Actual | Result |
 |---|---|---|---|---|
-| 1.1 | Sign in as **O1** `owner@demo-salon.example` | Home with all five Demo branches (North, Central, South, East, West); menu includes Summary, Hours, Stylists, Customers, Needs action | | |
+| 1.1 | Sign in as **O1** `owner@demo-salon.example` | *Note (2026-11-24, DASH-1): owner and branch managers now land on the **Dashboard** first (checked in §11); open the menu for the rest.* Home with all five Demo branches (North, Central, South, East, West); menu includes Summary, Hours, Stylists, Customers, Needs action | | |
 | 1.2 | Sign out; sign in as **BM-Central** `bm.central@demo-salon.example` | Only Central; Summary visible for Central | | |
 | 1.3 | Sign out; sign in as **R-Central** `desk.central@demo-salon.example` | Only Central day view; **no Summary** in the menu | | |
 | 1.4 | Sign out; sign in as **ST1** `st1@demo-salon.example` | Phone-style "My schedule" page, no desk menu | | |
@@ -131,5 +131,22 @@ Added later on 2026-11-23 for the new feature. **Start with a fresh seed:** stop
 | 10.9 | Sign in as **R-Central**; open Stylists (if the menu offers it) | **No** "Over 90 min" shown to the receptionist | | |
 | 10.10 | As **R-Central**, book **ST1 on Thu 3 Dec at 15:00** (Haircut, Asha). Then as **ST1**, report a break **Thu 3 Dec 15:00 for 30 min** | Break saved; the 15:00 booking is **not** cancelled or moved | | |
 | 10.11 | As **BM-Central**, open **Needs action** | The Thu 3 Dec 15:00 booking is listed, with a reason saying the stylist is on a break | | |
+
+## 11. Dashboard for owner and branch managers (decision DASH-1, CH-019)
+Added 2026-11-24. **Start with a fresh seed** (stop the server, `npm run reset`, start it again): sections 2–4 and 10 change bookings and breaks, and the numbers below assume the seed as it loads. Demo clock: **Sun 29 Nov 2026, 18:00**. The Dashboard works its numbers out in the browser, so every tile is checked against another screen (risk RK-29).
+
+| # | Step | Expected | Actual | Result |
+|---|---|---|---|---|
+| 11.1 | Sign in as **O1** | Lands on the **Dashboard** (not a day view) | | |
+| 11.2 | Read the **today** tile(s) and open each branch's day view for Sun 29 Nov | Same bookings in both places. QA's hand count from the seed: **Central 3** (A15 10:00 completed, A12 12:00 completed, A16 17:00 still booked); North, South, East, West 0 | | |
+| 11.3 | Read **who is on shift / on a break** today | Matches Stylists / day view. Seed: on shift Sunday = ST1 and ST2 (Central), ST3 (South), ST5 (West); ST4 (East, closed Sundays) not on shift; no breaks in the seed | | |
+| 11.4 | Read the **Needs action preview**; open Needs action | Same items. Seed: **B01** (11:00) and **B02** (12:00, WhatsApp) on Tue 1 Dec, Central closed for "Diwali (test label)" | | |
+| 11.5 | Read **next-up bookings** and the **7-day strip**; compare with the day views for the same days | Same bookings and counts. If the strip covers Mon 30 Nov–Sun 6 Dec, QA's hand count is: Tue 1 Dec **3** (B01, B02 Central; W02 West), Wed 2 Dec **1** (E03 East), the other days 0 | | |
+| 11.6 | Read the money label; press Ctrl+F and search "revenue" | Label says **"Booked value (not collected)"**; "revenue" not found; no customer phone numbers anywhere on the page | | |
+| 11.7 | Look at the **breaks** area and the **Over 90 min** flag | Fresh seed has no breaks: the area shows none and no flag. The flag can't be reached today at 18:00 (at most 60 min of shift left), so check it after section 10's step 10.7: write down whether the Dashboard shows ST1's Wed 2 Dec breaks and "Over 90 min" (owner/BM only) | | |
+| 11.8 | Sign out; sign in as **BM-Central** | Lands on the Dashboard; **only Central** in every tile (no North, South, East or West bookings) | | |
+| 11.9 | Sign in as **R-Central**, type `/dashboard` in the address bar; then as **ST1** do the same | Both refused (access denied page or sent to their own home); no Dashboard numbers shown | | |
+| 11.10 | As O1, phone view 375 px (F12 → device toolbar) | Dashboard readable, no sideways scrolling | | |
+| 11.11 | Switch **12 h** then **24 h** | Every time on the Dashboard changes format (e.g. 5:00 PM ↔ 17:00) | | |
 
 **Not covered tonight (cut by SCH-1):** WhatsApp door, online deploy, feedback/ratings/photos, staff and service editing, "tomorrow" suggestions.
