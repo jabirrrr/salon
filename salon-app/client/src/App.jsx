@@ -6,6 +6,7 @@ import Shell from "./components/Shell.jsx";
 import { Empty, Toaster } from "./components/ui.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import SignIn from "./pages/SignIn.jsx";
+import Dashboard from "./pages/Dashboard.jsx";
 import DayView from "./pages/DayView.jsx";
 import NeedsAction from "./pages/NeedsAction.jsx";
 import Stylists from "./pages/Stylists.jsx";
@@ -18,9 +19,12 @@ import Denied from "./pages/Denied.jsx";
 import MySchedule from "./pages/stylist/MySchedule.jsx";
 
 const PAGES = {
-  "/day": DayView, "/needs-action": NeedsAction, "/stylists": Stylists, "/customers": Customers,
+  "/dashboard": Dashboard, "/day": DayView, "/needs-action": NeedsAction, "/stylists": Stylists, "/customers": Customers,
   "/hours": Hours, "/summary": Summary, "/setup": Setup,
 };
+
+// Where each role lands after sign-in (and for an unknown address): owner and BM see the dashboard first.
+export const landing = (role) => (role === "stylist" ? "/me" : role === "owner" || role === "manager" ? "/dashboard" : "/day");
 
 function NotInMvp() {
   return (
@@ -50,6 +54,8 @@ export default function App() {
     routes = (
       <Routes>
         <Route path="/me" element={<MySchedule />} />
+        {/* the dashboard is for owner and branch managers: typing its address shows "no access" */}
+        <Route path="/dashboard" element={<Denied />} />
         <Route path="*" element={<Navigate to="/me" replace />} />
       </Routes>
     );
@@ -68,7 +74,7 @@ export default function App() {
           return <Route key={n.to} path={n.to} element={n.roles.includes(user.role) ? <Page /> : <Denied />} />;
         })}
         <Route path="/whatsapp" element={<NotInMvp />} />
-        <Route path="*" element={<Navigate to="/day" replace />} />
+        <Route path="*" element={<Navigate to={landing(user.role)} replace />} />
       </Routes>
     );
   }
