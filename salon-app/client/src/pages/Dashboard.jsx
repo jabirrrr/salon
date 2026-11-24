@@ -9,8 +9,10 @@ import { useStore } from "../store.jsx";
 import { endOf, needsAction } from "../lib/rules.js";
 import { bookingRows, branchToday, breaksToday, LABELS, last7ByState, staffNow, todayCounts } from "../lib/dashboard.js";
 import WeekChart from "../components/WeekChart.jsx";
+import PhotoThumb from "../components/PhotoThumb.jsx";
+import { recentPhotos } from "../lib/photos.js";
 import { fmtDate, fmtDateLong, rupees } from "../lib/time.js";
-import { Avatar, Empty, StatePill } from "../components/ui.jsx";
+import { Avatar, Empty, Modal, StatePill } from "../components/ui.jsx";
 
 // Dashboard for owner and branch managers. Layout after the developer's reference picture (2026-11-24):
 // header chips + report button, four stat tiles with "See details", a tabbed bookings table, then a row of
@@ -28,6 +30,7 @@ export default function Dashboard() {
   const [tab, setTab] = useState("upcoming");
   const [branchFilter, setBranchFilter] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
+  const [photo, setPhoto] = useState(null); // the style photo shown large
 
   if (!now?.date) return <div className="grid min-h-full place-items-center p-8 text-sm text-muted">Loading…</div>;
 
@@ -212,6 +215,25 @@ export default function Dashboard() {
         </div>
       </section>
 
+      {/* Recent styles (PHO-1, demo with sample images only). Receptionists never receive photos. */}
+      <section className="card mt-5 p-4 md:p-5">
+        <h2 className="font-semibold">Recent styles</h2>
+        <p className="mb-3 text-xs text-muted">Photos of finished styles, added by stylists (only for customers who agreed).</p>
+        {recentPhotos(db, 6).length ? (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+            {recentPhotos(db, 6).map((p) => (
+              <li key={p.id} className="min-w-0 rounded-[1.25rem] bg-panel p-2">
+                <PhotoThumb id={p.id} alt={`Style by ${p.stylist}, ${fmtDate(p.date)}`} className="aspect-square w-full" onClick={() => setPhoto(p)} />
+                <div className="mt-2 px-1 text-xs">
+                  <div className="truncate font-medium">{firstName(p.customer)} · {p.stylist}</div>
+                  <div className="truncate text-muted">{fmtDate(p.date)} · {name(p.branch)}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : <Empty title="No style photos yet">Stylists can add photos of a finished style from their phone page.</Empty>}
+      </section>
+
       {/* Needs action · breaks */}
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <section className="card min-w-0 p-4">
@@ -250,6 +272,11 @@ export default function Dashboard() {
 
       </div>
 
+      {photo && (
+        <Modal title={`Style by ${photo.stylist}`} subtitle={`${firstName(photo.customer)} · ${fmtDate(photo.date)}${photo.time ? ` · ${t(photo.time)}` : ""} · ${name(photo.branch)}`} onClose={() => setPhoto(null)}>
+          <PhotoThumb id={photo.id} alt={`Style by ${photo.stylist}, ${fmtDate(photo.date)}`} className="min-h-40 w-full !bg-transparent" large />
+        </Modal>
+      )}
       {open && <AppointmentPanel key={open} apptId={open} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </Shell>
   );
