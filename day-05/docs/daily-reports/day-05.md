@@ -33,7 +33,8 @@ What was built on top of the scaffold today (details in the implementation docum
 | `npm test` after the security fixes (68 tests) | Me | 68/68 | `project-docs/evidence-merged-main-npm-test-developer-run-2026-11-23.txt` |
 | `npm test`, everything merged (93 tests, 6 files) | Me | **93/93, 0 fail, 0 todo** | `project-docs/evidence-merged-main-npm-test-developer-run-2026-11-23-93.txt` (copies in `day-05/docs/evidence/`) |
 | The same suite at earlier stages (37, 68, 81 tests) | AI assistant | all pass | `project-docs/evidence-merged-main-npm-test-ai-run-*.txt` |
-| `npm test` after the WhatsApp merge (111 tests, 7 files) | AI assistant | **111/111** | `project-docs/evidence-merged-main-npm-test-ai-run-2026-11-23-after-whatsapp-111.txt` (**my own run is still 93**) |
+| `npm test` after the WhatsApp merge (111 tests, 7 files) | AI assistant | **111/111** | `project-docs/evidence-merged-main-npm-test-ai-run-2026-11-23-after-whatsapp-111.txt` (my own run of the later code is the next row) |
+| `npm test` on final main (121 tests, 8 files, includes WhatsApp, photos and the sign-in race test AUTH-16), 2026-11-24 | Me | **121/121, 0 fail, 0 todo** | `project-docs/evidence-merged-main-npm-test-developer-run-2026-11-24-121.txt` (summary lines only) |
 | Screen checks (40) and build | AI assistant | 40/40, build passes | AI run, output not saved |
 | Browser checks as each role (booking reaches the database, customer lookup, break saved and removed, Complete button, Customers, Stylists, account menu) | AI assistant | worked as expected | AI-reported, **output not saved** (one HTTP check is saved: `evidence-neon-e2e-ai-run.txt`) |
 | Manual evening checklist: section 1 (sign in as each role), section 5 (weekly summary equals the PRD) and section 2 steps 2.1 to 2.5 (booking, clash, closed day, free-slot list, past time) | Me | all passed; 2.6 (timed walk-in) skipped | `project-docs/milestone-03-booking-day-view/evidence-evening-checklist-2026-11-23-developer.md` (my overall results only, no per-row text and no screenshots) |
@@ -85,7 +86,7 @@ The main session acted as coordinator. Five sessions worked in parallel in their
 ## 7. Next day (Day 6)
 
 - Finish the manual checklist (sections 3, 4, 6, 7, 8 and 10).
-- Run `npm test` again myself (111 tests); do the Meta console steps with the free tunnel; run the one-hour test.
+- Do the Meta console steps with the free tunnel; run the one-hour test.
 - Send Razeen the approvals sheet and chase the open items in section 5.
 - Decide whether to put the server online (only after Razeen accepts the hosting terms).
 - Stabilise: fix whatever the checklist finds; plan Milestone 7.
