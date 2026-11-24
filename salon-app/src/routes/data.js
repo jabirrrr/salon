@@ -1,16 +1,17 @@
 // Everything the screens need, read from the database and limited to what the signed-in user may see.
 // `GET /api/bootstrap` returns the data in the shape the M1 screens already use, so they could switch
 // from fake data to the database in one evening (change entry CH-010: not in the Day 4 API contracts).
-import { Router } from "express";
+import express, { Router } from "express";
 import { z } from "zod";
 import { pool, tx } from "../db/pool.js";
-import { fail, forbidden, notFound, fromDb, unauthenticated } from "../lib/errors.js";
+import { ApiError, fail, forbidden, notFound, fromDb, unauthenticated } from "../lib/errors.js";
 import { toLocal, hhmm, addDays } from "../lib/time.js";
 import { now, realNow } from "../services/clock.js";
 import { requireBranch, logDenied } from "../services/context.js";
 import { createBooking, changeState, reschedule, parse, bookingSchema } from "../services/booking.js";
 import { searchSlots } from "../services/slots.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
+import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -58,6 +59,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const canSeeReason = (staffId) => (isStylist ? staffId === ctx.staffId
     : ctx.role === "owner" || (ctx.role === "branch_manager" && (staffBranches[staffId] ?? []).some((b) => ctx.branchIds.has(b))));
 
+  const photos = await photosFor(ctx);   // PHO-1: metadata only; owner all, BM their branches, stylist own, receptionist none
   const breaks = await breaksFor(ctx);   // BRK-1: active only; stylist own, owner all, BM / R their branches
   res.json({
     now: toLocal(now()),
@@ -80,6 +82,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
       photoConsent: c.photo_consent, note: c.style_note ? { text: c.style_note, by: c.style_note_by } : null })),
     closures: closures.map((c) => ({ id: c.id, branch: c.branch_id, label: c.name, from: c.start_date, to: c.end_date })),
     breaks,
+    photos,
     absences: absences.flatMap((a) => {
       // F3: the reason (can be health-related) only for the stylist themself, the owner, or a BM of one of their branches
       const reason = canSeeReason(a.staff_id) ? a.reason : undefined;
@@ -132,6 +135,39 @@ r.get("/slots", wrap(async (req, res) => res.json(await searchSlots(req.ctx, req
 // Stylist breaks (BRK-1): stylists only
 r.post("/breaks", wrap(async (req, res) => res.status(201).json(await createBreak(req.ctx, req, req.body))));
 r.post("/breaks/:id/withdraw", wrap(async (req, res) => res.json(await withdrawBreak(req.ctx, req, req.params.id))));
+
+// Style photos (PHO-1: demo, sample images only). Upload body = the raw image bytes (JPEG / PNG / WebP, max 2 MB).
+// Who may upload is checked BEFORE the body is read; the raw parser is mounted for this route only.
+const photoAccess = async (req, res, next) => {
+  try { if (!req.ctx) throw unauthenticated(); req.photoAppt = await checkUpload(req.ctx, req, req.params.id); next(); }
+  catch (e) { next(fromDb(e) ?? e); }
+};
+const rawImage = express.raw({ type: () => true, limit: PHOTO_MAX_BYTES });
+const readImage = (req, res, next) => rawImage(req, res, (err) => {
+  if (!err) return next();
+  if (err.type === "entity.too.large") return next(new ApiError(413, "413", "The photo is larger than 2 MB."));
+  return next(new ApiError(400, "VALIDATION_FAILED", "The photo could not be read."));
+});
+r.post("/appointments/:id/photos", photoAccess, readImage,
+  wrap(async (req, res) => res.status(201).json(await savePhoto(req.ctx, req.photoAppt, req.get("Content-Type"), req.body))));
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+r.get("/photos/:id", wrap(async (req, res) => {
+  const p = await loadViewable(req.ctx, req, req.params.id);
+  const stream = photoStream(p);
+  await new Promise((resolve, reject) => {
+    stream.on("error", (e) => (e.code === "ENOENT" && !res.headersSent ? reject(notFound()) : reject(e)));
+    stream.on("open", () => {
+      res.set({
+        "Content-Type": p.mime, "Content-Length": String(p.bytes), "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff", "Content-Disposition": `inline; filename="style-photo.${EXT[p.mime]}"`,
+      });
+      stream.pipe(res);
+    });
+    res.on("finish", resolve);
+    res.on("close", resolve);
+  });
+}));
+r.post("/photos/:id/withdraw", wrap(async (req, res) => res.json(await withdrawPhoto(req.ctx, req, req.params.id))));
 
 // Customers (one per phone per salon, AC-09)
 const DESK = ["owner", "branch_manager", "receptionist"];
