@@ -9,7 +9,7 @@ import { absenceOn, shiftOn, ACTIVE, breakEnd, breakMinutesOn, breaksOn, BREAK_L
 import { dayName, mondayOf, addDays, stamp } from "../lib/time.js";
 import { Avatar, Stat, Tabs, Empty } from "../components/ui.jsx";
 
-const DOT = { north: "bg-[#6c8cff]", central: "bg-danger-solid", south: "bg-success-solid", east: "bg-[#a970ff]", west: "bg-[#ff8a4c]", xmain: "bg-warning-solid" };
+const DOT = { north: "bg-[#4f5bd5]", central: "bg-[#e07b39]", south: "bg-[#159a86]", east: "bg-[#b8901a]", west: "bg-[#c2417a]", xmain: "bg-neutral-solid" }; // lib/branchColors.js
 
 // Stylists board — the reference's card grid, one card per stylist the user may see.
 export default function Stylists() {

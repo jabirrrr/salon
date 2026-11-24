@@ -60,8 +60,8 @@ export default function Summary() {
               <div className="mt-5">
                 <div className="label mb-1.5">By source</div>
                 <div className="flex h-3 overflow-hidden rounded-full bg-panel">
-                  <div className="bg-[#c9c6ff]" style={{ width: `${s.total ? (s.desk / s.total) * 100 : 0}%` }} />
-                  <div className="bg-[#9fe3c2]" style={{ width: `${s.total ? (s.whatsapp / s.total) * 100 : 0}%` }} />
+                  <div className="bg-[#1d5fd6]" style={{ width: `${s.total ? (s.desk / s.total) * 100 : 0}%` }} />
+                  <div className="bg-[#7fb0ff]" style={{ width: `${s.total ? (s.whatsapp / s.total) * 100 : 0}%` }} />
                 </div>
                 <div className="mt-1.5 flex justify-between text-xs">
                   <span>Desk {s.desk}</span><span>WhatsApp {s.whatsapp}</span>

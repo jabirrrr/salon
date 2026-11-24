@@ -35,7 +35,7 @@ export default function MiniTable({ title, rows, first, onOpen, empty = "Nothing
         })}
         {!rows.length && <div className="px-2 py-3 text-xs text-muted">{empty}</div>}
         {rows.length > 3 && (
-          <button onClick={() => setAll(!all)} className="focus-ring rounded-lg px-2 pt-1 text-[11px] font-medium text-accent hover:underline">
+          <button onClick={() => setAll(!all)} className="focus-ring rounded-lg px-2 pt-1 text-[11px] font-medium text-link hover:underline">
             {all ? "Show less" : `Show ${rows.length - 3} more`}
           </button>
         )}

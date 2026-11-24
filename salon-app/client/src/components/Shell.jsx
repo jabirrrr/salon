@@ -26,7 +26,7 @@ export const NAV = [
 function Logo({ withName = false, dark = false }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5" title="Salon Desk">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-white"><Sparkles size={18} aria-hidden="true" /></span>
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[14px] bg-accent-secondary text-white"><Sparkles size={18} aria-hidden="true" /></span>
       {withName && <span className={`truncate font-[var(--font-heading)] text-[15px] font-semibold ${dark ? "text-white" : "text-ink"}`} style={{ fontFamily: "var(--font-heading)" }}>Salon Desk</span>}
     </div>
   );
@@ -86,7 +86,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
         aria-label="Sidebar"
       >
         <div className={`flex h-16 items-center ${collapsed ? "justify-center px-0" : "px-4"}`}>
-          <Logo withName={!collapsed} dark />
+          <Logo withName={!collapsed} />
         </div>
         <nav className="scroll-thin flex flex-1 flex-col gap-1 overflow-y-auto px-3 pt-2" aria-label="Main">
           {items.map((n) => (
@@ -96,13 +96,12 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
               title={collapsed ? n.label : undefined}
               aria-label={collapsed ? n.label : undefined}
               className={({ isActive }) =>
-                `focus-ring relative flex h-11 shrink-0 items-center gap-3 rounded-lg text-sm font-medium transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${isActive ? "bg-sidebar-active text-white" : "hover:bg-sidebar-hover hover:text-white"}`
+                `focus-ring relative flex h-11 shrink-0 items-center gap-3 rounded-full text-sm font-medium transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${isActive ? "bg-sidebar-active text-white shadow-sm" : "hover:bg-sidebar-hover hover:text-ink"}`
               }
             >
               {({ isActive }) => (
                 <>
-                  {isActive && <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r bg-accent-secondary" aria-hidden="true" />}
-                  <n.icon size={20} strokeWidth={1.8} aria-hidden="true" />
+                                    <n.icon size={20} strokeWidth={1.8} aria-hidden="true" />
                   {!collapsed && <span className="truncate">{n.label}</span>}
                   {n.badge && naCount > 0 && (
                     collapsed
@@ -114,10 +113,10 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-white/10 p-3">
+        <div className="border-t border-line-strong/60 p-3">
           <button
             onClick={() => setCollapsed((c) => !c)}
-            className={`focus-ring mb-1 flex h-10 w-full items-center gap-3 rounded-lg text-sm transition-colors hover:bg-sidebar-hover hover:text-white ${collapsed ? "justify-center" : "px-3"}`}
+            className={`focus-ring mb-1 flex h-10 w-full items-center gap-3 rounded-full text-sm transition-colors hover:bg-sidebar-hover hover:text-ink ${collapsed ? "justify-center" : "px-3"}`}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
@@ -126,20 +125,20 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setMenu((m) => !m)}
-              className={`focus-ring flex w-full items-center gap-3 rounded-lg py-1.5 text-left transition-colors hover:bg-sidebar-hover ${collapsed ? "justify-center" : "px-2"}`}
+              className={`focus-ring flex w-full items-center gap-3 rounded-full py-1.5 text-left transition-colors hover:bg-sidebar-hover ${collapsed ? "justify-center" : "px-2"}`}
               aria-label="Account menu"
               aria-expanded={menu}
             >
               <Avatar name={user.id} size="sm" />
               {!collapsed && (
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-white">{user.id}</span>
+                  <span className="block truncate text-sm font-medium text-ink">{user.id}</span>
                   <span className="block truncate text-xs">{user.label}</span>
                 </span>
               )}
             </button>
             {menu && (
-              <div role="menu" className="rise absolute bottom-0 left-full z-40 ml-2 w-60 rounded-xl border border-line bg-surface p-2 text-ink shadow-[0_12px_32px_-8px_rgb(33_28_53/.3)]">
+              <div role="menu" className="rise absolute bottom-0 left-full z-40 ml-2 w-60 rounded-xl border border-line bg-surface p-2 text-ink shadow-[0_12px_32px_-8px_rgb(22_22_46/.3)]">
                 <div className="px-2 py-1.5">
                   <div className="text-sm font-semibold">{user.id}</div>
                   <div className="label">{user.label} · {org.name}</div>
@@ -157,9 +156,9 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar, 64px: where you are working (branch), how times show, and the demo clock */}
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface px-4 md:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 bg-canvas/90 px-4 backdrop-blur md:px-6 lg:px-8">
           <div className="md:hidden"><Logo /></div>
-          <span className="hidden h-9 min-w-0 items-center gap-1.5 truncate rounded-lg bg-panel px-3 text-xs text-muted lg:inline-flex" title="The prototype uses a fixed clock (PRD §31.4)">
+          <span className="hidden h-9 min-w-0 items-center gap-1.5 truncate rounded-full bg-white/70 px-3 text-xs text-muted lg:inline-flex" title="The prototype uses a fixed clock (PRD §31.4)">
             <FlaskConical size={14} className="shrink-0" aria-hidden="true" /> Prototype · fictional data · {fmtDate(now.date)}, {t(now.time)}
           </span>
           <div className="ml-auto flex min-w-0 items-center gap-2">

@@ -123,7 +123,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                 <span>
                   {h.text}{" "}
                   {h.link && db.appointments.some((x) => x.id === h.link) && (
-                    <button className="text-xs text-accent hover:underline" onClick={() => onOpen?.(h.link)}>Open</button>
+                    <button className="text-xs text-link hover:underline" onClick={() => onOpen?.(h.link)}>Open</button>
                   )}
                 </span>
               </li>

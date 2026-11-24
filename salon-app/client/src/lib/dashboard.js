@@ -130,7 +130,7 @@ export function bookingRows(db, branchIds, now, tab) {
 }
 
 /** Chart series: per day for the 7 days ending on the clock date, how many bookings ended in each state. */
-export const CHART_STATES = ["completed", "booked", "cancelled", "no_show"];
+export const CHART_STATES = ["completed", "booked", "no_show", "cancelled"]; // palette order (validated)
 export function last7ByState(db, branchIds, now) {
   const rows = db.appointments.filter(inBranches(branchIds));
   return [6, 5, 4, 3, 2, 1, 0].map((back) => {
@@ -164,4 +164,62 @@ export function stylistsTodayList(db, branchIds, now) {
       photos: (db.photos ?? []).filter((p) => p.stylist === s.st).length,
     }))
     .sort((a, b) => a.stylist.localeCompare(b.stylist));
+}
+
+/** Chart series by branch: per day for the 7 days ending on the clock date, how many bookings each branch had
+ *  (every outcome counted, so the day totals match the "by outcome" chart). Keys are branch ids. */
+export function last7ByBranch(db, branchIds, now) {
+  const rows = db.appointments.filter(inBranches(branchIds)).filter((x) => CHART_STATES.includes(x.state));
+  return [6, 5, 4, 3, 2, 1, 0].map((back) => {
+    const date = addDays(now.date, -back);
+    const day = rows.filter((x) => x.date === date);
+    return Object.fromEntries([["date", date], ...branchIds.map((b) => [b, day.filter((x) => x.branch === b).length])]);
+  });
+}
+
+/** How the bookings of the last 7 days ended, added up (for the donut). */
+export function outcomeTotals(days) {
+  return Object.fromEntries(CHART_STATES.map((k) => [k, days.reduce((s, d) => s + (d[k] ?? 0), 0)]));
+}
+
+/** A branch needs at least this many bookings in the 7 days before it is ranked against the others. */
+export const MIN_TO_RANK = 3;
+
+/**
+ * "Which branch is doing well": per branch for the 7 days ending on the clock date — bookings, completed,
+ * lost (cancelled + no-show), share completed, share lost, average rating, booked value. Branches with enough
+ * bookings are ranked by share completed (fewer lost breaks a tie); the top one is "Doing well", the bottom
+ * one "Needs attention" (only when at least two are ranked and they differ), the rest "Steady".
+ */
+export function branchPerformance(db, branchIds, now) {
+  const from = addDays(now.date, -6);
+  const list = branchIds.map((b) => {
+    const rows = db.appointments.filter((x) => x.branch === b && x.date >= from && x.date <= now.date && CHART_STATES.includes(x.state));
+    const completed = rows.filter((x) => x.state === "completed").length;
+    const lost = rows.filter((x) => x.state === "cancelled" || x.state === "no_show").length;
+    const rated = rows.filter((x) => x.rating?.stars);
+    const total = rows.length;
+    return {
+      branch: b,
+      total,
+      completed,
+      lost,
+      noShow: rows.filter((x) => x.state === "no_show").length,
+      cancelled: rows.filter((x) => x.state === "cancelled").length,
+      donePct: total ? Math.round((completed / total) * 100) : 0,
+      lostPct: total ? Math.round((lost / total) * 100) : 0,
+      rating: rated.length ? rated.reduce((s, x) => s + x.rating.stars, 0) / rated.length : null,
+      ratings: rated.length,
+      bookedValue: rows.filter((x) => ACTIVE.includes(x.state)).reduce((s, x) => s + priceOf(db, x), 0),
+      ranked: total >= MIN_TO_RANK,
+    };
+  });
+  const ranked = list.filter((x) => x.ranked).sort((a, b) => b.donePct - a.donePct || a.lostPct - b.lostPct || b.total - a.total);
+  const best = ranked[0], worst = ranked.length > 1 ? ranked[ranked.length - 1] : null;
+  const differ = best && worst && (best.donePct !== worst.donePct || best.lostPct !== worst.lostPct);
+  for (const x of list) {
+    x.rank = x.ranked ? ranked.indexOf(x) + 1 : null;
+    x.verdict = !x.ranked ? "few" : x === best && (differ || ranked.length === 1) ? "good" : differ && x === worst ? "attention" : "steady";
+  }
+  return [...ranked, ...list.filter((x) => !x.ranked)];
 }

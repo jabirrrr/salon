@@ -8,7 +8,7 @@ import { Check, ChevronDown } from "lucide-react";
 // The list is drawn on <body> so a modal's scroll area never clips it, and it flips above when there is no room below.
 // variant "field" = form box (default), "pill" = small rounded filter in a header.
 const FIELD = "focus-ring flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm transition-colors hover:border-line-strong data-[open=true]:border-accent data-[open=true]:ring-2 data-[open=true]:ring-accent/20 md:h-10";
-const PILL = "focus-ring inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-surface pl-3 pr-2.5 text-sm font-medium transition-colors hover:bg-panel";
+const PILL = "focus-ring inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface pl-3.5 pr-2.5 text-sm font-medium transition-colors hover:bg-panel";
 const MAX_LIST = 264;
 
 const norm = (o) => (typeof o === "object" ? o : { value: o, label: String(o) });
@@ -124,7 +124,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
           role="listbox"
           onMouseDown={(e) => e.preventDefault()}   // keep focus on the box
           style={{ position: "fixed", left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: pos.width, maxHeight: pos.maxHeight }}
-          className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgb(33_28_53/.22)]"
+          className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgb(22_22_46/.22)]"
         >
           {opts.map((o, i) => (
             <li

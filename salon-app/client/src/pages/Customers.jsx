@@ -53,7 +53,7 @@ export default function Customers() {
       {look?.status === "error" && <div className="mb-4"><ErrorNote result={look.result} /></div>}
       {look?.status === "not_found" && (
         <Empty icon={UserPlus} title="No customer has this number.">
-          <button className="text-accent hover:underline" onClick={() => setAdding(true)}>Add them as a new customer</button>
+          <button className="text-link hover:underline" onClick={() => setAdding(true)}>Add them as a new customer</button>
         </Empty>
       )}
       {!list.length && !look && (

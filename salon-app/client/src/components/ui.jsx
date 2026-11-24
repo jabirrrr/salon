@@ -8,7 +8,7 @@ const AVATAR_TONES = [
   "bg-info-soft text-info",
   "bg-success-soft text-success",
   "bg-warning-soft text-warning",
-  "bg-[#fce7f3] text-[#9d174d]",
+  "bg-progress-soft text-progress",
 ];
 const tone = (key) => AVATAR_TONES[[...key].reduce((s, ch) => s + ch.charCodeAt(0), 0) % AVATAR_TONES.length];
 
@@ -56,7 +56,7 @@ const BTN_VARIANT = {
   outline: "bg-surface text-ink ring-1 ring-inset ring-line hover:bg-panel hover:ring-line-strong active:bg-panel-hover",
   ghost: "text-ink hover:bg-panel active:bg-panel-hover",
   destructive: "bg-danger-solid text-white hover:bg-danger-hover active:bg-[#991b1b]",
-  link: "text-accent underline-offset-4 hover:underline !h-auto !min-w-0 !px-0",
+  link: "text-link underline-offset-4 hover:underline !h-auto !min-w-0 !px-0",
 };
 BTN_VARIANT.accent = BTN_VARIANT.primary;
 BTN_VARIANT.soft = BTN_VARIANT.outline;
@@ -77,7 +77,7 @@ export function Button({ variant = "primary", size = "md", loading = false, clas
       type="button"
       aria-busy={loading || undefined}
       disabled={disabled || loading}
-      className={`focus-ring relative inline-flex shrink-0 items-center justify-center rounded-lg font-medium leading-5 transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${hasText && variant !== "link" ? "min-w-20" : ""} ${sz.cls} ${BTN_VARIANT[variant] ?? BTN_VARIANT.primary} ${className}`}
+      className={`focus-ring relative inline-flex shrink-0 items-center justify-center rounded-full font-medium leading-5 transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${hasText && variant !== "link" ? "min-w-20" : ""} ${sz.cls} ${BTN_VARIANT[variant] ?? BTN_VARIANT.primary} ${className}`}
       {...props}
     >
       <span className={`inline-flex items-center justify-center gap-[inherit] ${loading ? "invisible" : ""}`}>
@@ -142,7 +142,7 @@ export function Modal({ title, subtitle, onClose, children, footer, wide, size }
   }, []);
   const w = MODAL_W[size ?? (wide ? "lg" : "md")];
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#2b1810]/40 p-0 sm:items-center sm:p-6" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-6" onMouseDown={onClose}>
       <div
         ref={box}
         tabIndex={-1}
@@ -150,7 +150,7 @@ export function Modal({ title, subtitle, onClose, children, footer, wide, size }
         aria-modal="true"
         aria-label={title}
         onMouseDown={(e) => e.stopPropagation()}
-        className={`rise flex max-h-[92vh] w-full flex-col rounded-t-[16px] border border-line bg-surface shadow-[0_24px_48px_-12px_rgb(33_28_53/.25)] outline-none sm:rounded-[16px] ${w}`}
+        className={`rise flex max-h-[92vh] w-full flex-col rounded-t-[16px] border border-line bg-surface shadow-[0_24px_48px_-12px_rgb(22_22_46/.25)] outline-none sm:rounded-[16px] ${w}`}
       >
         <div className="flex items-start justify-between gap-4 px-4 pb-3 pt-5 sm:px-6">
           <div className="min-w-0">

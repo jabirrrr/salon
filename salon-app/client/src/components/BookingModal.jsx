@@ -113,7 +113,7 @@ export default function BookingModal({ initial, onClose }) {
                   <div className="text-sm font-medium">{chosen.name}</div>
                   <div className="label">{fmtPhone(chosen.phone)}</div>
                 </div>
-                <button className="text-xs text-accent hover:underline" onClick={() => setForm((f) => ({ ...f, customer: "" }))}>Change</button>
+                <button className="text-xs text-link hover:underline" onClick={() => setForm((f) => ({ ...f, customer: "" }))}>Change</button>
               </div>
             ) : (
               <div className="rounded-2xl bg-panel p-2">

@@ -48,7 +48,7 @@ export default function SignIn() {
 
   return (
     <div className="flex min-h-full items-center justify-center p-4 md:p-8">
-      <div className="rise grid w-full max-w-5xl overflow-hidden rounded-[16px] border border-line bg-surface shadow-[0_24px_48px_-24px_rgb(33_28_53/.18)] lg:grid-cols-[1fr_1.05fr]">
+      <div className="rise grid w-full max-w-5xl overflow-hidden rounded-[16px] border border-line bg-surface shadow-[0_24px_48px_-24px_rgb(22_22_46/.18)] lg:grid-cols-[1fr_1.05fr]">
         {/* Form */}
         <div className="bg-white p-7 sm:p-10">
           <div className="flex items-center gap-3">
@@ -109,7 +109,7 @@ export default function SignIn() {
         </div>
 
         {/* Preview panel in the reference style (decorative, built from seed data) */}
-        <div className="relative hidden overflow-hidden border-l border-line bg-[#f3effc] p-10 lg:block">
+        <div className="relative hidden overflow-hidden border-l border-line bg-panel p-10 lg:block">
           
           <h2 className="relative max-w-xs text-2xl font-semibold leading-snug">Every branch, every chair, one calendar.</h2>
           <p className="relative mt-2 max-w-xs text-sm text-neutral">No double bookings. Walk-ins find the next free stylist in seconds.</p>
@@ -122,8 +122,8 @@ export default function SignIn() {
                 <div>
                   <div className="font-semibold">ST2</div>
                   <div className="flex gap-3 text-xs text-muted">
-                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#6c8cff]" /> North</span>
-                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-danger-solid" /> Central</span>
+                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#4f5bd5]" /> North</span>
+                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#e07b39]" /> Central</span>
                   </div>
                 </div>
               </div>

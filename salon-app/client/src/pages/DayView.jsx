@@ -133,7 +133,7 @@ export default function DayView() {
                           <button
                             key={x.id}
                             onClick={() => setOpen(x.id)}
-                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 p-2.5 text-left transition-shadow hover:shadow-[0_2px_8px_-2px_rgb(33_28_53/.18)] pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
+                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 p-2.5 text-left transition-shadow hover:shadow-[0_2px_8px_-2px_rgb(22_22_46/.18)] pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
                             style={{ top: top + 2, height: h, display: "block" }}
                           >
                             <div className="flex items-center gap-2">

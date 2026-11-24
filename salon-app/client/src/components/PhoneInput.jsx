@@ -47,7 +47,7 @@ export default function PhoneInput({ value, onChange, autoFocus }) {
         <span className={notTest ? "text-danger" : "text-muted"}>
           {notTest ? "That looks like a real number. The prototype only takes test numbers (90000 00xxx)." : "Prototype: test numbers only (90000 00xxx)."}
         </span>
-        <button type="button" onClick={() => onChange(nextTest())} className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
+        <button type="button" onClick={() => onChange(nextTest())} className="inline-flex items-center gap-1 font-medium text-link hover:underline">
           <Wand2 size={12} /> Use a test number
         </button>
       </div>
