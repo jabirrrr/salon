@@ -126,6 +126,44 @@ check("STY-1: stylist completes own booking once started (before its end); not s
   && canStylistComplete({ ...started, date: "2026-12-02" }, "ST2").code === "TOO_EARLY_TO_COMPLETE"
   && canTransition(db, started, "complete").code === "TOO_EARLY_TO_COMPLETE");
 
+// 8. Dashboard (owner / BM, 2026-11-24): pure logic in lib/dashboard.js at the demo clock (Sun 29 Nov 18:00)
+const D = await import("../src/lib/dashboard.js");
+const ALL = ["north", "central", "south", "east", "west"];
+const NOWC = seed.NOW;
+const dbN = { ...db, breaks: [] };
+check("Dashboard: today's counts (all branches): 3 bookings, 0 still to come, 2 completed, 2 need action, ₹1,200",
+  same(D.todayCounts(dbN, ALL, NOWC), { bookingsToday: 3, stillToCome: 0, completed: 2, needsAction: 2, bookedValue: 1200 }), JSON.stringify(D.todayCounts(dbN, ALL, NOWC)));
+const cen = D.branchToday(dbN, "central", NOWC);
+check("Dashboard: Central card: 2 completed, 1 still booked (A16), next is B01, ST1 and ST2 working",
+  cen.completed === 2 && cen.stillBooked === 1 && cen.next?.id === "B01" && same(cen.stylists.map((s) => `${s.st}:${s.status}`), ["ST1:working", "ST2:working"]));
+check("Dashboard: next up = W02, B01, B02, E03 (booked, from the clock on, in time order)",
+  same(D.nextUp(dbN, ALL, NOWC).map((x) => x.id), ["W02", "B01", "B02", "E03"]));
+check("Dashboard: stylists now at the clock: ST1, ST2, ST3, ST5 working; nobody on break or absent",
+  same(D.staffNow(dbN, ALL, NOWC), { working: ["ST1", "ST2", "ST3", "ST5"], onBreak: [], absent: [] }));
+const dbBk = { ...db, breaks: [
+  { id: "K1", stylist: "ST1", branch: "central", date: "2026-11-29", start: "17:45", minutes: 30 },
+  { id: "K2", stylist: "ST1", branch: "central", date: "2026-11-29", start: "12:00", minutes: 60 },
+  { id: "K3", stylist: "ST2", branch: "central", date: "2026-11-29", start: "18:00", minutes: 15 },
+] };
+check("Dashboard: on-break detection at the clock (17:45+30 covers 18:00; a break starting at 18:00 counts; ended ones don't)",
+  D.breakNow(dbBk, "ST1", NOWC)?.id === "K1" && D.breakNow(dbBk, "ST2", NOWC)?.id === "K3"
+  && D.breakNow(dbBk, "ST1", { date: NOWC.date, time: "18:15" }) === null
+  && same(D.staffNow(dbBk, ["central"], NOWC).onBreak, ["ST1", "ST2"]) && D.branchToday(dbBk, "central", NOWC).onBreakNow[0]?.until === "18:15");
+check("Dashboard: over-90 flag only above 90 minutes (ST1 90 min = not over; +15 = over)",
+  !D.overBreakLimit(dbBk, "ST1", NOWC.date)
+  && D.overBreakLimit({ ...dbBk, breaks: [...dbBk.breaks, { id: "K4", stylist: "ST1", branch: "central", date: NOWC.date, start: "15:00", minutes: 15 }] }, "ST1", NOWC.date)
+  && D.breaksToday(dbBk, ["central"], NOWC).map((b) => b.id).join() === "K2,K1,K3");
+check("Dashboard: last 7 days ends on the clock date (all: 1,3,1,3,1,2,3; Central: 0,2,1,0,1,0,3)",
+  same(D.last7Days(dbN, ALL, NOWC).map((d) => d.count), [1, 3, 1, 3, 1, 2, 3])
+  && same(D.last7Days(dbN, ["central"], NOWC).map((d) => d.count), [0, 2, 1, 0, 1, 0, 3])
+  && D.last7Days(dbN, ALL, NOWC)[6].date === NOWC.date && D.last7Days(dbN, ALL, NOWC)[0].date === "2026-11-23");
+check("Dashboard: no 'revenue' in any label or on the page; booked value says 'not collected'",
+  !JSON.stringify(D.LABELS).toLowerCase().includes("revenue") && !src("pages/Dashboard.jsx").toLowerCase().includes("revenue")
+  && D.LABELS.bookedValue === "Booked value (not collected)");
+check("Dashboard: owner/manager only in the menu; stylists refused by address; no phone shown",
+  src("components/Shell.jsx").includes('{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "manager"] }')
+  && src("App.jsx").includes('<Route path="/dashboard" element={<Denied />} />') && !src("pages/Dashboard.jsx").includes("fmtPhone"));
+
 // 6. Isolation and fake data
 check("Other Salon Ltd. rows never reach Demo slot search",
   findSlots(db, user("O1"), { org: "demo", branches: ["north", "central", "south"], service: "haircut", limit: 20 }).every((s) => s.branch !== "xmain"));
