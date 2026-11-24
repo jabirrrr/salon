@@ -20,6 +20,7 @@ const SENTENCE = {
   START_IN_PAST: "Sorry, that time has passed.",
   CUSTOMER_CONFLICT: "You already have a booking at that time.",
   SERVICE_NOT_ON_WHATSAPP: "Sorry, that service can't be booked on WhatsApp.",
+  SERVICE_INACTIVE: "Sorry, that service is no longer offered.",
 };
 // refusals where fresh other times make sense; the others go back to the menu
 const FRESH_OTHERS = new Set(["STAFF_CONFLICT", "STAFF_ON_BREAK", "STAFF_ABSENT", "STAFF_NOT_ON_SHIFT_AT_BRANCH", "BRANCH_CLOSED", "OUTSIDE_BRANCH_HOURS", "START_IN_PAST", "OUTSIDE_BOOKING_WINDOW"]);

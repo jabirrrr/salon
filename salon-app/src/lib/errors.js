@@ -29,11 +29,17 @@ export const MESSAGES = {
   PHOTO_CONSENT_REQUIRED: "Ask the client first. Consent is not recorded.",
   PHOTO_LIMIT_REACHED: "This booking already has 5 photos.",
   TOO_EARLY_FOR_PHOTO: "You can add a photo only once the appointment has started.",
+  SERVICE_INACTIVE: "This service is switched off and can't be booked any more.",
+  SERVICE_NAME_TAKEN: "A service with this name already exists.",
+  CANNOT_SWITCH_OFF_SELF: "You can't switch off your own access.",
+  LAST_ACTIVE_OWNER: "The salon needs at least one active owner.",
+  UNKNOWN_BRANCH: "That branch doesn't exist in this salon.",
+  SHIFT_OVERLAP: "Two shifts on the same day overlap.",
 };
 
 const STATUS = {
   VALIDATION_FAILED: 400, STAFF_CONFLICT: 409, CUSTOMER_CONFLICT: 409, INVALID_STATE_TRANSITION: 409, DUPLICATE_PHONE: 409,
-  STAFF_ON_BREAK: 409, BREAK_OVERLAP: 409, PHOTO_CONSENT_REQUIRED: 403,
+  STAFF_ON_BREAK: 409, BREAK_OVERLAP: 409, PHOTO_CONSENT_REQUIRED: 403, SERVICE_NAME_TAKEN: 409, UNKNOWN_BRANCH: 400, SHIFT_OVERLAP: 400,
 };
 export const fail = (name, details) => new ApiError(STATUS[name] ?? 422, name, MESSAGES[name] ?? name, details);
 export const forbidden = () => new ApiError(403, "403", "You don't have access to this.");
@@ -47,6 +53,7 @@ export function fromDb(e) {
   if (e.code === "23P01" && e.constraint === "no_customer_overlap") return fail("CUSTOMER_CONFLICT");
   if (e.code === "23P01" && e.constraint === "no_break_overlap") return fail("BREAK_OVERLAP");
   if (e.code === "23505" && e.constraint === "customers_org_id_phone_e164_key") return fail("DUPLICATE_PHONE");
+  if (e.code === "23505" && ["services_org_id_name_key", "services_org_lower_name"].includes(e.constraint)) return fail("SERVICE_NAME_TAKEN");
   if (e.code === "23505" && e.constraint === "appointments_rescheduled_from_id_key") return fail("INVALID_STATE_TRANSITION");
   if (e.code === "40P01" || e.code === "40001") return fail("STAFF_CONFLICT");
   return null; // anything else is a bug → 500 (logged)

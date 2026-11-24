@@ -26,9 +26,10 @@ export async function bookViaWhatsapp(orgId, customerId, input) {
       // Two quick taps from one number wait for each other here, so the "3 upcoming" count stays right (architecture §6.3)
       const cust = (await c.query("SELECT id FROM customers WHERE id=$1 AND org_id=$2 FOR NO KEY UPDATE", [customerId, orgId])).rows[0];
       const org = (await c.query("SELECT booking_horizon_days, min_notice_minutes FROM orgs WHERE id=$1", [orgId])).rows[0];
-      const svc = (await c.query("SELECT * FROM services WHERE id=$1 AND org_id=$2 AND active", [input.service_id, orgId])).rows[0];
+      const svc = (await c.query("SELECT * FROM services WHERE id=$1 AND org_id=$2", [input.service_id, orgId])).rows[0];
       const branch = (await c.query("SELECT timezone FROM branches WHERE id=$1 AND org_id=$2 AND archived_at IS NULL", [input.branch_id, orgId])).rows[0];
       if (!cust || !svc || !branch) throw notFound();
+      if (!svc.active) throw fail("SERVICE_INACTIVE");                                         // SVC-1: switched off mid-chat
 
       // check 2 (WhatsApp): at least min_notice from now, and within the booking horizon (before the 15-minute grid, audit R8)
       const start = localToDate(input.local_date, input.local_time, branch.timezone ?? TZ);

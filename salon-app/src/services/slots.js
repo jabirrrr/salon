@@ -4,7 +4,7 @@
 // Not today (decision SCH-1): slot tokens, area preference, the WhatsApp door's 5-slot / 2-per-stylist limits.
 import { z } from "zod";
 import { pool } from "../db/pool.js";
-import { forbidden, notFound } from "../lib/errors.js";
+import { fail, forbidden, notFound } from "../lib/errors.js";
 import { addMinutes, isoWeekday, localToDate, minutesOf, hhmm, toHHMM, toLocal, TZ } from "../lib/time.js";
 import { now } from "./clock.js";
 import { checkBooking, parse } from "./booking.js";
@@ -34,9 +34,10 @@ export async function searchSlots(ctx, req, query) {
     ? [await requireBranch(ctx, req, q.branch_id)]                                 // other salon → 404, not mine → 403
     : (await pool.query("SELECT * FROM branches WHERE org_id=$1 AND archived_at IS NULL AND id = ANY($2)",
         [ctx.orgId, [...ctx.branchIds]])).rows;
-  // service: same scoped load as checkBooking; missing / inactive / other salon → 404
-  const svc = (await pool.query("SELECT * FROM services WHERE id=$1 AND org_id=$2 AND active", [q.service_id, ctx.orgId])).rows[0];
+  // service: same scoped load as checkBooking; missing / other salon → 404; switched off → SERVICE_INACTIVE (SVC-1)
+  const svc = (await pool.query("SELECT * FROM services WHERE id=$1 AND org_id=$2", [q.service_id, ctx.orgId])).rows[0];
   if (!svc) { await logDenied(ctx, req, 404); throw notFound(); }
+  if (!svc.active) throw fail("SERVICE_INACTIVE");
   if (!branches.length) return [];
 
   const today = toLocal(now(), branches[0].timezone ?? TZ).date;
