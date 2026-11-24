@@ -50,8 +50,8 @@ export function photoErrorMessage(r) {
   if (byCode[r.code]) return byCode[r.code];
   if (String(r.code).startsWith("TOO_EARLY")) return "You can add a photo once the appointment has started.";
   if (r.status === 413) return "That photo is too big. The limit is 2 MB.";
-  if (r.status === 415) return "Please choose a JPEG, PNG or WebP photo.";
+  // The file already passed checkPhotoFile, so a 415/404 here means the server can't take photos yet.
+  if (r.status === 415 || r.status === 404) return "Photo uploads aren't switched on in this version of the app yet. Your photo is fine; please try again later.";
   if (r.status === 403) return "You can only add photos to your own bookings.";
-  if (r.status === 404) return "Photos aren't available on this server yet, or the booking no longer exists.";
   return r.message ?? "Something went wrong. Please try again.";
 }
