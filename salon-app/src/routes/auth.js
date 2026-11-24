@@ -29,11 +29,13 @@ r.post("/login", async (req, res, next) => {
     const ctx = ok && user ? await loadContext(user.id) : null;
     if (!ctx) throw new ApiError(401, "401", "Email or password is not correct.");
     await pool.query("UPDATE login_attempts SET succeeded = true WHERE id = $1", [attempt.rows[0].id]);
-    req.session.regenerate((err) => {           // new session id at sign-in (no fixation)
-      if (err) return next(err);
-      req.session.userId = ctx.userId;           // the session holds ONLY the user id
-      res.json(me(ctx));
-    });
+    // New session id at sign-in (no fixation); the session holds ONLY the user id. The session row is SAVED before
+    // anything is sent: express-session's automatic save at res.end sends the headers (with the cookie) first and
+    // the store write after, so a client that moves on at the headers could be refused once (auth race, AI repro).
+    await new Promise((resolve, reject) => req.session.regenerate((err) => (err ? reject(err) : resolve())));
+    req.session.userId = ctx.userId;
+    await new Promise((resolve, reject) => req.session.save((err) => (err ? reject(err) : resolve())));
+    res.json(me(ctx));
   } catch (e) { next(e); }
 });
 
