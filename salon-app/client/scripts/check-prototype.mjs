@@ -187,8 +187,8 @@ const nowS = stamp(seed.NOW.date, seed.NOW.time);
 const a16 = seed.APPOINTMENTS.find((x) => x.id === "A16"); // ST2, Sun 29 Nov 17:00, booked, started
 const consentOf = (cid) => seed.CUSTOMERS.find((c) => c.id === cid).photoConsent;
 const dbP = (photos, consent) => ({ ...db, photos, customers: db.customers.map((c) => (c.id === a16.customer ? { ...c, photoConsent: consent } : c)) });
-check("PHO-1: own started booking + consent -> may add; no consent -> 'consent'; someone else's -> 'not_mine'",
-  P.canAddPhoto(dbP([], true), a16, "ST2", nowS).ok && P.canAddPhoto(dbP([], false), a16, "ST2", nowS).reason === "consent"
+check("PHO-1: own started booking -> may add, with or without photo consent; someone else's -> 'not_mine'",
+  P.canAddPhoto(dbP([], true), a16, "ST2", nowS).ok && P.canAddPhoto(dbP([], false), a16, "ST2", nowS).ok
   && P.canAddPhoto(dbP([], true), a16, "ST1", nowS).reason === "not_mine" && typeof consentOf(a16.customer) === "boolean");
 check("PHO-1: not started -> 'not_started'; cancelled -> 'state'; 5 photos -> 'limit'",
   P.canAddPhoto(dbP([], true), { ...a16, date: "2026-12-02" }, "ST2", nowS).reason === "not_started"

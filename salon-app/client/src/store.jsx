@@ -269,10 +269,12 @@ export function StoreProvider({ children }) {
         return { ok: true, id: r.data?.id, minutesToday: r.data?.minutes_today, overLimit: !!r.data?.over_limit, affected: r.data?.affected_bookings ?? 0 };
       },
       // PHO-1: upload the RAW image bytes (not JSON), with the image's own Content-Type.
-      async uploadPhoto(apptId, file) {
+      async uploadPhoto(apptId, file, { consentInPerson = false } = {}) {
         let res;
         try {
-          res = await fetch(`/api/appointments/${encodeURIComponent(apptId)}/photos`, {
+          // consent=in_person: the stylist confirmed the customer agreed face to face (2026-11-24); the server records it.
+          const q = consentInPerson ? "?consent=in_person" : "";
+          res = await fetch(`/api/appointments/${encodeURIComponent(apptId)}/photos${q}`, {
             method: "POST", credentials: "include", headers: { "Content-Type": file.type }, body: file,
           });
         } catch {

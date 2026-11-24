@@ -22,14 +22,13 @@ export const photosOf = (db, apptId) =>
 
 /**
  * May this stylist add a photo to this booking now?
- * reason: "not_mine" | "not_started" | "state" | "consent" | "limit"
+ * reason: "not_mine" | "not_started" | "state" | "limit"
+ * Photo consent is no longer required here (decision 2026-11-24: drop the consent rule; Razeen to confirm).
  */
 export function canAddPhoto(db, appt, stylistId, nowStampValue) {
   if (appt.stylist !== stylistId) return { ok: false, reason: "not_mine" };
   if (!["booked", "completed"].includes(appt.state)) return { ok: false, reason: "state" };
   if (appt.state === "booked" && nowStampValue < stamp(appt.date, appt.start)) return { ok: false, reason: "not_started" };
-  const c = db.customers.find((x) => x.id === appt.customer);
-  if (!c?.photoConsent) return { ok: false, reason: "consent" };
   if (photosOf(db, appt.id).length >= PHOTO_MAX_PER_BOOKING) return { ok: false, reason: "limit" };
   return { ok: true };
 }
@@ -51,8 +50,8 @@ export function photoErrorMessage(r) {
   if (byCode[r.code]) return byCode[r.code];
   if (String(r.code).startsWith("TOO_EARLY")) return "You can add a photo once the appointment has started.";
   if (r.status === 413) return "That photo is too big. The limit is 2 MB.";
-  if (r.status === 415) return "Please choose a JPEG, PNG or WebP photo.";
+  // The file already passed checkPhotoFile, so a 415/404 here means the server can't take photos yet.
+  if (r.status === 415 || r.status === 404) return "Photo uploads aren't switched on in this version of the app yet. Your photo is fine; please try again later.";
   if (r.status === 403) return "You can only add photos to your own bookings.";
-  if (r.status === 404) return "Photos aren't available on this server yet, or the booking no longer exists.";
   return r.message ?? "Something went wrong. Please try again.";
 }

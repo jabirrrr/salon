@@ -6,19 +6,20 @@ import PhotoThumb from "../../components/PhotoThumb.jsx";
 import { ErrorNote } from "../../components/ui.jsx";
 
 // PHO-1 (demo, sample images only): the stylist adds photos of the FINISHED STYLE to their own booking once it
-// has started or is completed, and only when the customer gave photo consent. Max 5 per booking, 2 MB each.
+// has started or is completed, for every customer; with no consent on record the stylist first ticks that the customer agreed face to face (2026-11-24). Max 5 per booking, 2 MB each.
 export default function BookingPhotos({ appt }) {
   const { db, user, api, nowStamp } = useStore();
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [agreed, setAgreed] = useState(false);
   const photos = photosOf(db, appt.id);
+  const customer = db.customers.find((x) => x.id === appt.customer);
+  const needsAsk = !customer?.photoConsent; // no consent on record yet: the stylist asks face to face first
   const may = canAddPhoto(db, appt, user.id, nowStamp);
 
   // Not started yet / cancelled etc.: nothing to show
   if (!may.ok && (may.reason === "not_started" || may.reason === "state" || may.reason === "not_mine") && !photos.length) return null;
-  if (!may.ok && may.reason === "consent")
-    return <div className="mt-2 px-1 text-[11px] text-muted">No photo consent for this customer</div>;
 
   const pick = async (e) => {
     const file = e.target.files?.[0];
@@ -27,7 +28,7 @@ export default function BookingPhotos({ appt }) {
     const c = checkPhotoFile(file);
     if (!c.ok) return setResult(c);
     setBusy(true);
-    const r = await api.uploadPhoto(appt.id, file);
+    const r = await api.uploadPhoto(appt.id, file, { consentInPerson: needsAsk && agreed });
     setBusy(false);
     if (!r.ok) return setResult({ ...r, message: photoErrorMessage(r) });
     api.notify("Photo added");
@@ -54,8 +55,14 @@ export default function BookingPhotos({ appt }) {
       )}
       {may.ok ? (
         <>
+          {needsAsk && (
+            <label className="mb-2 flex items-start gap-2 text-xs">
+              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
+              <span>I asked the customer face to face and they agreed to a photo of their finished hairstyle.</span>
+            </label>
+          )}
           <input ref={input} type="file" accept={PHOTO_TYPES.join(",")} className="sr-only" onChange={pick} tabIndex={-1} aria-hidden="true" />
-          <button onClick={() => input.current?.click()} disabled={busy}
+          <button onClick={() => input.current?.click()} disabled={busy || (needsAsk && !agreed)}
             className="focus-ring flex w-full items-center justify-center gap-2 rounded-full border border-line px-3 py-2 text-xs font-medium hover:bg-panel disabled:opacity-60">
             <Camera size={14} /> {busy ? "Uploading…" : "Add photo of the finished style"}
           </button>
