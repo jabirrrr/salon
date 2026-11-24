@@ -1,0 +1,221 @@
+// Owner edits services (decision SVC-1) and staff (decision STF-1). Owner only; every other role 403 (logged),
+// another salon's id 404 (logged). Nothing is deleted: switching off sets active = false.
+// Every changed field is written to admin_changes (who, when, field, old -> new) in the same transaction.
+import { z } from "zod";
+import { pool, tx } from "../db/pool.js";
+import { fail, forbidden, notFound } from "../lib/errors.js";
+import { hhmm } from "../lib/time.js";
+import { now, realNow } from "./clock.js";
+import { logDenied } from "./context.js";
+import { parse } from "./booking.js";
+
+async function ownerOnly(ctx, req) { if (ctx.role !== "owner") { await logDenied(ctx, req, 403); throw forbidden(); } }
+
+async function audit(c, ctx, entity, entityId, field, oldValue, newValue) {
+  await c.query(
+    `INSERT INTO admin_changes (org_id, actor_membership_id, entity, entity_id, field, old_value, new_value, at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [ctx.orgId, ctx.membershipId, entity, entityId, field, JSON.stringify(oldValue ?? null), JSON.stringify(newValue ?? null), realNow()]);
+}
+
+// ---------- Services ----------
+const money = z.number().finite().min(0).max(1000000)
+  .refine((p) => Math.abs(Math.round(p * 100) - p * 100) < 1e-6, "at most 2 decimals");
+const name = z.string().trim().min(1).max(60);
+const minutes = z.number().int().min(5).max(600);
+const buffer = z.number().int().min(0).max(60);
+const createServiceSchema = z.object({
+  name, duration_minutes: minutes, buffer_minutes: buffer, price: money, bookable_on_whatsapp: z.boolean().optional(),
+}).strict();
+const editServiceSchema = z.object({
+  name: name.optional(), duration_minutes: minutes.optional(), buffer_minutes: buffer.optional(), price: money.optional(),
+  bookable_on_whatsapp: z.boolean().optional(), active: z.boolean().optional(),
+}).strict().refine((b) => Object.keys(b).length > 0, "send at least one field");
+const SERVICE_COLUMNS = ["name", "duration_minutes", "buffer_minutes", "price", "bookable_on_whatsapp", "active"];
+
+/** 23505 on either services name index -> DUPLICATE_SERVICE_NAME (our shape, no constraint names). */
+const dupName = (e) => e?.code === "23505" && ["services_org_id_name_key", "services_org_lower_name"].includes(e.constraint);
+
+async function nameTaken(c, orgId, svcName, exceptId = null) {
+  return (await c.query("SELECT 1 FROM services WHERE org_id=$1 AND lower(name)=lower($2) AND id IS DISTINCT FROM $3",
+    [orgId, svcName, exceptId])).rows.length > 0;
+}
+
+export const serviceOut = (s) => ({ id: s.id, name: s.name, duration_minutes: s.duration_minutes, buffer_minutes: s.buffer_minutes,
+  price: s.price, bookable_on_whatsapp: s.bookable_on_whatsapp, active: s.active });
+
+/** POST /api/services -> 201 { id } */
+export async function createService(ctx, req, body) {
+  await ownerOnly(ctx, req);
+  const b = parse(createServiceSchema, body);
+  try {
+    return await tx(async (c) => {
+      if (await nameTaken(c, ctx.orgId, b.name)) throw fail("DUPLICATE_SERVICE_NAME");
+      const wa = b.bookable_on_whatsapp ?? true;
+      const { rows: [{ id }] } = await c.query(
+        `INSERT INTO services (org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active)
+         VALUES ($1,$2,$3,$4,$5,$6,true) RETURNING id`,
+        [ctx.orgId, b.name, b.duration_minutes, b.buffer_minutes, b.price, wa]);
+      await audit(c, ctx, "service", id, "created", null,
+        { name: b.name, duration_minutes: b.duration_minutes, buffer_minutes: b.buffer_minutes, price: b.price, bookable_on_whatsapp: wa, active: true });
+      return { id };
+    });
+  } catch (e) { if (dupName(e)) throw fail("DUPLICATE_SERVICE_NAME"); throw e; }
+}
+
+/** PUT /api/services/:id -> 200 { ok: true, service } — any of the fields; existing bookings never change. */
+export async function editService(ctx, req, id, body) {
+  await ownerOnly(ctx, req);
+  const b = parse(editServiceSchema, body);
+  try {
+    return await tx(async (c) => {
+      const old = (await c.query("SELECT * FROM services WHERE id=$1 AND org_id=$2 FOR UPDATE", [id, ctx.orgId])).rows[0];
+      if (!old) { await logDenied(ctx, req, 404); throw notFound(); }
+      if (b.name !== undefined && await nameTaken(c, ctx.orgId, b.name, id)) throw fail("DUPLICATE_SERVICE_NAME");
+      const changed = SERVICE_COLUMNS.filter((k) => b[k] !== undefined && b[k] !== old[k]);
+      if (changed.length) {
+        await c.query(`UPDATE services SET ${changed.map((k, i) => `${k}=$${i + 3}`).join(", ")} WHERE id=$1 AND org_id=$2`,
+          [id, ctx.orgId, ...changed.map((k) => b[k])]);
+        for (const k of changed) await audit(c, ctx, "service", id, k, old[k], b[k]);
+      }
+      const s = (await c.query("SELECT * FROM services WHERE id=$1 AND org_id=$2", [id, ctx.orgId])).rows[0];
+      return { ok: true, service: serviceOut(s) };
+    });
+  } catch (e) { if (dupName(e)) throw fail("DUPLICATE_SERVICE_NAME"); throw e; }
+}
+
+// ---------- Staff ----------
+const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const shiftSchema = z.object({ branch_id: z.string().min(1).max(64), weekday: z.number().int().min(1).max(7), start: HHMM, end: HHMM }).strict();
+const editStaffSchema = z.object({
+  active: z.boolean().optional(),
+  branch_ids: z.array(z.string().min(1).max(64)).min(1).max(50).optional(),
+  shifts: z.array(shiftSchema).max(100).optional(),
+}).strict().refine((b) => Object.keys(b).length > 0, "send at least one field");
+
+const sortShifts = (list) => [...list].sort((x, y) => x.weekday - y.weekday || x.start.localeCompare(y.start) || x.branch_id.localeCompare(y.branch_id));
+async function shiftsOf(c, orgId, staffId) {
+  const { rows } = await c.query("SELECT branch_id, weekday, start_time, end_time FROM shifts WHERE org_id=$1 AND staff_id=$2", [orgId, staffId]);
+  return sortShifts(rows.map((r) => ({ branch_id: r.branch_id, weekday: r.weekday, start: hhmm(r.start_time), end: hhmm(r.end_time) })));
+}
+
+/** Future 'booked' bookings of this stylist not fully inside one shift at that branch (stored start/end), per branch. */
+async function outsideShifts(c, orgId, staffId) {
+  const { rows } = await c.query(
+    `SELECT a.branch_id, count(*)::int AS n
+       FROM appointments a JOIN branches br ON br.id = a.branch_id AND br.org_id = a.org_id
+      WHERE a.org_id=$1 AND a.staff_id=$2 AND a.status='booked' AND a.start_at >= $3
+        AND NOT EXISTS (
+          SELECT 1 FROM shifts s
+           WHERE s.org_id = a.org_id AND s.staff_id = a.staff_id AND s.branch_id = a.branch_id
+             AND s.weekday = extract(isodow FROM a.start_at AT TIME ZONE br.timezone)
+             AND s.start_time <= (a.start_at AT TIME ZONE br.timezone)::time
+             AND s.end_time >= (a.end_at AT TIME ZONE br.timezone)::time
+             AND (a.end_at AT TIME ZONE br.timezone)::date = (a.start_at AT TIME ZONE br.timezone)::date)
+      GROUP BY a.branch_id ORDER BY a.branch_id`, [orgId, staffId, now()]);
+  return rows;
+}
+
+/**
+ * PUT /api/staff/:id — :id is the stylist id (staff.id) or, for people without a staff row, the membership id.
+ * -> 200 { ok: true, staff: { id, role, active, branch_ids, shifts }, affected_bookings: [{ branch_id, n }] }
+ * affected_bookings = this stylist's future 'booked' bookings that are not inside one of their shifts at that branch
+ * after the change (they show in Needs action as "not on shift"). Nothing is ever cancelled.
+ */
+export async function editStaff(ctx, req, id, body) {
+  await ownerOnly(ctx, req);
+  const b = parse(editStaffSchema, body);
+  return tx(async (c) => {
+    // Switching someone off: lock every owner row FIRST, always in the same order, so two owners switching each other
+    // off at the same moment queue up (no deadlock) and the second one sees LAST_ACTIVE_OWNER.
+    if (b.active === false) await c.query("SELECT id FROM memberships WHERE org_id=$1 AND role='owner' ORDER BY id FOR UPDATE", [ctx.orgId]);
+    // Lock the person: parallel edits of the same person wait for each other (all or nothing).
+    const p = (await c.query(
+      `SELECT m.id AS membership_id, m.role, m.active, s.id AS staff_id
+         FROM memberships m LEFT JOIN staff s ON s.membership_id = m.id AND s.org_id = m.org_id
+        WHERE m.org_id=$1 AND (s.id = $2 OR m.id = $2) FOR UPDATE OF m`, [ctx.orgId, id])).rows[0];
+    if (!p) { await logDenied(ctx, req, 404); throw notFound(); }
+    const who = p.staff_id ?? p.membership_id;   // one id per person in the change trail
+    const oldBranches = (await c.query("SELECT branch_id FROM branch_access WHERE org_id=$1 AND membership_id=$2 ORDER BY branch_id",
+      [ctx.orgId, p.membership_id])).rows.map((r) => r.branch_id);
+    const oldShifts = p.staff_id ? await shiftsOf(c, ctx.orgId, p.staff_id) : [];
+
+    // --- active
+    if (b.active === false && p.active) {
+      if (p.membership_id === ctx.membershipId) throw fail("CANNOT_DEACTIVATE_SELF");
+      if (p.role === "owner") {
+        const owners = (await c.query("SELECT id, active FROM memberships WHERE org_id=$1 AND role='owner'", [ctx.orgId])).rows;   // locked above
+        if (!owners.some((o) => o.active && o.id !== p.membership_id)) throw fail("LAST_ACTIVE_OWNER");
+      }
+    }
+
+    // --- branches
+    let branches = oldBranches;
+    if (b.branch_ids !== undefined) {
+      if (p.role === "owner") throw fail("VALIDATION_FAILED", { fields: ["branch_ids"], rule: "the owner works at every branch" });
+      const wanted = [...new Set(b.branch_ids)].sort();
+      if (wanted.length !== b.branch_ids.length) throw fail("VALIDATION_FAILED", { fields: ["branch_ids"], rule: "listed twice" });
+      const known = (await c.query("SELECT id FROM branches WHERE org_id=$1 AND archived_at IS NULL AND id = ANY($2)", [ctx.orgId, wanted])).rows;
+      if (known.length !== wanted.length) throw fail("VALIDATION_FAILED", { fields: ["branch_ids"], rule: "unknown branch" });
+      branches = wanted;
+    }
+
+    // --- shifts (stylists only), checked against the branches AFTER this change
+    let shifts = oldShifts;
+    if (b.shifts !== undefined) {
+      if (!p.staff_id) throw fail("VALIDATION_FAILED", { fields: ["shifts"], rule: "only stylists have shifts" });
+      shifts = sortShifts(b.shifts);
+      b.shifts.forEach((s, i) => {
+        const bad = (rule) => { throw fail("VALIDATION_FAILED", { fields: [`shifts.${i}`], rule }); };
+        if (toMin(s.start) % 15 || toMin(s.end) % 15) bad("15-minute grid");
+        if (toMin(s.end) <= toMin(s.start)) bad("end must be after start");
+        if (!branches.includes(s.branch_id)) bad("branch is not one of this person's branches");
+        b.shifts.slice(0, i).forEach((o) => {
+          if (o.weekday === s.weekday && toMin(s.start) < toMin(o.end) && toMin(o.start) < toMin(s.end)) bad("overlaps another shift that day");
+        });
+      });
+    } else if (b.branch_ids !== undefined && shifts.some((s) => !branches.includes(s.branch_id))) {
+      throw fail("VALIDATION_FAILED", { fields: ["shifts"], rule: "some shifts are at a removed branch: send the new shifts too" });
+    }
+
+    // --- write (one transaction: any error leaves everything as it was)
+    if (b.active !== undefined && b.active !== p.active) {
+      await c.query("UPDATE memberships SET active=$3 WHERE id=$1 AND org_id=$2", [p.membership_id, ctx.orgId, b.active]);
+      await audit(c, ctx, "staff", who, "active", p.active, b.active);
+    }
+    if (b.branch_ids !== undefined && branches.join() !== oldBranches.join()) {
+      await c.query("DELETE FROM branch_access WHERE org_id=$1 AND membership_id=$2 AND NOT (branch_id = ANY($3))", [ctx.orgId, p.membership_id, branches]);
+      await c.query(
+        `INSERT INTO branch_access (org_id, membership_id, branch_id) SELECT $1, $2, x FROM unnest($3::text[]) x
+         ON CONFLICT (membership_id, branch_id) DO NOTHING`, [ctx.orgId, p.membership_id, branches]);
+      await audit(c, ctx, "staff", who, "branch_ids", oldBranches, branches);
+    }
+    if (b.shifts !== undefined && JSON.stringify(shifts) !== JSON.stringify(oldShifts)) {
+      await c.query("DELETE FROM shifts WHERE org_id=$1 AND staff_id=$2", [ctx.orgId, p.staff_id]);
+      for (const s of shifts)
+        await c.query("INSERT INTO shifts (org_id, staff_id, branch_id, weekday, start_time, end_time) VALUES ($1,$2,$3,$4,$5,$6)",
+          [ctx.orgId, p.staff_id, s.branch_id, s.weekday, s.start, s.end]);
+      await audit(c, ctx, "staff", who, "shifts", oldShifts, shifts);
+    }
+
+    return {
+      ok: true,
+      staff: { id: who, role: p.role, active: b.active ?? p.active, branch_ids: p.role === "owner" ? "all" : branches,
+        shifts: p.staff_id ? await shiftsOf(c, ctx.orgId, p.staff_id) : [] },
+      affected_bookings: p.staff_id ? await outsideShifts(c, ctx.orgId, p.staff_id) : [],
+    };
+  });
+}
+
+/** GET /api/changes?entity=service|staff&id=… — owner only: the change trail of one service or person, newest first. */
+export async function changesFor(ctx, req, query) {
+  await ownerOnly(ctx, req);
+  const q = parse(z.object({ entity: z.enum(["service", "staff"]), id: z.string().min(1).max(64) }).strict(), query);
+  const { rows } = await pool.query(
+    `SELECT c.field, c.old_value, c.new_value, c.at, coalesce(s.id, m.id) AS by
+       FROM admin_changes c JOIN memberships m ON m.id = c.actor_membership_id AND m.org_id = c.org_id
+       LEFT JOIN staff s ON s.membership_id = m.id
+      WHERE c.org_id=$1 AND c.entity=$2 AND c.entity_id=$3 ORDER BY c.id DESC LIMIT 200`, [ctx.orgId, q.entity, q.id]);
+  return rows.map((r) => ({ field: r.field, old: r.old_value, new: r.new_value, at: r.at, by: r.by }));
+}

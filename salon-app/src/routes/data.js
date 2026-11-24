@@ -12,6 +12,7 @@ import { createBooking, changeState, reschedule, parse, bookingSchema } from "..
 import { searchSlots } from "../services/slots.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
+import { createService, editService, editStaff, changesFor } from "../services/admin.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -74,6 +75,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
       .filter((p) => !isStylist || p.membership_id === ctx.membershipId || p.role === "stylist")
       .map((p) => ({
         id: p.staff_id ?? p.display_name, org: ctx.orgId, role: ROLE_UI[p.role], label: LABEL[p.role],
+        editId: ctx.role === "owner" ? p.staff_id ?? p.membership_id : undefined,   // STF-1: the id for PUT /api/staff/:id
         branches: p.role === "owner" ? "all" : p.branch_ids, active: p.active, email: isStylist ? undefined : p.email,
       })),
     shifts: shifts.map((s) => ({ stylist: s.staff_id, branch: s.branch_id, day: s.weekday, start: hhmm(s.start_time), end: hhmm(s.end_time) })),
@@ -95,7 +97,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
     appointments: appts.map((a) => {
       const s = toLocal(a.start_at);
       return {
-        id: a.id, org: a.org_id, branch: a.branch_id, date: s.date, start: s.time, stylist: a.staff_id, customer: a.customer_id,
+        id: a.id, org: a.org_id, branch: a.branch_id, date: s.date, start: s.time, end: toLocal(a.end_at).time, stylist: a.staff_id, customer: a.customer_id,
         service: a.service_id, source: a.source === "whatsapp" ? "whatsapp" : "desk", state: a.status,
         createdBy: a.created_by ? memberUser[a.created_by] ?? a.created_by : null, price: isStylist ? undefined : a.price_at_booking,
         walkIn: a.walk_in, replaces: a.rescheduled_from_id ?? undefined, movedTo: movedTo[a.id], moveReason: a.reschedule_reason ?? undefined,
@@ -291,14 +293,11 @@ r.post("/absences/:id/withdraw", wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// Services: only the owner changes them (salon-wide, R-1)
-r.put("/services/:id", wrap(async (req, res) => {
-  if (req.ctx.role !== "owner") { await logDenied(req.ctx, req, 403); throw forbidden(); }
-  const b = parse(z.object({ bookable_on_whatsapp: z.boolean() }).strict(), req.body);
-  const { rowCount } = await pool.query("UPDATE services SET bookable_on_whatsapp=$3 WHERE id=$1 AND org_id=$2", [req.params.id, req.ctx.orgId, b.bookable_on_whatsapp]);
-  if (!rowCount) { await logDenied(req.ctx, req, 404); throw notFound(); }
-  res.json({ ok: true });
-}));
+// Services and staff: only the owner changes them (salon-wide; decisions SVC-1, STF-1). Nothing is deleted.
+r.post("/services", wrap(async (req, res) => res.status(201).json(await createService(req.ctx, req, req.body))));
+r.put("/services/:id", wrap(async (req, res) => res.json(await editService(req.ctx, req, req.params.id, req.body))));
+r.put("/staff/:id", wrap(async (req, res) => res.json(await editStaff(req.ctx, req, req.params.id, req.body))));
+r.get("/changes", wrap(async (req, res) => res.json(await changesFor(req.ctx, req, req.query))));
 
 // Weekly summary from the database (PRD §14, §30.8). Owner: all; BM: own branches; others 403.
 r.get("/summary/weekly", wrap(async (req, res) => {

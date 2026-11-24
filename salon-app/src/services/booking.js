@@ -29,12 +29,14 @@ export const parse = (schema, body) => {
  * Checks 1–7 in PRD order (+ the 15-minute grid right after check 2, audit R8).
  * Throws the first failure; returns the times and rows needed to save.
  */
-export async function checkBooking(c, ctx, req, input, { excludeId = null, withCustomer = true, loaded = {} } = {}) {
+export async function checkBooking(c, ctx, req, input, { excludeId = null, withCustomer = true, loaded = {}, keepService = false } = {}) {
   // load everything scoped by salon; archived / inactive counts as missing (audit M6)
   // `loaded` lets the slot search pass rows it already loaded (same scoped queries, run once per search).
   // withCustomer=false: slot search (no customer yet) — every rule except the customer clash.
   const branch = loaded.branch ?? await requireBranch(ctx, req, input.branch_id, c);    // check 1 (403/404)
-  const svc = loaded.svc ?? (await c.query("SELECT * FROM services WHERE id=$1 AND org_id=$2 AND active", [input.service_id, ctx.orgId])).rows[0];
+  // SVC-1: a switched-off service is refused for NEW bookings (SERVICE_INACTIVE, after the 404 check); keepService =
+  // moving an existing booking, which keeps its service.
+  const svc = loaded.svc ?? (await c.query("SELECT * FROM services WHERE id=$1 AND org_id=$2", [input.service_id, ctx.orgId])).rows[0];
   const stylist = loaded.stylist ?? (await c.query(
     `SELECT s.* FROM staff s JOIN memberships m ON m.id = s.membership_id AND m.org_id = s.org_id WHERE s.id=$1 AND s.org_id=$2 AND m.active`,
     [input.stylist_id, ctx.orgId])).rows[0];
@@ -42,6 +44,7 @@ export async function checkBooking(c, ctx, req, input, { excludeId = null, withC
     ? (await c.query("SELECT * FROM customers WHERE id=$1 AND org_id=$2", [input.customer_id, ctx.orgId])).rows[0]
     : null;
   if (!svc || !stylist || (withCustomer && !customer)) { await logDenied(ctx, req, 404); throw notFound(); }
+  if (!svc.active && !keepService) throw fail("SERVICE_INACTIVE");
 
   const start = localToDate(input.local_date, input.local_time, branch.timezone);
   if (!start) throw fail("VALIDATION_FAILED", { fields: ["local_time"] });
@@ -204,7 +207,7 @@ export async function reschedule(ctx, req, id, body) {
       const k = await checkBooking(c, ctx, req, {
         branch_id: old.branch_id, stylist_id: input.stylist_id, customer_id: old.customer_id, service_id: old.service_id,
         local_date: input.local_date, local_time: input.local_time,
-      }, { excludeId: old.id });
+      }, { excludeId: old.id, keepService: true });
       const { rows } = await c.query(
         `INSERT INTO appointments (org_id, branch_id, staff_id, customer_id, service_id, start_at, end_at, block_end_at, status,
            source, created_by, price_at_booking, rescheduled_from_id)
