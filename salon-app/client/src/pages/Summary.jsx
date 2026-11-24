@@ -19,10 +19,10 @@ export default function Summary() {
   return (
     <Shell title="Weekly summary" subtitle="Counted by appointment start date, per branch" showBranch={false}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 rounded-full bg-white p-1 shadow-sm">
-          <button aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))} className="grid h-8 w-8 place-items-center rounded-full hover:bg-panel"><ChevronLeft size={16} /></button>
+        <div className="flex items-center gap-1 rounded-lg bg-white p-1 border border-line">
+          <button aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronLeft size={16} /></button>
           <span className="px-2 text-sm font-medium">{fmtDate(week)} – {fmtDate(addDays(week, 6))}</span>
-          <button aria-label="Next week" onClick={() => setWeek(addDays(week, 7))} className="grid h-8 w-8 place-items-center rounded-full hover:bg-panel"><ChevronRight size={16} /></button>
+          <button aria-label="Next week" onClick={() => setWeek(addDays(week, 7))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
         </div>
       </div>
 
@@ -38,7 +38,7 @@ export default function Summary() {
             ["rescheduled", "Moved", s.rescheduled, (x) => x.state === "rescheduled"],
           ];
           return (
-            <section key={b.id} className="rise card p-5">
+            <section key={b.id} className="rise card card-pad">
               <div className="flex items-baseline justify-between">
                 <h2 className="text-lg font-semibold">{b.name}</h2>
                 <span className="text-sm text-muted">{s.total} booking{s.total === 1 ? "" : "s"}</span>
@@ -74,7 +74,7 @@ export default function Summary() {
                 </div>
                 <div>
                   <div className="label">Rating (internal)</div>
-                  <div className="flex items-center gap-1 font-semibold">{s.ratingAvg ? <><Star size={14} className="fill-[#f5b524] text-[#f5b524]" />{s.ratingAvg.toFixed(1)} <span className="text-xs font-normal text-muted">from {s.ratingCount}</span></> : <span className="text-sm font-normal text-muted">None</span>}</div>
+                  <div className="flex items-center gap-1 font-semibold">{s.ratingAvg ? <><Star size={14} className="fill-warning-solid text-warning-solid" />{s.ratingAvg.toFixed(1)} <span className="text-xs font-normal text-muted">from {s.ratingCount}</span></> : <span className="text-sm font-normal text-muted">None</span>}</div>
                 </div>
               </div>
             </section>
@@ -91,10 +91,10 @@ export default function Summary() {
             {list.rows.map((x) => {
               const c = db.customers.find((k) => k.id === x.customer);
               return (
-                <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-2.5 text-left hover:bg-[#e9ebf8]">
+                <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-2.5 text-left hover:bg-panel">
                   <Avatar name={c.name} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium">{c.name} <span className="font-mono text-[10px] text-muted">{x.id}</span></div>
+                    <div className="text-sm font-medium">{c.name} <span className="font-mono text-[11px] text-muted">{x.id}</span></div>
                     <div className="flex items-center gap-1.5 text-[11px] text-muted">{fmtDate(x.date)} · {t(x.start)} · {x.stylist} <SourceTag source={x.source} /></div>
                   </div>
                   <StatePill state={x.state} />

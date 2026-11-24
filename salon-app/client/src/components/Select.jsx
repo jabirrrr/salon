@@ -7,8 +7,8 @@ import { Check, ChevronDown } from "lucide-react";
 // Keyboard: Enter / Space / Arrow keys open it; arrows, Home, End move; Enter picks; Escape or Tab closes; typing jumps.
 // The list is drawn on <body> so a modal's scroll area never clips it, and it flips above when there is no room below.
 // variant "field" = form box (default), "pill" = small rounded filter in a header.
-const FIELD = "focus-ring flex w-full items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3.5 py-2.5 text-left text-sm transition hover:bg-[#eceefa] data-[open=true]:border-accent data-[open=true]:bg-white";
-const PILL = "focus-ring inline-flex items-center gap-2 rounded-full bg-white py-2 pl-4 pr-3 text-sm font-medium shadow-sm transition hover:bg-panel";
+const FIELD = "focus-ring flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm transition-colors hover:border-line-strong data-[open=true]:border-accent data-[open=true]:ring-2 data-[open=true]:ring-accent/20 md:h-10";
+const PILL = "focus-ring inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-surface pl-3 pr-2.5 text-sm font-medium transition-colors hover:bg-panel";
 const MAX_LIST = 264;
 
 const norm = (o) => (typeof o === "object" ? o : { value: o, label: String(o) });
@@ -49,7 +49,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
   useLayoutEffect(() => {
     if (!open || !btn.current) return;
     const r = btn.current.getBoundingClientRect();
-    const need = Math.min(MAX_LIST, opts.length * 38 + 14);
+    const need = Math.min(MAX_LIST, opts.length * 38 + 10);
     const below = window.innerHeight - r.bottom - 12;
     const up = below < need && r.top > below;
     const room = Math.max(120, (up ? r.top : below) - 4);
@@ -124,7 +124,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
           role="listbox"
           onMouseDown={(e) => e.preventDefault()}   // keep focus on the box
           style={{ position: "fixed", left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: pos.width, maxHeight: pos.maxHeight }}
-          className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-2xl bg-white p-1.5 shadow-[0_12px_32px_-8px_rgb(40_50_110/.3)] ring-1 ring-line"
+          className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgb(33_28_53/.22)]"
         >
           {opts.map((o, i) => (
             <li
@@ -136,7 +136,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
               aria-disabled={o.disabled || undefined}
               onMouseEnter={() => !o.disabled && setActive(i)}
               onClick={() => pick(i)}
-              className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm ${o.disabled ? "cursor-not-allowed text-muted/60" : "cursor-pointer"} ${i === active && !o.disabled ? "bg-panel" : ""} ${i === selected ? "font-semibold text-accent" : ""}`}
+              className={`flex h-9 items-center justify-between gap-3 rounded-lg px-3 text-sm ${o.disabled ? "cursor-not-allowed text-subtle" : "cursor-pointer"} ${i === active && !o.disabled ? "bg-panel" : ""} ${i === selected ? "font-medium text-accent-ink" : ""}`}
             >
               <span className="truncate">{o.label}</span>
               {i === selected && <Check size={14} className="shrink-0" aria-hidden="true" />}

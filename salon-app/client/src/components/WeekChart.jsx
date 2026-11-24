@@ -52,7 +52,7 @@ export default function WeekChart({ days }) {
             </li>
           ))}
         </ul>
-        <button onClick={() => setTable(!table)} className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs hover:bg-panel">
+        <button onClick={() => setTable(!table)} className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1 text-xs hover:bg-panel">
           {table ? <><BarChart3 size={13} /> Show as chart</> : <><Table2 size={13} /> Show as table</>}
         </button>
       </div>
@@ -114,7 +114,7 @@ export default function WeekChart({ days }) {
             {hover != null && <rect x={PAD.l + colW * hover + 2} y={PAD.t} width={colW - 4} height={plotH} fill="#16162e" opacity="0.04" pointerEvents="none" rx="8" />}
           </svg>
           {hover != null && (
-            <div role="status" className="pointer-events-none absolute top-0 z-10 w-40 rounded-xl bg-white p-2.5 text-xs shadow-lg ring-1 ring-line"
+            <div role="status" className="pointer-events-none absolute top-0 z-10 w-40 rounded-lg border border-line bg-surface p-2.5 text-xs shadow-[0_8px_24px_-8px_rgb(33_28_53/.2)]"
               style={{ left: `clamp(0px, calc(${((PAD.l + colW * hover + colW / 2) / W) * 100}% - 5rem), calc(100% - 10rem))` }}>
               <div className="mb-1 font-semibold">{fmtDate(days[hover].date)} · {total(days[hover])} bookings</div>
               {CHART_STATES.map((k) => (

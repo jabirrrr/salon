@@ -61,11 +61,11 @@ export default function Dashboard() {
       {/* Chips + report button */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs shadow-sm"><LayoutGrid size={13} /> Overview</span>
-        <button onClick={refresh} className="focus-ring inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs shadow-sm hover:bg-panel" title="Load the latest data from the server">
+        <button onClick={refresh} className="focus-ring inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs border border-line hover:bg-panel" title="Load the latest data from the server">
           <CalendarCheck2 size={13} /> Last updated: {fmtDate(now.date)}, {t(now.time)}
           <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} />
         </button>
-        <Link to="/summary" className="focus-ring ml-auto inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-[#2a2a4a]">
+        <Link to="/summary" className="focus-ring ml-auto inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover">
           <BarChart3 size={14} /> Weekly report
         </Link>
       </div>
@@ -106,7 +106,7 @@ export default function Dashboard() {
             <ul aria-hidden="true" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <li key={i} className={`${i === 2 ? "hidden sm:block" : i >= 3 ? "hidden xl:block" : ""} rounded-[1.25rem] border-2 border-dashed border-line p-2`}>
-                  <div className="grid aspect-square place-items-center rounded-xl bg-panel/70 text-[#c9cbe0]"><ImageIcon size={26} /></div>
+                  <div className="grid aspect-square place-items-center rounded-xl bg-panel/70 text-subtle"><ImageIcon size={26} /></div>
                   <div className="mt-2 h-2.5 w-3/4 rounded-full bg-panel" />
                   <div className="mt-1.5 h-2.5 w-1/2 rounded-full bg-panel" />
                 </li>
@@ -126,7 +126,7 @@ export default function Dashboard() {
       <section className="card mt-5 p-4 md:p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">{myBranches.length === 1 ? `${myBranches[0].name} today` : "Branches today"}</h2>
-          <Link to="/day" className="focus-ring inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs hover:bg-panel">Open day view <ArrowRight size={13} /></Link>
+          <Link to="/day" className="focus-ring inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs hover:bg-panel">Open day view <ArrowRight size={13} /></Link>
         </div>
         <div className={myBranches.length === 1 ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : "space-y-4"}>
           <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))]">
@@ -138,7 +138,7 @@ export default function Dashboard() {
                   <span className="font-semibold">{b.name}</span>
                   <span className="text-xs text-muted">{b.area}</span>
                 </div>
-                {c.closure && <div className="mt-1.5 inline-block rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11px] font-medium text-[#a1203a]">Closed today · {c.closure.label}</div>}
+                {c.closure && <div className="mt-1.5 inline-block rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger">Closed today · {c.closure.label}</div>}
                 <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-xl bg-white px-2.5 py-1.5"><div className="label">Completed</div><div className="font-semibold">{c.completed}</div></div>
                   <div className="rounded-xl bg-white px-2.5 py-1.5"><div className="label">Still booked</div><div className="font-semibold">{c.stillBooked}</div></div>
@@ -153,7 +153,7 @@ export default function Dashboard() {
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
                   {c.stylists.length ? c.stylists.map((s) => (
-                    <span key={s.st} className={`rounded-full px-2 py-0.5 ${s.status === "working" ? "bg-[#e8f8ef] text-[#1d6f4d]" : s.status === "break" ? "bg-[#e4e5ee] text-[#5b5d78]" : s.status === "absent" ? "bg-[#fff1f2] text-[#a1203a]" : "bg-white text-muted"}`}>
+                    <span key={s.st} className={`rounded-full px-2 py-0.5 ${s.status === "working" ? "bg-success-soft text-success" : s.status === "break" ? "bg-neutral-soft text-neutral" : s.status === "absent" ? "bg-danger-soft text-danger" : "bg-white text-muted"}`}>
                       {s.st}{s.status === "break" ? ` · break until ${t(s.breakUntil)}` : s.status === "absent" ? " · absent" : s.status === "off" ? " · off now" : ""}
                     </span>
                   )) : <span className="text-muted">Nobody on shift today.</span>}
@@ -208,7 +208,7 @@ export default function Dashboard() {
           <div role="tablist" aria-label="Bookings" className="flex flex-wrap gap-2">
             {TABS.map((x) => (
               <button key={x.value} role="tab" aria-selected={tab === x.value} onClick={() => setTab(x.value)}
-                className={`focus-ring rounded-full px-4 py-2 text-xs font-medium transition ${tab === x.value ? "bg-ink text-white" : "border border-line bg-white hover:bg-panel"}`}>
+                className={`focus-ring rounded-lg px-4 py-2 text-xs font-medium transition ${tab === x.value ? "bg-accent text-white" : "border border-line bg-white hover:bg-panel"}`}>
                 {x.label}
               </button>
             ))}
@@ -224,33 +224,33 @@ export default function Dashboard() {
         ) : (
           <>
             {/* Table (tablet and up) */}
-            <div className="mt-4 hidden md:block">
-              <table className="w-full text-left text-sm">
+            <div className="scroll-thin mt-4 hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead>
-                  <tr className="bg-panel text-xs text-muted">
-                    <th className="rounded-l-2xl px-4 py-3 font-medium">Start time</th>
-                    <th className="px-3 py-3 font-medium">Service</th>
-                    <th className="px-3 py-3 font-medium">Ends</th>
-                    <th className="px-3 py-3 font-medium">Customer</th>
-                    <th className="px-3 py-3 font-medium">Stylist</th>
-                    <th className="px-3 py-3 font-medium">Branch</th>
-                    <th className="px-3 py-3 font-medium">Status</th>
-                    <th className="rounded-r-2xl px-4 py-3 text-right font-medium">Manage</th>
+                  <tr className="h-11 border-b border-line text-[13px] text-muted">
+                    <th className="px-4 font-semibold">Start time</th>
+                    <th className="px-4 font-semibold">Service</th>
+                    <th className="px-4 font-semibold">Ends</th>
+                    <th className="px-4 font-semibold">Customer</th>
+                    <th className="px-4 font-semibold">Stylist</th>
+                    <th className="px-4 font-semibold">Branch</th>
+                    <th className="px-4 font-semibold">Status</th>
+                    <th className="px-4 text-right font-semibold">Manage</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((x, i) => (
-                    <tr key={x.id} className={i % 2 ? "bg-panel/60" : ""}>
-                      <td className="rounded-l-2xl px-4 py-3">{x.date === now.date ? "Today" : fmtDate(x.date)} · {t(x.start)}</td>
-                      <td className="px-3 py-3">{svc(x.service)}</td>
-                      <td className="px-3 py-3">{t(endOf(db, x))}</td>
-                      <td className="px-3 py-3">{firstName(x.customer)}</td>
-                      <td className="px-3 py-3">{x.stylist}</td>
-                      <td className="px-3 py-3">{name(x.branch)}</td>
-                      <td className="px-3 py-3"><StatePill state={x.state} /></td>
-                      <td className="rounded-r-2xl px-4 py-3 text-right">
+                    <tr key={x.id} className="h-[52px] border-b border-line transition-colors last:border-0 hover:bg-panel">
+                      <td className="whitespace-nowrap px-4">{x.date === now.date ? "Today" : fmtDate(x.date)} · {t(x.start)}</td>
+                      <td className="whitespace-nowrap px-4">{svc(x.service)}</td>
+                      <td className="whitespace-nowrap px-4">{t(endOf(db, x))}</td>
+                      <td className="whitespace-nowrap px-4">{firstName(x.customer)}</td>
+                      <td className="whitespace-nowrap px-4">{x.stylist}</td>
+                      <td className="whitespace-nowrap px-4">{name(x.branch)}</td>
+                      <td className="whitespace-nowrap px-4"><StatePill state={x.state} /></td>
+                      <td className="px-4 text-right">
                         <button onClick={() => setOpen(x.id)} aria-label={`Open booking at ${t(x.start)} for ${firstName(x.customer)}`}
-                          className="focus-ring inline-grid h-8 w-8 place-items-center rounded-full bg-accent-soft text-accent hover:brightness-95">
+                          className="focus-ring inline-grid h-8 w-8 place-items-center rounded-lg bg-accent-soft text-accent hover:brightness-95">
                           <Eye size={14} />
                         </button>
                       </td>
@@ -296,7 +296,7 @@ export default function Dashboard() {
             <ul className="space-y-1.5">
               {na.slice(0, 3).map((n) => (
                 <li key={n.appt.id}>
-                  <button onClick={() => setOpen(n.appt.id)} className="focus-ring w-full rounded-2xl bg-[#fff6e8] px-3 py-2 text-left text-xs text-[#7a4b12] hover:brightness-95">
+                  <button onClick={() => setOpen(n.appt.id)} className="focus-ring w-full rounded-2xl bg-warning-soft px-3 py-2 text-left text-xs text-warning hover:brightness-95">
                     <span className="font-medium">{fmtDate(n.appt.date)} {t(n.appt.start)} · {name(n.appt.branch)}</span> — {n.reason}
                   </button>
                 </li>
@@ -314,7 +314,7 @@ export default function Dashboard() {
                   <Avatar name={b.stylist} size="xs" />
                   <span className="font-medium">{b.stylist}</span>
                   <span>{t(b.start)}–{t(b.end)}</span>
-                  {b.over && <span className="ml-auto rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11px] font-medium text-[#a1203a]">Over 90 min</span>}
+                  {b.over && <span className="ml-auto rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger">Over 90 min</span>}
                 </li>
               ))}
             </ul>
@@ -334,17 +334,17 @@ export default function Dashboard() {
 }
 
 const STATUS_TONE = {
-  working: "bg-[#e8f8ef] text-[#1d6f4d]",
-  break: "bg-[#e4e5ee] text-[#5b5d78]",
-  absent: "bg-[#fff1f2] text-[#a1203a]",
+  working: "bg-success-soft text-success",
+  break: "bg-neutral-soft text-neutral",
+  absent: "bg-danger-soft text-danger",
   off: "bg-panel text-muted",
 };
 
 const TONES = {
-  green: "bg-[#e3f7ec] text-[#1d8a5b]",
-  orange: "bg-[#ffeedd] text-[#c4661f]",
-  pink: "bg-[#ffe3ea] text-[#c23a5c]",
-  blue: "bg-[#e3ecff] text-[#2f62d6]",
+  green: "bg-success-soft text-success",
+  orange: "bg-warning-soft text-warning",
+  pink: "bg-danger-soft text-danger",
+  blue: "bg-info-soft text-info",
 };
 
 function Tile({ icon: Icon, tone, value, label, sub, to }) {

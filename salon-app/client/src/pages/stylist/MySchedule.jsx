@@ -6,7 +6,7 @@ import BreaksCard from "./BreaksCard.jsx";
 import BookingPhotos from "./BookingPhotos.jsx";
 import { HAIRSTYLE_GROUPS, NOTE_MAX, hasTemplate, toggleTemplate } from "../../lib/hairstyles.js";
 import { addDays, fmtDate, mondayOf, toMin } from "../../lib/time.js";
-import { Avatar, Button, inputCls, StatePill, TimeFormatToggle } from "../../components/ui.jsx";
+import { Avatar, Button, textareaCls, StatePill, TimeFormatToggle } from "../../components/ui.jsx";
 
 // W11 Stylist schedule — a phone web page (375 px), not an installed app (D14).
 // Own bookings at every branch; no phone numbers; notes only for own customers (PRD §13).
@@ -44,7 +44,7 @@ export default function MySchedule() {
 
   return (
     <div className="mx-auto min-h-full max-w-[420px] bg-panel/80 pb-10">
-      <header className="sticky top-0 z-10 bg-gradient-to-br from-[#eae6ff] via-[#e5efff] to-[#ffe9f2] px-4 pb-4 pt-5">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface px-4 pb-4 pt-5">
         <div className="flex items-center gap-3">
           <Avatar name={user.id} size="md" ring />
           <div className="flex-1">
@@ -54,14 +54,14 @@ export default function MySchedule() {
           <TimeFormatToggle />
           <Button variant="soft" icon={LogOut} onClick={api.logout} className="!px-3">Sign out</Button>
         </div>
-        <div className="mt-4 flex items-center justify-between rounded-full bg-white/80 p-1">
-          <button aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))} className="grid h-8 w-8 place-items-center rounded-full hover:bg-panel"><ChevronLeft size={16} /></button>
+        <div className="mt-4 flex items-center justify-between rounded-lg bg-white/80 p-1">
+          <button aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronLeft size={16} /></button>
           <span className="text-sm font-medium">Week of {fmtDate(week).slice(4)}</span>
-          <button aria-label="Next week" onClick={() => setWeek(addDays(week, 7))} className="grid h-8 w-8 place-items-center rounded-full hover:bg-panel"><ChevronRight size={16} /></button>
+          <button aria-label="Next week" onClick={() => setWeek(addDays(week, 7))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
         </div>
         {rated.length > 0 && (
-          <div className="mt-3 flex items-center gap-1.5 text-xs text-[#4d4f6b]">
-            <Star size={13} className="fill-[#f5b524] text-[#f5b524]" />
+          <div className="mt-3 flex items-center gap-1.5 text-xs text-neutral">
+            <Star size={13} className="fill-warning-solid text-warning-solid" />
             Your rating {(rated.reduce((t, x) => t + x.rating.stars, 0) / rated.length).toFixed(1)} from {rated.length} (internal only)
           </div>
         )}
@@ -100,13 +100,13 @@ export default function MySchedule() {
                         <div className="scroll-thin max-h-56 space-y-2 overflow-y-auto pr-1" role="group" aria-label="Hairstyle templates">
                           {HAIRSTYLE_GROUPS.map((g) => (
                             <div key={g.category}>
-                              <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-muted">{g.category}</div>
+                              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{g.category}</div>
                               <div className="flex flex-wrap gap-1.5">
                                 {g.items.map((tp) => {
                                   const on = hasTemplate(draft, tp);
                                   return (
                                     <button key={tp.id} type="button" aria-pressed={on} onClick={() => setDraft(toggleTemplate(draft, tp))}
-                                      className={`focus-ring rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${on ? "border-ink bg-ink text-white" : "border-line bg-white hover:bg-panel"}`}>
+                                      className={`focus-ring rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${on ? "border-ink bg-accent text-white" : "border-line bg-white hover:bg-panel"}`}>
                                       {tp.label}
                                     </button>
                                   );
@@ -115,7 +115,7 @@ export default function MySchedule() {
                             </div>
                           ))}
                         </div>
-                        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} maxLength={NOTE_MAX} placeholder="Pick templates above, then add your own details. Style only: no names." className={inputCls} />
+                        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} maxLength={NOTE_MAX} placeholder="Pick templates above, then add your own details. Style only: no names." className={textareaCls} />
                         <div className="flex justify-end gap-2">
                           <Button variant="soft" onClick={() => setEditing(null)}>Back</Button>
                           <Button onClick={() => save(c.id)}>Save note</Button>
@@ -123,8 +123,8 @@ export default function MySchedule() {
                       </div>
                     ) : (
                       <button onClick={() => { setEditing(c.id); setDraft(c.note?.text ?? ""); }} className="mt-2 flex w-full items-start gap-2 rounded-xl bg-white px-2.5 py-2 text-left text-xs">
-                        {c.note ? <StickyNote size={13} className="mt-0.5 shrink-0 text-muted" /> : <Sparkles size={13} className="mt-0.5 shrink-0 text-[#f2508f]" />}
-                        <span className="flex-1">{c.note ? c.note.text : <span className="font-medium text-[#a3354f]">New client — add a style note</span>}</span>
+                        {c.note ? <StickyNote size={13} className="mt-0.5 shrink-0 text-muted" /> : <Sparkles size={13} className="mt-0.5 shrink-0 text-danger" />}
+                        <span className="flex-1">{c.note ? c.note.text : <span className="font-medium text-danger">New client — add a style note</span>}</span>
                         <Pencil size={12} className="mt-0.5 text-muted" />
                       </button>
                     )}

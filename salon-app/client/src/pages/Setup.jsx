@@ -27,25 +27,25 @@ export default function Setup() {
   return (
     <Shell title="Staff & services" subtitle={isOwner ? org.name : `${myBranches.map((b) => b.name).join(", ")} branch · only the owner can change staff and services`} showBranch={false}>
       <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-        <section className="card p-5">
+        <section className="card card-pad">
           <h2 className="mb-3 flex items-center gap-2 font-semibold"><Users size={17} /> Staff ({staff.length})</h2>
           <div className="space-y-2">
             {staff.map((u) => {
               const off = u.active === false;
               return (
-                <div key={u.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-2.5 ${off ? "bg-[#f3f3f7]" : "bg-panel"}`}>
+                <div key={u.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-2.5 ${off ? "bg-panel" : "bg-panel"}`}>
                   <span className={off ? "opacity-50" : ""}><Avatar name={u.id} size="sm" /></span>
                   <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
                     <div className="text-sm font-semibold">{u.id}</div>
                     <div className="label">{u.label}</div>
                   </div>
                   {off ? (
-                    <span className="rounded-full bg-[#e6e7ef] px-2.5 py-1 text-xs text-[#5b5d77]">Switched off</span>
+                    <span className="rounded-full bg-neutral-soft px-2.5 py-1 text-xs text-neutral">Switched off</span>
                   ) : (
-                    <span className={`rounded-full px-2.5 py-1 text-xs ${u.branches !== "all" && !u.branches.length ? "bg-[#ffe3e6] text-[#a1203a]" : "bg-white"}`}>{branchNames(u)}</span>
+                    <span className={`rounded-full px-2.5 py-1 text-xs ${u.branches !== "all" && !u.branches.length ? "bg-danger-soft text-danger" : "bg-white"}`}>{branchNames(u)}</span>
                   )}
                   {isOwner && u.role !== "owner" && (
-                    <Button variant="soft" icon={Pencil} className="!h-8 !px-3 text-xs" onClick={() => setEditStaff(u)} aria-label={`Edit ${u.id}`}>Edit</Button>
+                    <Button variant="soft" icon={Pencil} size="sm" onClick={() => setEditStaff(u)} aria-label={`Edit ${u.id}`}>Edit</Button>
                   )}
                 </div>
               );
@@ -57,10 +57,10 @@ export default function Setup() {
           </p>
         </section>
 
-        <section className="card p-5">
+        <section className="card card-pad">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 font-semibold"><Scissors size={17} /> Services</h2>
-            {isOwner && <Button variant="primary" icon={Plus} className="!h-8 !px-3 text-xs" onClick={() => setEditService("new")}>Add service</Button>}
+            {isOwner && <Button variant="primary" icon={Plus} size="sm" onClick={() => setEditService("new")}>Add service</Button>}
           </div>
           <div className="space-y-2">
             {services.map((s) => <ServiceRow key={s.id} s={s} isOwner={isOwner} onEdit={() => setEditService(s)} />)}
@@ -96,12 +96,12 @@ function ServiceRow({ s, isOwner, onEdit }) {
   };
 
   return (
-    <div className={`rounded-2xl px-4 py-3 ${off ? "bg-[#f3f3f7]" : "bg-panel"}`}>
+    <div className={`rounded-2xl px-4 py-3 ${off ? "bg-panel" : "bg-panel"}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
           <div className="flex items-center gap-2 text-sm font-semibold">
             {s.name}
-            {off && <span className="rounded-full bg-[#e6e7ef] px-2 py-0.5 text-[10px] font-medium text-[#5b5d77]">Switched off</span>}
+            {off && <span className="rounded-full bg-neutral-soft px-2 py-0.5 text-[11px] font-medium text-neutral">Switched off</span>}
           </div>
           <div className="label">
             {s.minutes} min{s.buffer ? ` + ${s.buffer} min buffer` : ""} · {s.price == null ? "price hidden" : rupees(s.price)}
@@ -111,20 +111,20 @@ function ServiceRow({ s, isOwner, onEdit }) {
           title={isOwner ? (off ? "Switch the service back on first" : undefined) : "Only the owner can change services (they are shared by every branch)"}>
           <MessageCircle size={14} className="text-muted" /> WhatsApp
           <input type="checkbox" className="peer sr-only" checked={!!s.whatsapp} disabled={!isOwner || off} onChange={toggleWhatsApp} />
-          <span className="relative h-6 w-11 rounded-full bg-[#d7d9ea] transition peer-checked:bg-[#2fbf86] after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+          <span className="relative h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-success-solid peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
         </label>
       </div>
       {isOwner && (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div role="group" aria-label={`Is ${s.name} offered?`} className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-line">
+          <div role="group" aria-label={`Is ${s.name} offered?`} className="inline-flex rounded-lg bg-white p-0.5 ring-1 ring-line">
             {[[true, "Offered"], [false, "Switched off"]].map(([v, label]) => (
               <button key={label} type="button" aria-pressed={v === !off} disabled={busy} onClick={() => setOffered(v)}
-                className={`focus-ring rounded-full px-3 py-1 text-xs font-medium transition disabled:opacity-60 ${v === !off ? (v ? "bg-[#e3f7ec] text-[#1d6f4d]" : "bg-[#e6e7ef] text-[#3e4060]") : "text-muted hover:text-ink"}`}>
+                className={`focus-ring rounded-lg px-3 py-1 text-xs font-medium transition disabled:opacity-60 ${v === !off ? (v ? "bg-success-soft text-success" : "bg-neutral-soft text-neutral") : "text-muted hover:text-ink"}`}>
                 {label}
               </button>
             ))}
           </div>
-          <Button variant="soft" icon={Pencil} className="!h-8 !px-3 text-xs" onClick={onEdit} aria-label={`Edit ${s.name}`}>Edit</Button>
+          <Button variant="soft" icon={Pencil} size="sm" onClick={onEdit} aria-label={`Edit ${s.name}`}>Edit</Button>
         </div>
       )}
     </div>
@@ -132,7 +132,7 @@ function ServiceRow({ s, isOwner, onEdit }) {
 }
 
 function FieldError({ text }) {
-  return text ? <span className="mt-1 block text-[11px] text-[#a1203a]">{text}</span> : null;
+  return text ? <span className="mt-1 block text-[11px] text-danger">{text}</span> : null;
 }
 
 function ServiceModal({ service, services, onClose }) {
@@ -251,7 +251,7 @@ function StaffModal({ person, onClose }) {
   if (done) {
     return (
       <Modal title={`${person.id}`} onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
-        <p role="status" className="rounded-2xl bg-[#e3f7ec] px-3.5 py-3 text-sm text-[#1d6f4d]">{done}</p>
+        <p role="status" className="rounded-2xl bg-success-soft px-3.5 py-3 text-sm text-success">{done}</p>
       </Modal>
     );
   }
@@ -263,7 +263,7 @@ function StaffModal({ person, onClose }) {
           <Button variant="soft" onClick={() => { setResult(null); setConfirmOff(false); }}>Keep {person.id} on</Button>
           <Button variant="danger" icon={Power} onClick={() => setActive(false)} disabled={busy}>{busy ? "Switching off…" : "Switch off"}</Button>
         </>}>
-        <div className="flex gap-3 rounded-2xl bg-[#fff6e5] px-3.5 py-3 text-sm text-[#7a4b00]">
+        <div className="flex gap-3 rounded-2xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
           <AlertTriangle size={18} className="mt-0.5 shrink-0" />
           <ul className="list-disc space-y-1 pl-4">
             <li>{person.id} can't sign in any more, from this moment.</li>
@@ -295,7 +295,7 @@ function StaffModal({ person, onClose }) {
             const on = branchIds.includes(b.id);
             return (
               <button key={b.id} type="button" aria-pressed={on} onClick={() => toggleBranch(b.id)}
-                className={`focus-ring rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition ${on ? "bg-ink text-white ring-ink" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                className={`focus-ring rounded-lg px-3 py-1.5 text-xs font-medium ring-1 transition ${on ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
                 {b.name}
               </button>
             );
@@ -315,7 +315,7 @@ function StaffModal({ person, onClose }) {
             {rows.map((r, i) => {
               const err = check?.rowErrors?.[i];
               return (
-                <li key={i} className={`rounded-2xl p-2 sm:p-1 ${err ? "bg-[#fff1f2]" : "sm:bg-transparent bg-panel"}`}>
+                <li key={i} className={`rounded-2xl p-2 sm:p-1 ${err ? "bg-danger-soft" : "sm:bg-transparent bg-panel"}`}>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1.3fr_1fr_1fr_2.25rem]">
                     <Select value={r.weekday} onChange={(v) => setRow(i, "weekday", v)} aria-label={`Shift ${i + 1} day`}
                       options={WEEKDAYS.map((d) => ({ value: d, label: dayName(d) }))} />
@@ -324,17 +324,17 @@ function StaffModal({ person, onClose }) {
                     <Select value={r.start} onChange={(v) => setRow(i, "start", v)} aria-label={`Shift ${i + 1} start`} options={times} />
                     <Select value={r.end} onChange={(v) => setRow(i, "end", v)} aria-label={`Shift ${i + 1} end`} options={times} />
                     <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} aria-label={`Remove shift ${i + 1} (${dayName(r.weekday)} ${branchName(r.branch)})`}
-                      className="focus-ring col-span-2 flex h-10 items-center justify-center gap-1.5 rounded-2xl text-xs text-muted hover:bg-[#ffe3e6] hover:text-[#a1203a] sm:col-span-1 sm:w-9">
+                      className="focus-ring col-span-2 flex h-10 items-center justify-center gap-1.5 rounded-2xl text-xs text-muted hover:bg-danger-soft hover:text-danger sm:col-span-1 sm:w-9">
                       <Trash2 size={15} /><span className="sm:hidden">Remove this shift</span>
                     </button>
                   </div>
-                  {err && <p className="px-1 pt-1 text-[11px] text-[#a1203a]">{err}</p>}
+                  {err && <p className="px-1 pt-1 text-[11px] text-danger">{err}</p>}
                 </li>
               );
             })}
           </ul>
           {!rows.length && <p className="text-sm text-muted">No shifts. {person.id} can't be booked until they have at least one.</p>}
-          <Button variant="soft" icon={Plus} className="mt-2 !h-8 !px-3 text-xs" onClick={addRow} disabled={!branchIds.length}>Add shift</Button>
+          <Button variant="soft" icon={Plus} size="sm" className="mt-2" onClick={addRow} disabled={!branchIds.length}>Add shift</Button>
           <p className="mt-2 text-xs text-muted">Saving replaces all of {person.id}'s shifts. Booked appointments that end up outside the new hours stay and show in Needs action.</p>
         </fieldset>
       )}
