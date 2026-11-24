@@ -49,3 +49,10 @@ body {
 .rise { animation: rise .22s ease-out; }
 @keyframes slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .slide { animation: slide .22s ease-out; }
+
+/* Dashboard chart: bars grow up from the baseline one after another, then the totals fade in */
+@keyframes bar-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes bar-label { from { opacity: 0; } to { opacity: 1; } }
+.bar-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-grow .6s cubic-bezier(.2, .8, .2, 1) both; }
+.bar-label { animation: bar-label .3s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .bar-grow, .bar-label { animation: none; } }

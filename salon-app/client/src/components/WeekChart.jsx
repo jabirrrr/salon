@@ -89,6 +89,7 @@ export default function WeekChart({ days }) {
               const t = total(d);
               return (
                 <g key={d.date}>
+                  <g className="bar-grow" style={{ animationDelay: `${i * 70}ms` }}>
                   {parts.map((k, j) => {
                     const y0 = y(acc), y1 = y(acc + d[k]);
                     acc += d[k];
@@ -99,7 +100,8 @@ export default function WeekChart({ days }) {
                         d={`M${x},${y1 + h} V${y1 + 4} Q${x},${y1} ${x + 4},${y1} H${x + barW - 4} Q${x + barW},${y1} ${x + barW},${y1 + 4} V${y1 + h} Z`} />
                     ) : <rect key={k} x={x} y={y0 - h} width={barW} height={h} fill={SERIES[k].color} />;
                   })}
-                  {t > 0 && <text x={cx} y={y(t) - 5} textAnchor="middle" fontSize="11" fontWeight="600" fill="#16162e">{t}</text>}
+                  </g>
+                  {t > 0 && <text className="bar-label" style={{ animationDelay: `${i * 70 + 380}ms` }} x={cx} y={y(t) - 5} textAnchor="middle" fontSize="11" fontWeight="600" fill="#16162e">{t}</text>}
                   <text x={cx} y={H - 8} textAnchor="middle" fontSize="10.5" fill={hover === i ? "#16162e" : "#8b8da6"}>{fmtDate(d.date).slice(0, 3)}</text>
                   {/* hit target: the whole column, bigger than the bar */}
                   <rect x={PAD.l + colW * i} y={PAD.t} width={colW} height={plotH + PAD.b} fill="transparent" tabIndex={0}
