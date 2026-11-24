@@ -4,6 +4,7 @@ import { useStore } from "../../store.jsx";
 import { endOf, ACTIVE, absenceOn, canStylistComplete } from "../../lib/rules.js";
 import BreaksCard from "./BreaksCard.jsx";
 import BookingPhotos from "./BookingPhotos.jsx";
+import { HAIRSTYLE_TEMPLATES, NOTE_MAX, hasTemplate, toggleTemplate } from "../../lib/hairstyles.js";
 import { addDays, fmtDate, mondayOf, toMin } from "../../lib/time.js";
 import { Avatar, Button, inputCls, StatePill, TimeFormatToggle } from "../../components/ui.jsx";
 
@@ -96,7 +97,18 @@ export default function MySchedule() {
                     </div>
                     {editing === c.id ? (
                       <div className="mt-2 space-y-2">
-                        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} className={inputCls} />
+                        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Hairstyle templates">
+                          {HAIRSTYLE_TEMPLATES.map((tp) => {
+                            const on = hasTemplate(draft, tp);
+                            return (
+                              <button key={tp.id} type="button" aria-pressed={on} onClick={() => setDraft(toggleTemplate(draft, tp))}
+                                className={`focus-ring rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${on ? "border-ink bg-ink text-white" : "border-line bg-white hover:bg-panel"}`}>
+                                {tp.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} maxLength={NOTE_MAX} placeholder="Pick templates above, then add your own details. Style only: no names." className={inputCls} />
                         <div className="flex justify-end gap-2">
                           <Button variant="soft" onClick={() => setEditing(null)}>Back</Button>
                           <Button onClick={() => save(c.id)}>Save note</Button>
