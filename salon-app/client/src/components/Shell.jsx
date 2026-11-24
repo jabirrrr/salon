@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
-  CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, ChevronDown, Sparkles, FlaskConical, MoreHorizontal,
+  LayoutDashboard, CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, ChevronDown, Sparkles, FlaskConical, MoreHorizontal,
 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { needsAction } from "../lib/rules.js";
@@ -11,6 +11,7 @@ import { Avatar, TimeFormatToggle } from "./ui.jsx";
 // The WhatsApp simulator is cut from today's MVP (decision SCH-1): it is not in the menu; its route shows
 // a short notice (App.jsx). pages/WhatsApp.jsx is kept for later.
 export const NAV = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "manager"] },
   { to: "/day", label: "Day view", icon: CalendarDays, roles: ["owner", "manager", "receptionist"] },
   { to: "/needs-action", label: "Needs action", icon: BellRing, roles: ["owner", "manager", "receptionist"], badge: true },
   { to: "/stylists", label: "Stylists", icon: Scissors, roles: ["owner", "manager", "receptionist"] },
