@@ -1,5 +1,5 @@
 // Milestone 2 — sign-in and access (AUTH-1…15).
-import { freshDb, pool, signIn, post, request, EMAIL, ORIGIN, DEMO_PASSWORD } from "./helpers.js";
+import { app, freshDb, pool, signIn, post, request, EMAIL, ORIGIN, DEMO_PASSWORD } from "./helpers.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 
@@ -97,4 +97,27 @@ test("Other salon sees none of Demo Salon's data", async () => {
   const b = (await agent.get("/api/bootstrap")).body;
   assert.ok(b.branches.every((x) => x.org === "other") && b.customers.every((x) => x.org === "other"));
   assert.equal(b.appointments.length, 0);
+});
+
+test("AUTH-16: right after sign-in the next request is signed in — 30 of 30 (session saved before the answer)", async () => {
+  // Real HTTP server + fetch, and the client moves on as soon as the HEADERS arrive (it does not wait for the body):
+  // before the fix this got 401 on 19 of 30 tries (AI repro), because the session row was written after the cookie.
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const codes = [];
+    for (let i = 0; i < 30; i++) {
+      const login = await fetch(`${base}/api/auth/login`, { method: "POST", headers: { "Content-Type": "application/json", Origin: ORIGIN },
+        body: JSON.stringify({ email: EMAIL.BMN, password: DEMO_PASSWORD }) });
+      assert.equal(login.status, 200);
+      const cookie = login.headers.get("set-cookie").split(";")[0];
+      const bodyDone = login.text();                         // read the body only AFTER the next request
+      const g = await fetch(`${base}/api/branches/north`, { headers: { Cookie: cookie } });
+      codes.push(g.status);
+      await g.text(); await bodyDone;
+    }
+    assert.deepEqual(codes, Array(30).fill(200), codes.join(","));
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
 });
