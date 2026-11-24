@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { X, Star, Clock3, MapPin, Scissors, History, CalendarClock, Ban, UserX, CheckCheck, StickyNote, AlertTriangle } from "lucide-react";
 import { useStore } from "../store.jsx";
-import { endOf, isLate, hoursOn, stylistsAt, ERRORS, checkBooking, canTransition } from "../lib/rules.js";
+import { apptMinutes, endOf, isLate, hoursOn, stylistsAt, ERRORS, checkBooking, canTransition } from "../lib/rules.js";
 import { fmtDate, fmtDateLong, fmtIso, fmtPhone, rupees, stamp, toHHMM, toMin } from "../lib/time.js";
 import { Avatar, Button, ErrorNote, Field, inputCls, SourceTag, StatePill } from "./ui.jsx";
 import Select from "./Select.jsx";
@@ -103,7 +103,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
         <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 rounded-[1.25rem] bg-panel p-4 text-sm">
           <Info icon={Clock3} label="When" value={`${fmtDateLong(appt.date)}`} sub={`${t(appt.start)}–${t(endOf(db, appt))}`} />
           <Info icon={MapPin} label="Branch" value={br.name} sub={br.area} />
-          <Info icon={Scissors} label="Service" value={svc.name} sub={`${svc.minutes} min · ${rupees(appt.price ?? svc.price)}`} />
+          <Info icon={Scissors} label="Service" value={svc.name} sub={`${apptMinutes(db, appt)} min · ${rupees(appt.price ?? svc.price)}`} />
           <Info icon={Avatar} label="Stylist" value={appt.stylist ?? "—"} />
         </div>
 

@@ -217,6 +217,22 @@ check("STF-1: staff form needs a branch; shift must use a ticked branch, end aft
   && !("shifts" in SU.checkStaffForm({ branchIds: ["north"], withShifts: false }).body)
   && SU.affectedCount({ affected_bookings: 3 }) === 3 && SU.affectedCount({ affected: [1, 2] }) === 2 && SU.affectedText(1).includes("Needs action"));
 
+{
+  const R = await import("../src/lib/rules.js");
+  const a = seed.APPOINTMENTS.find((x) => x.state === "booked");
+  const longer = { ...db, services: db.services.map((x) => (x.id === a.service ? { ...x, minutes: x.minutes + 60 } : x)) };
+  const off = { ...db, services: db.services.map((x) => (x.id === "haircut" ? { ...x, active: false } : x)) };
+  const req = { org: "demo", branch: "central", stylist: "ST1", service: "haircut", customer: "C1", door: "desk", date: "2026-12-01", start: "15:00" };
+  check("SVC-1: a booking keeps its stored end when the service gets longer; a switched-off service takes no new booking or slot, a move keeps it",
+    R.endOf(longer, { ...a, end: "12:45" }) === "12:45" && R.apptMinutes(longer, { ...a, start: "12:00", end: "12:45" }) === 45
+    && R.checkBooking(off, null, req).code === "SERVICE_INACTIVE"
+    && R.checkBooking(off, null, { ...req, excludeId: "A99" }).code !== "SERVICE_INACTIVE"
+    && R.findSlots(off, null, { org: "demo", branches: ["central"], service: "haircut" }).length === 0
+    && SU.affectedCount({ affected_bookings: [{ branch_id: "central", n: 2 }], affected_total: 2 }) === 2
+    && SU.setupErrorMessage({ status: 404, code: "404" }).includes("no longer exists")
+    && SU.setupErrorMessage({ status: 422, code: "LAST_ACTIVE_OWNER" }).includes("owner"));
+}
+
 // 6. Isolation and fake data
 check("Other Salon Ltd. rows never reach Demo slot search",
   findSlots(db, user("O1"), { org: "demo", branches: ["north", "central", "south"], service: "haircut", limit: 20 }).every((s) => s.branch !== "xmain"));

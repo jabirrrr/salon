@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useStore } from "../store.jsx";
 import { fmtDate } from "../lib/time.js";
 import { StatePill } from "./ui.jsx";
+import { apptMinutes } from "../lib/rules.js";
 
 // The reference's inner table: a count circle, a few columns, and pastel state pills with a round badge.
 export default function MiniTable({ title, rows, first, onOpen, empty = "Nothing yet." }) {
@@ -28,7 +29,7 @@ export default function MiniTable({ title, rows, first, onOpen, empty = "Nothing
             >
               <span className="truncate">{first(x)}</span>
               <span className="text-muted">{fmtDate(x.date).slice(0, -4)} · {t(x.start)}</span>
-              <span><StatePill state={x.state} badge={svc.minutes} /></span>
+              <span><StatePill state={x.state} badge={apptMinutes(db, x)} /></span>
             </button>
           );
         })}

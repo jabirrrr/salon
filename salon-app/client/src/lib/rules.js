@@ -7,6 +7,7 @@ import { addDays, isoDay, stamp, stampIso, toHHMM, toMin } from "./time.js";
 export const ACTIVE = ["booked", "completed"];
 
 export const ERRORS = {
+  SERVICE_INACTIVE: { http: 422, staff: "This service is switched off and can't be booked any more." },
   FORBIDDEN: { http: 403, staff: "You don't have access to this branch." },
   START_IN_PAST: { http: 422, staff: "That time has already passed." },
   OUTSIDE_BOOKING_WINDOW: { http: 422, staff: "WhatsApp bookings need 30 minutes' notice and must be within 14 days." },
@@ -50,7 +51,11 @@ export const nowStamp = () => stamp(CLOCK.date, CLOCK.time);
 export const service = (db, id) => db.services.find((s) => s.id === id);
 export const branch = (db, id) => db.branches.find((b) => b.id === id);
 export const customer = (db, id) => db.customers.find((c) => c.id === id);
-export const endOf = (db, appt) => toHHMM(toMin(appt.start) + service(db, appt.service).minutes);
+// A booking keeps the end time it was made with (the server stores it), so editing a service never moves it.
+export const endOf = (db, appt) => appt.end ?? toHHMM(toMin(appt.start) + service(db, appt.service).minutes);
+// An existing booking blocks the chair until its stored block end, or its end plus the service buffer.
+export const apptMinutes = (db, appt) => toMin(endOf(db, appt)) - toMin(appt.start);
+const apptBlockEnd = (db, x) => (x.blockEnd ? toMin(x.blockEnd) : toMin(endOf(db, x)) + (service(db, x.service)?.buffer ?? 0));
 const blockEnd = (db, svcId, start) => {
   const s = service(db, svcId);
   return toMin(start) + s.minutes + s.buffer;
@@ -73,6 +78,8 @@ export function checkBooking(db, user, req) {
   const b = branch(db, req.branch);
   const svc = service(db, req.service);
   if (!b || b.org !== req.org || !svc || svc.org !== req.org) return { ok: false, code: "NOT_FOUND" };
+  // SVC-1: a switched-off service takes no NEW bookings; moving an existing booking keeps its service (as the server).
+  if (svc.active === false && !req.excludeId) return { ok: false, code: "SERVICE_INACTIVE" };
   // 1. caller may book here
   if (user && !canAccess(user, req.branch)) return { ok: false, code: "FORBIDDEN" };
   // 2. not in the past; WhatsApp notice and horizon
@@ -105,7 +112,7 @@ export function checkBooking(db, user, req) {
   // 7. no overlapping active booking for this stylist at ANY branch
   const overlaps = (x) => {
     const xs = toMin(x.start);
-    const xe = blockEnd(db, x.service, x.start);
+    const xe = apptBlockEnd(db, x);
     return x.date === req.date && ACTIVE.includes(x.state) && x.id !== req.excludeId && xs < be && s < xe;
   };
   if (db.appointments.some((x) => x.stylist === req.stylist && overlaps(x))) return { ok: false, code: "STAFF_CONFLICT" };
@@ -133,6 +140,7 @@ export const stylistsAt = (db, branchId) =>
  */
 export function suggestSlots(db, { org, preferred = null, service: svcId, customer, door = "whatsapp", maxDays = 14 }) {
   const svc = service(db, svcId);
+  if (!svc || svc.active === false) return [];
   const orgBranches = db.branches.filter((b) => b.org === org);
   const now = nowStamp();
   for (let d = 0; d < maxDays; d++) {
@@ -173,6 +181,7 @@ export function suggestSlots(db, { org, preferred = null, service: svcId, custom
 /** Next free start times at given branches (front-desk helper), 15-minute steps. */
 export function findSlots(db, user, { org, branches, service: svcId, customer, door = "desk", fromDate = CLOCK.date, days = 7, limit = 6, stylist }) {
   const out = [];
+  if (service(db, svcId)?.active === false) return out; // switched off: nothing to offer
   for (let d = 0; d < days && out.length < limit; d++) {
     const date = addDays(fromDate, d);
     for (const bId of branches) {
@@ -202,12 +211,14 @@ export function needsAction(db, branchIds) {
     .map((x) => {
       const cl = closureOn(db, x.branch, x.date);
       if (cl) return { appt: x, reason: `Branch closed: ${cl.label}` };
+      // STF-1: a switched-off stylist's bookings stay and wait here to be moved to someone else.
+      if (db.users.find((u) => u.id === x.stylist)?.active === false) return { appt: x, reason: `${x.stylist} is switched off` };
       if (absenceOn(db, x.stylist, x.date)) return { appt: x, reason: `${x.stylist} absent` };
       const sh = shiftOn(db, x.stylist, x.branch, x.date);
       const s = toMin(x.start);
-      const e = s + service(db, x.service).minutes;
+      const e = toMin(endOf(db, x));
       if (!sh || s < toMin(sh.start) || e > toMin(sh.end)) return { appt: x, reason: `${x.stylist} not on shift` };
-      if (breakOverlapping(db, x.stylist, x.date, s, blockEnd(db, x.service, x.start))) return { appt: x, reason: `${x.stylist} is on a break` };
+      if (breakOverlapping(db, x.stylist, x.date, s, apptBlockEnd(db, x))) return { appt: x, reason: `${x.stylist} is on a break` };
       return null;
     })
     .filter(Boolean)

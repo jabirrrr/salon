@@ -2,7 +2,7 @@ import { useState } from "react";
 import Shell from "../components/Shell.jsx";
 import { Users, Scissors, MessageCircle, Plus, Pencil, Trash2, Power, AlertTriangle } from "lucide-react";
 import { useStore } from "../store.jsx";
-import { rupees, dayName } from "../lib/time.js";
+import { rupees, dayName, stamp } from "../lib/time.js";
 import { Avatar, Button, Field, Modal, ErrorNote, inputCls } from "../components/ui.jsx";
 import Select from "../components/Select.jsx";
 import {
@@ -116,14 +116,11 @@ function ServiceRow({ s, isOwner, onEdit }) {
       </div>
       {isOwner && (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div role="group" aria-label={`Is ${s.name} offered?`} className="inline-flex rounded-lg bg-white p-0.5 ring-1 ring-line">
-            {[[true, "Offered"], [false, "Switched off"]].map(([v, label]) => (
-              <button key={label} type="button" aria-pressed={v === !off} disabled={busy} onClick={() => setOffered(v)}
-                className={`focus-ring rounded-lg px-3 py-1 text-xs font-medium transition disabled:opacity-60 ${v === !off ? (v ? "bg-success-soft text-success" : "bg-neutral-soft text-neutral") : "text-muted hover:text-ink"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
+          {off ? (
+            <Button variant="secondary" icon={Power} size="sm" loading={busy} onClick={() => setOffered(true)} aria-label={`Switch ${s.name} back on`}>Switch back on</Button>
+          ) : (
+            <Button variant="ghost" icon={Power} size="sm" loading={busy} onClick={() => setOffered(false)} aria-label={`Switch ${s.name} off`}>Switch off</Button>
+          )}
           <Button variant="soft" icon={Pencil} size="sm" onClick={onEdit} aria-label={`Edit ${s.name}`}>Edit</Button>
         </div>
       )}
@@ -197,7 +194,7 @@ function ServiceModal({ service, services, onClose }) {
 /* ---------- Staff ---------- */
 
 function StaffModal({ person, onClose }) {
-  const { db, api, t } = useStore();
+  const { db, api, t, nowStamp } = useStore();
   const isStylist = person.role === "stylist";
   const off = person.active === false;
   const branches = db.branches.filter((b) => b.org === person.org);
@@ -212,7 +209,8 @@ function StaffModal({ person, onClose }) {
   const [busy, setBusy] = useState(false);
   const [confirmOff, setConfirmOff] = useState(false);
 
-  const upcoming = db.appointments.filter((a) => a.stylist === person.id && a.state === "booked").length;
+  // Booked appointments still to come: these stay and show in Needs action if the person is switched off.
+  const upcoming = db.appointments.filter((a) => a.stylist === person.id && a.state === "booked" && stamp(a.date, a.start) >= nowStamp).length;
   const times = timeChoices(rows.flatMap((r) => [r.start, r.end])).map((v) => ({ value: v, label: t(v) }));
   const branchName = (id) => db.branches.find((b) => b.id === id)?.name ?? id;
 
@@ -229,7 +227,7 @@ function StaffModal({ person, onClose }) {
     setCheck(c);
     if (!c.ok) return;
     setBusy(true);
-    const r = await api.updateStaff(person.id, c.body);
+    const r = await api.updateStaff(person.editId ?? person.id, c.body);
     setBusy(false);
     if (!r.ok) return setResult({ ...r, message: setupErrorMessage(r) });
     api.notify(`${person.id} saved`);
@@ -239,13 +237,14 @@ function StaffModal({ person, onClose }) {
   const setActive = async (active) => {
     setResult(null); setDone(null);
     setBusy(true);
-    const r = await api.updateStaff(person.id, { active });
+    const r = await api.updateStaff(person.editId ?? person.id, { active });
     setBusy(false);
     setConfirmOff(false);
     if (!r.ok) return setResult({ ...r, message: setupErrorMessage(r) });
     api.notify(active ? `${person.id} switched back on` : `${person.id} switched off`);
     if (active) return onClose();
-    setDone(`${person.id} is switched off. ${affectedText(affectedCount(r.data))}`.trim());
+    // The server's count is about shifts; for a switch-off, all their upcoming bookings need a new stylist.
+    setDone(`${person.id} is switched off. ${isStylist ? (upcoming ? `${upcoming} booked appointment${upcoming === 1 ? " now shows" : "s now show"} in Needs action, ready to move to someone else.` : "They have no upcoming booked appointments.") : ""}`.trim());
   };
 
   if (done) {
