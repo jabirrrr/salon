@@ -46,7 +46,7 @@ export default function BookingPhotos({ appt }) {
             <li key={p.id} className="relative">
               <PhotoThumb id={p.id} alt={`Style photo ${i + 1}`} className="h-16 w-16" />
               <button onClick={() => remove(p.id)} aria-label={`Remove style photo ${i + 1}`}
-                className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-white text-muted shadow ring-1 ring-line hover:text-[#a1203a]">
+                className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-white text-muted shadow ring-1 ring-line hover:text-danger">
                 <Trash2 size={12} />
               </button>
             </li>
@@ -63,7 +63,7 @@ export default function BookingPhotos({ appt }) {
           )}
           <input ref={input} type="file" accept={PHOTO_TYPES.join(",")} className="sr-only" onChange={pick} tabIndex={-1} aria-hidden="true" />
           <button onClick={() => input.current?.click()} disabled={busy || (needsAsk && !agreed)}
-            className="focus-ring flex w-full items-center justify-center gap-2 rounded-full border border-line px-3 py-2 text-xs font-medium hover:bg-panel disabled:opacity-60">
+            className="focus-ring flex w-full items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium hover:bg-panel disabled:opacity-60">
             <Camera size={14} /> {busy ? "Uploading…" : "Add photo of the finished style"}
           </button>
           <p className="mt-1.5 text-[11px] text-muted">{PHOTO_NOTE} JPEG, PNG or WebP, up to 2 MB.</p>

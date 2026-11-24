@@ -9,7 +9,7 @@ import { absenceOn, shiftOn, ACTIVE, breakEnd, breakMinutesOn, breaksOn, BREAK_L
 import { dayName, mondayOf, addDays, stamp } from "../lib/time.js";
 import { Avatar, Stat, Tabs, Empty } from "../components/ui.jsx";
 
-const DOT = { north: "bg-[#c38154]", central: "bg-[#d4572f]", south: "bg-[#2fbf86]", east: "bg-[#a970ff]", west: "bg-[#ff8a4c]", xmain: "bg-[#ffc26f]" };
+const DOT = { north: "bg-[#6c8cff]", central: "bg-danger-solid", south: "bg-success-solid", east: "bg-[#a970ff]", west: "bg-[#ff8a4c]", xmain: "bg-warning-solid" };
 
 // Stylists board — the reference's card grid, one card per stylist the user may see.
 export default function Stylists() {
@@ -33,7 +33,7 @@ export default function Stylists() {
         <Tabs value={tab} onChange={setTab} tabs={[{ value: "today", label: `On shift today · ${db.branches.find((b) => b.id === branchId)?.name ?? "your branch"}`, dot: true }, { value: "all", label: "All stylists" }]} />
         <label className="relative mb-2 ml-auto">
           <Search size={15} className="absolute left-3 top-2.5 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for stylist" className="focus-ring w-48 rounded-full bg-white py-2 pl-9 pr-3 text-sm shadow-sm outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for stylist" className="focus-ring w-48 rounded-lg bg-white py-2 pl-9 pr-3 text-sm border border-line outline-none" />
         </label>
       </div>
       <div className="mb-5 flex items-center gap-3 rounded-b-[1.5rem] rounded-tr-[1.5rem] bg-panel py-2">
@@ -67,7 +67,7 @@ export default function Stylists() {
               <div className="flex gap-4">
                 <div className="relative">
                   <Avatar name={s.id} size="lg" />
-                  {upcoming.length > 0 && <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-[#d4572f] ring-2 ring-white" title="Has upcoming bookings" />}
+                  {upcoming.length > 0 && <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-danger-solid ring-2 ring-white" title="Has upcoming bookings" />}
                 </div>
                 <div className="min-w-0 flex-1 pr-6">
                   <div className="text-lg font-semibold leading-tight">{s.id}</div>
@@ -86,7 +86,7 @@ export default function Stylists() {
                 {breaksToday.length > 0 && (
                   <div>
                     <Stat label="Break today" value={breaksToday.map((b) => `${t(b.start)}–${t(breakEnd(b))}`).join(", ")} />
-                    {overBreaks && <span className="mt-1 inline-block rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11px] font-medium text-[#a1203a]">Over 90 min</span>}
+                    {overBreaks && <span className="mt-1 inline-block rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger">Over 90 min</span>}
                   </div>
                 )}
                 <Stat label="This week" value={`${thisWeek.filter((x) => ACTIVE.includes(x.state)).length} active · ${thisWeek.length} total`} />

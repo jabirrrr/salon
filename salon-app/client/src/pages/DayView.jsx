@@ -52,17 +52,17 @@ export default function DayView() {
     >
       {/* Toolbar */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 rounded-full bg-white p-1 shadow-sm">
-          <button aria-label="Previous day" onClick={() => setDate(addDays(date, -1))} className="focus-ring grid h-8 w-8 place-items-center rounded-full hover:bg-panel"><ChevronLeft size={16} /></button>
+        <div className="flex items-center gap-1 rounded-lg bg-white p-1 border border-line">
+          <button aria-label="Previous day" onClick={() => setDate(addDays(date, -1))} className="focus-ring grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronLeft size={16} /></button>
           <span className="flex items-center gap-2 px-2 text-sm font-medium"><CalendarDays size={15} className="text-muted" /> {fmtDateLong(date)}</span>
-          <button aria-label="Next day" onClick={() => setDate(addDays(date, 1))} className="focus-ring grid h-8 w-8 place-items-center rounded-full hover:bg-panel"><ChevronRight size={16} /></button>
+          <button aria-label="Next day" onClick={() => setDate(addDays(date, 1))} className="focus-ring grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
         </div>
         {date !== now.date && <Button variant="soft" onClick={() => setDate(now.date)}>Back to today</Button>}
         <span className="inline-flex items-center gap-2 py-1 pl-1 pr-3 text-sm text-muted">
           <span className="grid h-7 w-7 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent">{activeCount}</span>
           still booked
         </span>
-        <button onClick={() => setHide(!hide)} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-muted hover:bg-white">
+        <button onClick={() => setHide(!hide)} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel">
           {hide ? <EyeOff size={15} /> : <Eye size={15} />} {hide ? "Cancelled and moved hidden" : "Showing all states"}
         </button>
       </div>
@@ -118,7 +118,7 @@ export default function DayView() {
                           key={b.id}
                           onClick={() => api.notify(`${st} is on a break then`, "error")}
                           title={`Break · ${st}`}
-                          className="absolute inset-x-1.5 grid place-items-center overflow-hidden rounded-2xl bg-[#ecdcc2] text-[11px] font-medium text-[#6f5444]"
+                          className="absolute inset-x-1.5 grid place-items-center overflow-hidden rounded-2xl bg-neutral-soft text-[11px] font-medium text-neutral"
                           style={{ top: (toMin(b.start) - open0) * PX + 2, height: Math.max(b.minutes * PX - 4, 18) }}
                         >
                           Break · {st}
@@ -133,12 +133,12 @@ export default function DayView() {
                           <button
                             key={x.id}
                             onClick={() => setOpen(x.id)}
-                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-2xl p-2.5 text-left shadow-sm transition hover:-translate-y-px hover:shadow-md pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
+                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 p-2.5 text-left transition-shadow hover:shadow-[0_2px_8px_-2px_rgb(33_28_53/.18)] pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
                             style={{ top: top + 2, height: h, display: "block" }}
                           >
                             <div className="flex items-center gap-2">
                               <span className="truncate text-sm font-semibold text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span>
-                              <span className="ml-auto text-[10px] text-ink/60">{t(x.start)}–{t(endOf(db, x))}</span>
+                              <span className="ml-auto text-[11px] text-ink/60">{t(x.start)}–{t(endOf(db, x))}</span>
                             </div>
                             {h >= 46 && (
                               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink/70">
@@ -151,8 +151,8 @@ export default function DayView() {
                       })}
                       {nowLine != null && (
                         <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: nowLine }}>
-                          <span className="h-2 w-2 rounded-full bg-[#d4572f]" />
-                          <span className="h-px flex-1 bg-[#d4572f]" />
+                          <span className="h-2 w-2 rounded-full bg-danger-solid" />
+                          <span className="h-px flex-1 bg-danger-solid" />
                         </div>
                       )}
                     </div>
@@ -176,7 +176,7 @@ export default function DayView() {
           <div className="md:hidden">
             <div className="mb-3 flex gap-2 overflow-x-auto">
               {cols.map(({ st }) => (
-                <button key={st} onClick={() => setMobileStylist(st)} className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ${mSel === st ? "bg-ink text-white" : "bg-white"}`}>
+                <button key={st} onClick={() => setMobileStylist(st)} className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ${mSel === st ? "bg-accent text-white" : "bg-white"}`}>
                   <Avatar name={st} size="xs" /> {st}
                 </button>
               ))}
@@ -187,7 +187,7 @@ export default function DayView() {
                 <div key={st} className="card space-y-2 p-3">
                   <div className="label px-1">{absence ? `Absent (${absence.reason})` : `On shift ${t(shift.start)}–${t(shift.end)}`}</div>
                   {breaksOn(db, st, date).map((b) => (
-                    <div key={b.id} className="flex items-center gap-3 rounded-2xl bg-[#ecdcc2] p-3 text-[#6f5444]">
+                    <div key={b.id} className="flex items-center gap-3 rounded-2xl bg-neutral-soft p-3 text-neutral">
                       <div className="w-16 text-xs font-semibold">{t(b.start)}<div className="font-normal">{t(breakEnd(b))}</div></div>
                       <div className="text-sm font-medium">Break · {st}</div>
                     </div>
@@ -226,7 +226,7 @@ export default function DayView() {
 function Shade({ top, h, label }) {
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 grid place-items-center rounded-2xl bg-[repeating-linear-gradient(135deg,#f3e6cf_0,#f3e6cf_6px,#f7f8fd_6px,#f7f8fd_12px)] text-[10px] text-muted"
+      className="pointer-events-none absolute inset-x-0 grid place-items-center rounded-2xl bg-[repeating-linear-gradient(135deg,#f3e6cf_0,#f3e6cf_6px,#fbf1e1_6px,#fbf1e1_12px)] text-[11px] text-muted"
       style={{ top, height: h }}
     >
       {h > 24 && label}

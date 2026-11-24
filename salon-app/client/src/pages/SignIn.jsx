@@ -48,11 +48,11 @@ export default function SignIn() {
 
   return (
     <div className="flex min-h-full items-center justify-center p-4 md:p-8">
-      <div className="rise grid w-full max-w-5xl overflow-hidden rounded-[2rem] bg-white/60 shadow-[0_30px_80px_-30px_rgb(120_70_40/0.35)] backdrop-blur lg:grid-cols-[1fr_1.05fr]">
+      <div className="rise grid w-full max-w-5xl overflow-hidden rounded-[16px] border border-line bg-surface shadow-[0_24px_48px_-24px_rgb(33_28_53/.18)] lg:grid-cols-[1fr_1.05fr]">
         {/* Form */}
         <div className="bg-white p-7 sm:p-10">
           <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-[#884a39] to-[#c38154] text-white shadow-md">
+            <div className="grid h-11 w-11 place-items-center rounded-lg bg-accent text-white">
               <Sparkles size={20} />
             </div>
             <span className="text-lg font-semibold">Salon Desk</span>
@@ -70,13 +70,13 @@ export default function SignIn() {
               <span className="label mb-1 block font-medium">Password</span>
               <span className="relative block">
                 <input id="signin-password" type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} className={`${inputCls} pr-11`} />
-                <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-white">
+                <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-panel">
                   {show ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </span>
             </label>
             <ErrorNote result={error && { ok: false, ...error }} />
-            <button type="submit" disabled={busy} className="focus-ring flex w-full items-center justify-center gap-2 rounded-full bg-brand py-3 text-sm font-medium text-white transition hover:bg-[#4a2b20] disabled:opacity-60">
+            <button type="submit" disabled={busy} className="focus-ring flex w-full items-center justify-center gap-2 rounded-lg bg-accent py-3 text-sm font-medium text-white transition hover:bg-accent-hover disabled:opacity-60">
               <LogIn size={16} /> {busy ? "Signing in…" : "Sign in"}
             </button>
           </form>
@@ -93,11 +93,11 @@ export default function SignIn() {
                   type="button"
                   onClick={() => pick(u)}
                   title={`Fill in ${u.email} (${d.id}), then type the password`}
-                  className="focus-ring flex flex-col items-center gap-1 rounded-2xl bg-panel px-2 py-3 text-center transition hover:-translate-y-0.5 hover:bg-[#f1e2c8] hover:shadow-sm"
+                  className="focus-ring flex flex-col items-center gap-1 rounded-2xl bg-panel px-2 py-3 text-center transition hover:-translate-y-0.5 hover:bg-panel hover:shadow-sm"
                 >
                   <Avatar name={d.id} size="sm" />
                   <span className="text-xs font-medium leading-tight">{d.title}</span>
-                  <span className="text-[10px] leading-tight text-muted">{d.note}</span>
+                  <span className="text-[11px] leading-tight text-muted">{d.note}</span>
                 </button>
               );
             })}
@@ -109,21 +109,21 @@ export default function SignIn() {
         </div>
 
         {/* Preview panel in the reference style (decorative, built from seed data) */}
-        <div className="relative hidden overflow-hidden bg-gradient-to-br from-[#e9e5ff] via-[#e3edff] to-[#ffe8f1] p-10 lg:block">
-          <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/40 blur-2xl" />
+        <div className="relative hidden overflow-hidden border-l border-line bg-[#f3effc] p-10 lg:block">
+          
           <h2 className="relative max-w-xs text-2xl font-semibold leading-snug">Every branch, every chair, one calendar.</h2>
-          <p className="relative mt-2 max-w-xs text-sm text-[#5a4034]">No double bookings. Walk-ins find the next free stylist in seconds.</p>
+          <p className="relative mt-2 max-w-xs text-sm text-neutral">No double bookings. Walk-ins find the next free stylist in seconds.</p>
 
           <div className="relative mt-10">
             <div className="card relative w-[85%] p-5">
-              <div className="notch"><span><Star size={14} className="fill-[#ffc26f] text-[#ffc26f]" /></span></div>
+              <div className="notch"><span><Star size={14} className="fill-warning-solid text-warning-solid" /></span></div>
               <div className="flex items-center gap-3">
                 <Avatar name="ST2" size="md" />
                 <div>
                   <div className="font-semibold">ST2</div>
                   <div className="flex gap-3 text-xs text-muted">
-                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#c38154]" /> North</span>
-                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#d4572f]" /> Central</span>
+                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#6c8cff]" /> North</span>
+                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-danger-solid" /> Central</span>
                   </div>
                 </div>
               </div>
@@ -138,7 +138,7 @@ export default function SignIn() {
             </div>
 
             <div className="card relative z-10 -mt-6 ml-auto w-64 p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold"><BellRing size={15} className="text-[#d4572f]" /> Needs action</div>
+              <div className="flex items-center gap-2 text-sm font-semibold"><BellRing size={15} className="text-danger" /> Needs action</div>
               <p className="mt-1 text-xs text-muted">2 bookings on Tue 1 Dec — Central closed (Diwali, test label)</p>
             </div>
             <div className="card mt-4 flex w-60 items-center gap-3 p-3">

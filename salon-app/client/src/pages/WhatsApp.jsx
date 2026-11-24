@@ -135,17 +135,17 @@ export default function WhatsApp() {
         <div className="mx-auto w-full max-w-[375px]">
           <div className="mb-3 flex flex-wrap gap-2">
             {people.map((p) => (
-              <button key={p.phone} onClick={() => setSender(p.phone)} className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs ${sender === p.phone ? "bg-ink text-white" : "bg-white"}`}>
+              <button key={p.phone} onClick={() => setSender(p.phone)} className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs ${sender === p.phone ? "bg-accent text-white" : "bg-white"}`}>
                 <Avatar name={p.name} size="xs" /> {p.name}
               </button>
             ))}
           </div>
           <div className="overflow-hidden rounded-[2.2rem] border-[6px] border-ink bg-[#efe7dd] shadow-xl">
-            <div className="flex items-center gap-3 bg-[#1f6b4b] px-4 py-3 text-white">
+            <div className="flex items-center gap-3 bg-success-solid px-4 py-3 text-white">
               <Avatar name={org.name} size="sm" />
               <div className="flex-1">
                 <div className="text-sm font-semibold">{org.name}</div>
-                <div className="text-[10px] opacity-80">{fmtPhone(org.whatsapp)} · sending as {fmtPhone(sender)}</div>
+                <div className="text-[11px] opacity-80">{fmtPhone(org.whatsapp)} · sending as {fmtPhone(sender)}</div>
               </div>
               <button onClick={() => setFlows((f) => ({ ...f, [sender]: undefined }))} title="Restart this chat" className="opacity-80 hover:opacity-100"><RotateCcw size={16} /></button>
             </div>
@@ -158,31 +158,31 @@ export default function WhatsApp() {
               ))}
               <div className="flex flex-wrap justify-end gap-1.5 pt-1">
                 {flow.options?.map((o) => (
-                  <button key={o.label} onClick={() => handle(o.value, o.label)} className="rounded-full border border-[#1f6b4b]/30 bg-white px-3 py-1.5 text-xs font-medium text-[#1f6b4b] hover:bg-[#f2fbf6]">{o.label}</button>
+                  <button key={o.label} onClick={() => handle(o.value, o.label)} className="rounded-full border border-success/30 bg-white px-3 py-1.5 text-xs font-medium text-success hover:bg-success-soft">{o.label}</button>
                 ))}
               </div>
               <div ref={endRef} />
             </div>
             <form onSubmit={sendText} className="flex gap-2 bg-[#f6f1ea] p-2.5">
               <input value={text} onChange={(e) => setText(e.target.value)} placeholder={flow.step === "name" ? "Type your name" : "Message"} className="flex-1 rounded-full bg-white px-4 py-2 text-sm outline-none" />
-              <button className="grid h-9 w-9 place-items-center rounded-full bg-[#1f6b4b] text-white" aria-label="Send"><Send size={15} /></button>
+              <button className="grid h-9 w-9 place-items-center rounded-full bg-success-solid text-white" aria-label="Send"><Send size={15} /></button>
             </form>
           </div>
         </div>
 
         {/* Message log */}
         <div className="space-y-4">
-          <div className="flex items-start gap-3 rounded-[1.25rem] bg-[#fff6e8] p-4 text-sm text-[#7a4b12]">
+          <div className="flex items-start gap-3 rounded-[1.25rem] bg-warning-soft p-4 text-sm text-warning">
             <ShieldAlert size={18} className="mt-0.5 shrink-0" />
             <div>Simulation only. Real WhatsApp needs Razeen's approval, a provider agreement and a privacy notice (PRD §13). Bookings made here use the same rules as the front desk and show “WhatsApp bot” as creator.</div>
           </div>
-          <div className="card p-5">
+          <div className="card card-pad">
             <h2 className="mb-3 flex items-center gap-2 font-semibold"><Phone size={16} /> Message log <span className="text-xs font-normal text-muted">({orgLog.length}, this salon only, stored on this page only)</span></h2>
             <div className="scroll-thin max-h-[420px] space-y-1.5 overflow-y-auto">
               {[...orgLog].reverse().map((m, i) => (
                 <div key={i} className="grid grid-cols-[110px_60px_1fr] gap-2 rounded-xl bg-panel px-3 py-2 text-xs">
                   <span className="text-muted">{fmtPhone(m.sender)}</span>
-                  <span className={m.dir === "in" ? "text-accent" : "text-[#1f6b4b]"}>{m.dir === "in" ? "received" : "reply"}</span>
+                  <span className={m.dir === "in" ? "text-accent" : "text-success"}>{m.dir === "in" ? "received" : "reply"}</span>
                   <span className="truncate">{m.text}</span>
                 </div>
               ))}

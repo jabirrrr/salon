@@ -78,12 +78,12 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
   ].filter(Boolean);
 
   return (
-    <div className="fixed inset-0 z-[55] flex justify-end bg-[#2b1810]/15" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[55] flex justify-end bg-ink/15" onMouseDown={onClose}>
       <aside
         role="dialog"
         aria-label={`Booking ${appt.id}`}
         onMouseDown={(e) => e.stopPropagation()}
-        className="slide scroll-thin m-0 h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-2xl sm:m-3 sm:h-[calc(100%-1.5rem)] sm:rounded-[1.75rem]"
+        className="slide scroll-thin m-0 h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-2xl sm:m-3 sm:h-[calc(100%-1.5rem)] sm:rounded-2xl"
       >
         <div className="flex items-start gap-4">
           <Avatar name={c.name} size="lg" />
@@ -94,10 +94,10 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
               <StatePill state={appt.state} />
               <SourceTag source={appt.source} />
               {late && <span className="pill pill-needs">Late cancel</span>}
-              <span className="font-mono text-[10px] text-muted">{appt.id}</span>
+              <span className="font-mono text-[11px] text-muted">{appt.id}</span>
             </div>
           </div>
-          <button onClick={onClose} aria-label="Close" className="focus-ring grid h-9 w-9 place-items-center rounded-full bg-panel"><X size={16} /></button>
+          <button onClick={onClose} aria-label="Close" className="focus-ring grid h-9 w-9 place-items-center rounded-lg bg-panel"><X size={16} /></button>
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 rounded-[1.25rem] bg-panel p-4 text-sm">
@@ -168,7 +168,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                 <div className="text-sm font-semibold">Cancel this booking?</div>
                 <div className="grid grid-cols-2 gap-2">
                   {[["customer", "Customer asked"], ["salon", "Salon cancelled"]].map(([v, l]) => (
-                    <button key={v} onClick={() => setCancelBy(v)} className={`rounded-2xl px-3 py-2.5 text-sm ring-1 ${cancelBy === v ? "bg-ink text-white ring-ink" : "ring-line hover:bg-panel"}`}>{l}</button>
+                    <button key={v} onClick={() => setCancelBy(v)} className={`rounded-2xl px-3 py-2.5 text-sm ring-1 ${cancelBy === v ? "bg-accent text-white ring-accent" : "ring-line hover:bg-panel"}`}>{l}</button>
                   ))}
                 </div>
                 <p className="text-xs text-muted">A customer cancel less than 24 h before the start counts as late. A salon cancel is never late.</p>
@@ -200,7 +200,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                 </div>
                 <Field label="Note (optional)"><input value={move.note} onChange={(e) => setMove({ ...move, note: e.target.value })} className={inputCls} /></Field>
                 {moveCheck && !moveCheck.ok && (
-                  <div className="flex items-center gap-2 text-xs text-[#9f1d3a]"><AlertTriangle size={13} /> {ERRORS[moveCheck.code]?.staff} <span className="font-mono opacity-70">{moveCheck.code}</span></div>
+                  <div className="flex items-center gap-2 text-xs text-danger"><AlertTriangle size={13} /> {ERRORS[moveCheck.code]?.staff} <span className="font-mono opacity-70">{moveCheck.code}</span></div>
                 )}
                 <div className="flex justify-end gap-2">
                   <Button variant="soft" onClick={() => setMode(null)}>Back</Button>

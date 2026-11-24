@@ -41,7 +41,7 @@ export default function Customers() {
         <Tabs value={tab} onChange={setTab} tabs={[{ value: "all", label: "All customers", dot: true }, { value: "notes", label: "With style notes" }]} />
         <label className="relative mb-2 ml-auto">
           <Search size={15} className="absolute left-3 top-2.5 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or phone" className="focus-ring w-56 rounded-full bg-white py-2 pl-9 pr-3 text-sm shadow-sm outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or phone" className="focus-ring w-56 rounded-lg bg-white py-2 pl-9 pr-3 text-sm border border-line outline-none" />
         </label>
       </div>
       <div className="mb-5 flex items-center gap-3 rounded-b-[1.5rem] rounded-tr-[1.5rem] bg-panel py-2">
@@ -76,7 +76,7 @@ export default function Customers() {
                   <div className="text-sm text-muted">{fmtPhone(c.phone)}</div>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-full bg-panel px-2 py-0.5">{c.createdVia}</span>
-                    {c.photoConsent && <span className="flex items-center gap-1 rounded-full bg-[#e3f7ec] px-2 py-0.5 text-[#1d6f4d]"><Camera size={11} /> Photo consent</span>}
+                    {c.photoConsent && <span className="flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-success"><Camera size={11} /> Photo consent</span>}
                   </div>
                 </div>
               </div>

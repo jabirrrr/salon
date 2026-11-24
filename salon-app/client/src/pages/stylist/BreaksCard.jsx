@@ -93,11 +93,11 @@ export default function BreaksCard() {
       <div className="mt-2 px-1 text-xs text-muted">
         {absent ? `You're absent that day (${absent.reason}).` : shift ? `Shift at ${branchName(shift.branch)}: ${t(shift.start)}–${t(shift.end)}` : "No shift that day."}
       </div>
-      <div className={`mt-1 px-1 text-xs ${over ? "font-medium text-[#a1203a]" : "text-muted"}`}>
+      <div className={`mt-1 px-1 text-xs ${over ? "font-medium text-danger" : "text-muted"}`}>
         Break time that day: {used} of {BREAK_LIMIT_MINUTES} min{over ? " — over the 90-minute limit" : ""}
       </div>
       <ErrorNote result={result} />
-      {notice && <div role="status" className="mt-2 rounded-2xl bg-[#fff6e8] px-3 py-2 text-xs text-[#7a4b12]">{notice}</div>}
+      {notice && <div role="status" className="mt-2 rounded-2xl bg-warning-soft px-3 py-2 text-xs text-warning">{notice}</div>}
       <div className="mt-2 flex justify-end">
         <Button onClick={report} disabled={busy || !startOk}>{busy ? "Saving…" : "Report break"}</Button>
       </div>
@@ -109,7 +109,7 @@ export default function BreaksCard() {
               <span className="font-medium">{fmtDate(b.date)}</span>
               <span>{t(b.start)}–{t(breakEnd(b))}</span>
               <span className="text-muted">{branchName(b.branch)}</span>
-              <button onClick={() => remove(b)} aria-label="Remove break" className="ml-auto grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-white hover:text-[#a1203a]"><Trash2 size={13} /></button>
+              <button onClick={() => remove(b)} aria-label="Remove break" className="ml-auto grid h-7 w-7 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger"><Trash2 size={13} /></button>
             </li>
           ))}
         </ul>

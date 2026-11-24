@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, Sparkles, FlaskConical, MoreHorizontal,
+  PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { needsAction } from "../lib/rules.js";
@@ -22,19 +23,48 @@ export const NAV = [
   { to: "/setup", label: "Staff & services", icon: Settings2, roles: ["owner", "manager"] },
 ];
 
-function Logo() {
+function Logo({ withName = false, dark = false }) {
   return (
-    <div className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-[#884a39] to-[#c38154] text-white shadow-md" title="Salon Desk">
-      <Sparkles size={18} />
+    <div className="flex min-w-0 items-center gap-2.5" title="Salon Desk">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-white"><Sparkles size={18} aria-hidden="true" /></span>
+      {withName && <span className={`truncate font-[var(--font-heading)] text-[15px] font-semibold ${dark ? "text-white" : "text-ink"}`} style={{ fontFamily: "var(--font-heading)" }}>Salon Desk</span>}
     </div>
   );
 }
+
+// Sidebar: 248px, or 72px collapsed (remembered per browser). Tablets start collapsed.
+const readCollapsed = () => {
+  try {
+    const v = localStorage.getItem("salon.sidebar");
+    if (v) return v === "collapsed";
+  } catch { /* storage blocked */ }
+  return typeof window !== "undefined" && window.innerWidth < 1024;
+};
 
 export default function Shell({ title, subtitle, actions, children, showBranch = true }) {
   const { user, org, db, myBranches, branchId, api, now, t } = useStore();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef(null);
   const [more, setMore] = useState(false);
+  const [saved, setSaved] = useState(readCollapsed);
+  // Tablets (768–1023px) always start with the slim sidebar; opening it there lasts for this page only.
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches);
+  const [tabletOpen, setTabletOpen] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const on = () => { setNarrow(mq.matches); setTabletOpen(false); };
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  const collapsed = narrow ? !tabletOpen : saved;
+  const setCollapsed = (fn) => {
+    if (narrow) { setTabletOpen((o) => !o); return; }
+    setSaved((c) => {
+      const next = typeof fn === "function" ? fn(c) : fn;
+      try { localStorage.setItem("salon.sidebar", next ? "collapsed" : "open"); } catch { /* keep for this visit */ }
+      return next;
+    });
+  };
   const loc = useLocation();
   // The account menu closes on a click anywhere else and on Escape.
   useEffect(() => {
@@ -49,91 +79,138 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
   const naCount = needsAction(db, myBranches.map((b) => b.id)).length;
 
   return (
-    <div className="flex min-h-full gap-3 p-0 md:p-3">
-      {/* Icon rail (desktop / tablet) */}
-      <aside className="sticky top-3 z-30 hidden h-[calc(100vh-1.5rem)] w-16 shrink-0 flex-col items-center gap-3 py-3 md:flex">
-        <Logo />
-        <nav className="mt-6 flex flex-1 flex-col items-center gap-2.5" aria-label="Main">
+    <div className="flex min-h-full">
+      {/* Sidebar (tablet and desktop) */}
+      <aside
+        className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col bg-sidebar text-sidebar-text transition-[width] duration-200 ease-out md:flex ${collapsed ? "w-[72px]" : "w-[248px]"}`}
+        aria-label="Sidebar"
+      >
+        <div className={`flex h-16 items-center ${collapsed ? "justify-center px-0" : "px-4"}`}>
+          <Logo withName={!collapsed} dark />
+        </div>
+        <nav className="scroll-thin flex flex-1 flex-col gap-1 overflow-y-auto px-3 pt-2" aria-label="Main">
           {items.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
-              title={n.label}
-              aria-label={n.label}
+              title={collapsed ? n.label : undefined}
+              aria-label={collapsed ? n.label : undefined}
               className={({ isActive }) =>
-                `focus-ring relative grid h-10 w-10 place-items-center rounded-full transition ${isActive ? "bg-ink text-white shadow-md" : "bg-white text-ink hover:bg-panel"}`
+                `focus-ring relative flex h-11 shrink-0 items-center gap-3 rounded-lg text-sm font-medium transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${isActive ? "bg-sidebar-active text-white" : "hover:bg-sidebar-hover hover:text-white"}`
               }
             >
-              <n.icon size={17} strokeWidth={1.8} />
-              {n.badge && naCount > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#d4572f] px-1 text-[9px] font-semibold text-white">{naCount}</span>}
+              {({ isActive }) => (
+                <>
+                  {isActive && <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r bg-accent-secondary" aria-hidden="true" />}
+                  <n.icon size={20} strokeWidth={1.8} aria-hidden="true" />
+                  {!collapsed && <span className="truncate">{n.label}</span>}
+                  {n.badge && naCount > 0 && (
+                    collapsed
+                      ? <span className="absolute right-3 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-danger-solid px-1 text-[10px] font-semibold text-white">{naCount}</span>
+                      : <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger-solid px-1.5 text-[11px] font-semibold text-white" aria-label={`${naCount} need action`}>{naCount}</span>
+                  )}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
-        <div className="relative" ref={menuRef}>
-          <button onClick={() => setMenu((m) => !m)} className="focus-ring rounded-full" aria-label="Account menu" aria-expanded={menu}>
-            <Avatar name={user.id} size="sm" ring />
+        <div className="border-t border-white/10 p-3">
+          <button
+            onClick={() => setCollapsed((c) => !c)}
+            className={`focus-ring mb-1 flex h-10 w-full items-center gap-3 rounded-lg text-sm transition-colors hover:bg-sidebar-hover hover:text-white ${collapsed ? "justify-center" : "px-3"}`}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <PanelLeftOpen size={20} strokeWidth={1.8} /> : <><PanelLeftClose size={20} strokeWidth={1.8} /> <span>Collapse</span></>}
           </button>
-          {menu && (
-            <div role="menu" className="rise card absolute bottom-0 left-12 z-40 w-56 bg-white p-4 shadow-xl ring-1 ring-line">
-              <div className="font-semibold">{user.id}</div>
-              <div className="label">{user.label} · {org.name}</div>
-              <button onClick={api.logout} className="mt-3 flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm hover:bg-panel">
-                <LogOut size={15} /> Sign out
-              </button>
-            </div>
-          )}
+          <div className="relative" ref={menuRef}>
+            <button
+              onClick={() => setMenu((m) => !m)}
+              className={`focus-ring flex w-full items-center gap-3 rounded-lg py-1.5 text-left transition-colors hover:bg-sidebar-hover ${collapsed ? "justify-center" : "px-2"}`}
+              aria-label="Account menu"
+              aria-expanded={menu}
+            >
+              <Avatar name={user.id} size="sm" />
+              {!collapsed && (
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-white">{user.id}</span>
+                  <span className="block truncate text-xs">{user.label}</span>
+                </span>
+              )}
+            </button>
+            {menu && (
+              <div role="menu" className="rise absolute bottom-0 left-full z-40 ml-2 w-60 rounded-xl border border-line bg-surface p-2 text-ink shadow-[0_12px_32px_-8px_rgb(33_28_53/.3)]">
+                <div className="px-2 py-1.5">
+                  <div className="text-sm font-semibold">{user.id}</div>
+                  <div className="label">{user.label} · {org.name}</div>
+                </div>
+                <div className="my-1 border-t border-line" />
+                <button role="menuitem" onClick={api.logout} className="focus-ring flex h-9 w-full items-center gap-2 rounded-lg px-2 text-sm hover:bg-panel">
+                  <LogOut size={16} aria-hidden="true" /> Sign out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </aside>
 
-      {/* Content panel */}
-      <main className="min-w-0 flex-1 bg-panel/80 pb-24 md:rounded-[2rem] md:pb-6">
-        <header className="flex flex-wrap items-center gap-3 px-4 pb-2 pt-4 md:px-7 md:pt-6">
+      {/* Main column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top bar, 64px: where you are working (branch), how times show, and the demo clock */}
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface px-4 md:px-6 lg:px-8">
           <div className="md:hidden"><Logo /></div>
-          <div className="mr-auto min-w-0">
-            <h1 className="truncate text-xl font-semibold md:text-2xl">{title}</h1>
-            {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
-          </div>
-          <span className="hidden items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs text-muted lg:inline-flex" title="The prototype uses a fixed clock (PRD §31.4)">
-            <FlaskConical size={13} /> Prototype · fictional data · clock {fmtDate(now.date)}, {t(now.time)}
+          <span className="hidden h-9 min-w-0 items-center gap-1.5 truncate rounded-lg bg-panel px-3 text-xs text-muted lg:inline-flex" title="The prototype uses a fixed clock (PRD §31.4)">
+            <FlaskConical size={14} className="shrink-0" aria-hidden="true" /> Prototype · fictional data · {fmtDate(now.date)}, {t(now.time)}
           </span>
-          <TimeFormatToggle />
-          {showBranch && myBranches.length > 0 && (
-            <Select variant="pill" aria-label="Branch" value={branchId ?? ""} onChange={(v) => api.setBranch(v)}
-              options={myBranches.map((b) => ({ value: b.id, label: `${b.name} · ${b.area}` }))} />
-          )}
-          <button onClick={api.logout} className="focus-ring rounded-full md:hidden" aria-label="Sign out">
-            <Avatar name={user.id} size="sm" />
-          </button>
-          {actions}
+          <div className="ml-auto flex min-w-0 items-center gap-2">
+            {showBranch && myBranches.length > 0 && (
+              <Select variant="pill" aria-label="Branch" value={branchId ?? ""} onChange={(v) => api.setBranch(v)} className="max-w-[46vw] md:max-w-none"
+                options={myBranches.map((b) => ({ value: b.id, label: `${b.name} · ${b.area}` }))} />
+            )}
+            <TimeFormatToggle />
+            <button onClick={api.logout} className="focus-ring grid h-11 w-11 place-items-center rounded-full md:hidden" aria-label="Sign out">
+              <Avatar name={user.id} size="sm" />
+            </button>
+          </div>
         </header>
-        <div className="px-4 pt-3 md:px-7" key={loc.pathname}>{children}</div>
-      </main>
+        <main className="flex-1 px-4 pb-28 pt-6 md:px-6 md:pb-8 lg:px-8" key={loc.pathname}>
+          {/* Page header: title, a line of context, and the page's own actions on the right */}
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+            <div className="min-w-0">
+              <h1 className="t-page">{title}</h1>
+              {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+            </div>
+            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          </div>
+          {children}
+        </main>
+      </div>
 
       {/* Bottom bar (phone) */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around gap-1 overflow-x-auto border-t border-line bg-white/95 px-2 py-2 backdrop-blur md:hidden" aria-label="Main">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around gap-1 border-t border-line bg-surface px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden" aria-label="Main">
         {(items.length > 5 ? items.slice(0, 4) : items).map((n) => (
-          <NavLink key={n.to} to={n.to} className={({ isActive }) => `relative flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-1 py-1 text-[10px] ${isActive ? "text-ink" : "text-muted"}`}>
+          <NavLink key={n.to} to={n.to} className={({ isActive }) => `focus-ring relative flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium ${isActive ? "text-accent" : "text-muted"}`}>
             {({ isActive }) => (
               <>
-                <span className={`grid h-8 w-8 place-items-center rounded-full ${isActive ? "bg-ink text-white" : ""}`}><n.icon size={16} /></span>
+                <span className={`grid h-7 w-12 place-items-center rounded-full ${isActive ? "bg-accent-soft" : ""}`}><n.icon size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {n.label.split(" ")[0]}
-                {n.badge && naCount > 0 && <span className="absolute right-2 top-0 h-2 w-2 rounded-full bg-[#d4572f]" />}
+                {n.badge && naCount > 0 && <span className="absolute right-2.5 top-0.5 h-2 w-2 rounded-full bg-danger-solid" aria-label={`${naCount} need action`} />}
               </>
             )}
           </NavLink>
         ))}
         {items.length > 5 && (
-          <button onClick={() => setMore((m) => !m)} className={`flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-1 py-1 text-[10px] ${more ? "text-ink" : "text-muted"}`} aria-expanded={more}>
-            <span className={`grid h-8 w-8 place-items-center rounded-full ${more ? "bg-ink text-white" : ""}`}><MoreHorizontal size={16} /></span>
+          <button onClick={() => setMore((m) => !m)} className={`focus-ring flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium ${more ? "text-accent" : "text-muted"}`} aria-expanded={more}>
+            <span className={`grid h-7 w-12 place-items-center rounded-full ${more ? "bg-accent-soft" : ""}`}><MoreHorizontal size={20} aria-hidden="true" /></span>
             More
           </button>
         )}
       </nav>
       {more && (
-        <div className="rise card fixed inset-x-3 bottom-20 z-30 grid grid-cols-2 gap-2 p-3 md:hidden">
+        <div className="rise fixed inset-x-3 bottom-20 z-30 grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface p-2 shadow-lg md:hidden">
           {items.slice(4).map((n) => (
-            <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="flex items-center gap-2 rounded-2xl bg-panel px-3 py-2.5 text-sm">
-              <n.icon size={16} /> {n.label}
+            <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="focus-ring flex h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-panel">
+              <n.icon size={18} aria-hidden="true" /> {n.label}
             </NavLink>
           ))}
         </div>

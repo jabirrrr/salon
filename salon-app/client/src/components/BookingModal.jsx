@@ -92,7 +92,7 @@ export default function BookingModal({ initial, onClose }) {
 
   return (
     <Modal
-      wide
+      size="xl"
       title="New booking"
       subtitle={`${db.branches.find((b) => b.id === branch).name} branch · front desk`}
       onClose={onClose}
@@ -180,7 +180,7 @@ export default function BookingModal({ initial, onClose }) {
           </div>
           {svc && <div className="text-xs text-muted">{svc.name}: {svc.minutes} minutes · {rupees(svc.price)} (price shown to desk staff only)</div>}
           {live && (live.ok ? (
-            <div className="flex items-center gap-2 rounded-2xl bg-[#e8f8ef] px-3.5 py-2.5 text-sm text-[#1d6f4d]"><CheckCircle2 size={16} /> {form.stylist} is free at {t(form.start)}.</div>
+            <div className="flex items-center gap-2 rounded-2xl bg-success-soft px-3.5 py-2.5 text-sm text-success"><CheckCircle2 size={16} /> {form.stylist} is free at {t(form.start)}.</div>
           ) : (
             <ErrorNote result={{ code: live.code, message: ERRORS[live.code]?.staff }} />
           ))}
@@ -198,7 +198,7 @@ export default function BookingModal({ initial, onClose }) {
                 className="pill pill-booked focus-ring w-full justify-between !gap-3 !py-1 !pl-3 !pr-1 text-left text-xs hover:brightness-95"
               >
                 <span>{fmtDate(s.date)} · {t(s.start)} · {s.stylist}</span>
-                <span className="pill-badge !h-5 !min-w-5 !text-[10px]">{svc.minutes}</span>
+                <span className="pill-badge !h-5 !min-w-5 !text-[11px]">{svc.minutes}</span>
               </button>
             ))}
             {!slots.length && <div className="text-xs text-muted">No free time in the next 7 days at this branch.</div>}
