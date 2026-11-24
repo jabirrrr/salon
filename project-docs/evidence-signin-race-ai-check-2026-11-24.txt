@@ -1,0 +1,11 @@
+Sign-in race check: AI assistant (coordinator), 2026-11-24. Not the developer's run.
+Method: repeat "POST /api/auth/login (bm.north, demo password) -> 200 with cookie" and IMMEDIATELY "GET /api/branches/north" with that cookie; count the pair of status codes. Server against the Neon database salon_dev, run with `node src/server.js` (no auto-restart).
+
+BEFORE the fix (code of commit 6105d0a, server on port 3000), 15 pairs:
+  { 'login 200 then GET 200': 14, 'login 200 then GET 401': 1 }
+
+AFTER the fix (merge d79e3ab: the session is saved before the sign-in reply is sent), 45 pairs, spare port 3055:
+  { 'login 200 then GET 200': 45 }
+
+Backend's own full run on salon_test_backend (AI run): 121 tests, 121 pass, 0 fail, including the new AUTH-16 (30 sign-ins, each followed at once by an authenticated GET).
+The coordinator did not re-run the full 121-test suite after the merge; the change is 8 lines in src/routes/auth.js.
