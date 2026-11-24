@@ -39,7 +39,7 @@ PRD requirement → milestone → planned test → what exists today → verifie
 | US-25 | Full branch → others today → tomorrow | M5 (search) + M6 | AC-17 | Prototype: §9.5 suggestions (audit U4, AI check) | NOT RUN |
 | US-26 | Desk and WhatsApp book the same slot at once | M6 | AC-14 | — | NOT RUN |
 | US-27 | A customer never sees another customer's data | M6 | AC-15 | Prototype: simulator log per salon (audit U3) | NOT RUN |
-| US-28 | Stylist uses notes and consented photos | M5 (notes) + M7 (photos, Should) | AC-19 | Prototype: notes only | NOT RUN |
+| US-28 | Stylist uses notes and consented photos | M5 (notes) + PHO-1 demo (photos, 2026-11-24) | AC-19 · BR-075, BR-077–BR-080 · REQ-DEC-PHO1 · manual checklist §12 | Photos built by sessions as a demo with sample images only (PHO-1) | NOT RUN |
 | US-29 | One-tap rating and thank-you | M7 (Should) | AC-18 | — | NOT RUN |
 | US-30 | No feedback for visits that didn't happen | M7 (Should) | AC-18 | — | NOT RUN |
 | US-31 | Ratings seen only by the right people | M7 (Should) | AC-21 | Prototype: hidden from receptionists | NOT RUN |
@@ -66,7 +66,7 @@ PRD requirement → milestone → planned test → what exists today → verifie
 | AC-16 | New WhatsApp number → exactly one customer | M6 | — | NOT RUN |
 | AC-17 | Suggestions follow §9.5 | M5 (desk, today: browser list only) + M6 (WhatsApp, cut) | No automated test | NOT RUN |
 | AC-18 | One feedback request per completed visit; one rating | M7 (Should) | — | NOT RUN |
-| AC-19 | Photo needs consent; withdrawal hides photos | M7 (Should) | — | NOT RUN |
+| AC-19 | Photo needs consent; withdrawal hides photos | PHO-1 demo (was M7 Should) | Planned: upload without consent → `PHOTO_CONSENT_REQUIRED` (or the session's error name); withdrawn consent hides photos and keeps the rows · manual checklist 12.4. **Check:** PHO-1's "withdraw" must hide, not delete (BR-078, AC-12) | NOT RUN |
 | **AC-20** | **No real message leaves the machine** | M6 | — | ⚠ **Conflicts with D10-R2** (real WhatsApp to team numbers). Listed in F10 for Razeen; AC-20 must be reworded if he approves |
 | AC-21 | Ratings visibility | M7 (Should) | — | NOT RUN |
 
@@ -103,6 +103,12 @@ PRD requirement → milestone → planned test → what exists today → verifie
 | REQ-CH017 | A customer added at a branch stays on that branch's screens, and only there (migration 002, `created_branch_id`); F1 privacy kept | CH-017, security F1 | M4 | Test `A customer added at a branch stays on that branch's screens (migration 002), and only there` (`03-booking.test.js`) | NOT RUN in this table (see the merged-main evidence files in `project-docs/` for AI/developer runs) |
 | REQ-LOOKUP | Desk finds a customer by exact phone (`POST /api/customers/lookup`); stylist 403; non-fake number 400; other salon not found | API contracts §2.4, F1, CH-018 | M3, M4 | Test `Customer lookup (API contracts §2.4): found / not found by exact phone; stylist 403; non-fake 400` (`03-booking.test.js`) | NOT RUN in this table (see the merged-main evidence files) |
 | REQ-DEC-DASH1 | Owner and branch-manager Dashboard: landing page after sign-in; today's bookings, on shift / on break, Needs action preview, next-up, breaks with "Over 90 min", 7-day strip; money only as "Booked value (not collected)"; no phones; receptionist and stylist refused | DASH-1, CH-019 | Screens (client only) | Being built by the Frontend session (2026-11-24). Automated: dashboard checks in `salon-app/client/scripts/check-prototype.mjs` — **none there yet** (checked 2026-11-24 on merged `main` `ec12217`); add their names here once Frontend adds them. Manual: checklist §11 (11.1–11.11) | NOT RUN · Razeen to confirm |
+| REQ-DEC-PHO1 | Stylist photos of the finished style, **demo with sample images only**: stylist uploads on own started/completed booking with photo consent; owner, that branch's BM and the stylist see them, not receptionists; JPEG/PNG/WebP ≤ 2 MB; metadata stripped; git-ignored laptop folder; Dashboard "Recent styles" | PHO-1, CH-020, `photos-safety.md` | Screens + server | Built by the Backend and Frontend sessions (2026-11-24); automated test names to be added after merge; manual checklist §12 (12.1–12.10) | NOT RUN · Razeen to confirm before real use |
+| BR-075 | A stylist reads notes and photos only for customers on their own schedule | PRD §23, D7, §13 | PHO-1 | Covered by REQ-DEC-PHO1 tests (to name); checklist 12.7 | NOT RUN |
+| BR-077 | Upload only while the customer's photo consent is active (`PHOTO_CONSENT_REQUIRED`) | PRD §23, D12 | PHO-1 | Checklist 12.4 | NOT RUN |
+| BR-078 | Consent withdrawn → that customer's photos hidden on every screen, kept, never deleted | PRD §23, D12, §13 | PHO-1 | **No consent-withdrawal screen yet** (`photos-safety.md`); to test once one exists | NOT RUN |
+| BR-079 | Photos are an internal style reference only; public use needs separate consent | PRD §23, §7, §13 | PHO-1 | Review: no public addresses for photo files (`photos-safety.md`) | NOT RUN |
+| BR-080 | Customer withdraws consent by replying "STOP PHOTOS" (OQ-15) | PRD §23, OQ-15 | — (WhatsApp door not wired for this) | Not built | NOT RUN |
 | REQ-DEC-S1 | Five demo branches (East, West) | S-1 | M2 (SEED-1) | Prototype seed | NOT RUN · needs Razeen (F10) |
 | REQ-DEC-D10R2 | WhatsApp via Meta's test number, team numbers only, signed and de-duplicated webhook | D10-R2, audit S1–S3 | M6 | Meta test app set up by the developer; not connected | NOT RUN · needs Razeen (F10) |
 | REQ-DEC-DB1 | PostgreSQL 19 locally; Neon on the nearest version | DB-1 | M2, M6 | Installed (developer evidence) | Install PASS (developer) |
