@@ -58,7 +58,7 @@ export default function BookingPhotos({ appt }) {
           {needsAsk && (
             <label className="mb-2 flex items-start gap-2 text-xs">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
-              <span>I asked the customer face to face and they agreed to a photo of their finished hairstyle.</span>
+              <span>I obtained the customer’s consent in person to photograph their finished hairstyle.</span>
             </label>
           )}
           <input ref={input} type="file" accept={PHOTO_TYPES.join(",")} className="sr-only" onChange={pick} tabIndex={-1} aria-hidden="true" />
