@@ -1,0 +1,14 @@
+Checkpoint 4 — developer's own run (summary lines pasted by the developer in chat, 2026-11-24).
+Runner: the developer (Mohamed Jabir), salon-app/, `npm test`.
+Code state: main after the sign-in race fix (merge d79e3ab, AUTH-16 included) and the evidence commit cbcdde3.
+Only the summary lines were pasted; the per-test lines were not, so they are not recorded here.
+Which database the run used was not stated in the paste; the setup is TEST_DATABASE_URL = Neon salon_test (as in earlier runs), not re-confirmed.
+
+ℹ tests 121
+ℹ suites 0
+ℹ pass 121
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 964555.257 (about 16.1 minutes)
