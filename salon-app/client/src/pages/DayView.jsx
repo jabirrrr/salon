@@ -4,7 +4,7 @@ import Shell from "../components/Shell.jsx";
 import BookingModal from "../components/BookingModal.jsx";
 import AppointmentPanel from "../components/AppointmentPanel.jsx";
 import { useStore } from "../store.jsx";
-import { absenceOn, ACTIVE, breakEnd, breaksOn, closureOn, endOf, hoursOn, shiftOn, stylistsAt } from "../lib/rules.js";
+import { absenceOn, ACTIVE, breakEnd, breaksOn, closureOn, endOf, apptMinutes, hoursOn, shiftOn, stylistsAt } from "../lib/rules.js";
 import { addDays, fmtDate, fmtDateLong, stamp, toHHMM, toMin } from "../lib/time.js";
 import { Avatar, Button, Empty, SourceTag, StatePill, STATE_LABEL } from "../components/ui.jsx";
 
@@ -128,7 +128,7 @@ export default function DayView() {
                         const c = db.customers.find((k) => k.id === x.customer);
                         const svc = db.services.find((k) => k.id === x.service);
                         const top = (toMin(x.start) - open0) * PX;
-                        const h = Math.max(svc.minutes * PX - 4, 34);
+                        const h = Math.max(apptMinutes(db, x) * PX - 4, 34);
                         return (
                           <button
                             key={x.id}

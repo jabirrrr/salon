@@ -81,9 +81,11 @@ export function checkStaffForm({ branchIds, rows = [], withShifts = true }) {
   return { ok: true, body };
 }
 
-/** The count of bookings a shift change or switch-off left outside working hours, whatever the server calls it. */
+/** How many booked appointments a shift change or switch-off left outside working hours (server: affected_total). */
 export const affectedCount = (data) => {
+  if (Number.isFinite(Number(data?.affected_total))) return Number(data.affected_total);
   const v = data?.affected_bookings ?? data?.affectedBookings ?? data?.affected;
+  if (Array.isArray(v) && v.every((x) => x && typeof x === "object" && "n" in x)) return v.reduce((t, x) => t + Number(x.n || 0), 0);
   return Array.isArray(v) ? v.length : Number.isFinite(Number(v)) ? Number(v) : null;
 };
 
@@ -94,10 +96,9 @@ export const affectedText = (n) =>
 /** Server answers in plain words. */
 export function setupErrorMessage(r) {
   const byCode = {
-    FORBIDDEN: "Only the owner can change staff and services.",
-    NOT_FOUND: "This item no longer exists. The page will refresh.",
-    DUPLICATE_NAME: "There is already a service with this name.",
     SERVICE_NAME_TAKEN: "There is already a service with this name.",
+    LAST_ACTIVE_OWNER: "The salon needs at least one owner who can sign in, so this owner can't be switched off.",
+    SERVICE_INACTIVE: "This service is switched off. Switch it back on first.",
     UNKNOWN_BRANCH: "One of the branches isn't part of your salon.",
     SHIFT_OVERLAP: "Two shifts on the same day overlap. Please fix them.",
     CANNOT_SWITCH_OFF_SELF: "You can't switch off your own account.",
@@ -105,8 +106,9 @@ export function setupErrorMessage(r) {
   };
   if (byCode[r.code]) return byCode[r.code];
   if (r.code === "VALIDATION_FAILED") return r.message ? `Please check the form: ${r.message}` : "Please check the form and try again.";
-  if (r.status === 403) return byCode.FORBIDDEN;
-  if (r.status === 404) return "This can't be saved on this server yet, or the item no longer exists.";
+  // No access and not found come back as plain HTTP codes ("403", "404").
+  if (r.status === 403 || r.code === "403") return "Only the owner can change staff and services.";
+  if (r.status === 404 || r.code === "404") return "This person or service no longer exists. Close this window to see the latest list.";
   if (r.status === 409) return r.message ?? "Someone else changed this just now. Please try again.";
   return r.message ?? "Something went wrong. Please try again.";
 }
