@@ -199,6 +199,24 @@ check("PHO-1: dashboard strip = newest 6 photos first; missing 'photos' (older s
   same(P.recentPhotos({ photos: ph }).map((p) => p.id), ["q7", "q6", "q5", "q4", "q3", "q2"]) && P.recentPhotos({}).length === 0
   && !src("lib/photos.js").toLowerCase().includes("revenue"));
 
+const SU = await import("../src/lib/setup.js");
+check("SVC-1: service form turns inputs into the API body; refuses empty name, duplicate name, odd minutes and bad price in plain words",
+  same(SU.checkServiceForm({ name: "  Beard  trim ", minutes: "30", buffer: 5, price: "250" }, seed.SERVICES).body, { name: "Beard trim", duration_minutes: 30, buffer_minutes: 5, price: 250 })
+  && SU.checkServiceForm({ name: "", minutes: "30", price: "1" }, []).errors.name
+  && SU.checkServiceForm({ name: "haircut", minutes: "30", price: "1" }, seed.SERVICES).errors.name.includes("already")
+  && SU.checkServiceForm({ name: "Haircut", minutes: "45", price: "450" }, seed.SERVICES.filter((x) => x.org === "demo"), "haircut").ok
+  && SU.checkServiceForm({ name: "X", minutes: "47", price: "1" }, []).errors.minutes
+  && SU.checkServiceForm({ name: "X", minutes: "45", price: "-3" }, []).errors.price
+  && same(SU.serviceChanges(seed.SERVICES[0], { name: "Haircut", duration_minutes: 45, buffer_minutes: 0, price: 450 }), { price: 450 }));
+check("STF-1: staff form needs a branch; shift must use a ticked branch, end after start, no overlap the same day; body sorted by day",
+  !SU.checkStaffForm({ branchIds: [], rows: [] }).ok
+  && SU.checkStaffForm({ branchIds: ["north"], rows: [{ weekday: 2, branch: "central", start: "10:00", end: "19:00" }] }).rowErrors[0].includes("ticked")
+  && SU.checkStaffForm({ branchIds: ["north"], rows: [{ weekday: 2, branch: "north", start: "19:00", end: "10:00" }] }).rowErrors[0].includes("after")
+  && Object.keys(SU.checkStaffForm({ branchIds: ["north", "central"], rows: [{ weekday: 2, branch: "north", start: "10:00", end: "14:00" }, { weekday: 2, branch: "central", start: "13:00", end: "19:00" }] }).rowErrors).length === 2
+  && same(SU.checkStaffForm({ branchIds: ["north", "central"], rows: [{ weekday: 5, branch: "central", start: "10:00", end: "19:00" }, { weekday: 2, branch: "north", start: "10:00", end: "14:00" }, { weekday: 2, branch: "central", start: "15:00", end: "19:00" }] }).body.shifts.map((x) => `${x.weekday}${x.branch_id}`), ["2north", "2central", "5central"])
+  && !("shifts" in SU.checkStaffForm({ branchIds: ["north"], withShifts: false }).body)
+  && SU.affectedCount({ affected_bookings: 3 }) === 3 && SU.affectedCount({ affected: [1, 2] }) === 2 && SU.affectedText(1).includes("Needs action"));
+
 // 6. Isolation and fake data
 check("Other Salon Ltd. rows never reach Demo slot search",
   findSlots(db, user("O1"), { org: "demo", branches: ["north", "central", "south"], service: "haircut", limit: 20 }).every((s) => s.branch !== "xmain"));

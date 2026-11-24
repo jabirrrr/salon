@@ -1,0 +1,112 @@
+// Staff & services editing (decisions SVC-1 and STF-1, owner only). Pure rules so npm run check can test them;
+// the server checks everything again.
+import { toHHMM, toMin } from "./time.js";
+
+export const SERVICE_LIMITS = { nameMax: 60, minMinutes: 5, maxMinutes: 480, maxBuffer: 60, maxPrice: 1000000 };
+export const BUFFER_CHOICES = [0, 5, 10, 15, 20, 30, 45, 60];
+export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7]; // ISO: 1 = Monday … 7 = Sunday
+
+/** Shift times every 30 minutes, 06:00 to 23:30, plus any odd time already saved so it still shows. */
+export function timeChoices(extra = []) {
+  const set = new Set();
+  for (let m = 6 * 60; m <= 23 * 60 + 30; m += 30) set.add(toHHMM(m));
+  for (const t of extra) if (t) set.add(t);
+  return [...set].sort((a, b) => toMin(a) - toMin(b));
+}
+
+const wholeNumber = (v) => (String(v).trim() === "" ? NaN : Number(v));
+
+/**
+ * Check the service form. Returns { ok, body } with the API body, or { ok: false, errors: { field: message } }.
+ * form: { name, minutes, buffer, price } (strings from inputs are fine)
+ */
+export function checkServiceForm(form, existing = [], selfId = null) {
+  const errors = {};
+  const name = String(form.name ?? "").trim().replace(/\s+/g, " ");
+  const minutes = wholeNumber(form.minutes);
+  const buffer = wholeNumber(form.buffer ?? 0);
+  const price = wholeNumber(form.price);
+  const L = SERVICE_LIMITS;
+
+  if (!name) errors.name = "Give the service a name.";
+  else if (name.length > L.nameMax) errors.name = `Keep the name under ${L.nameMax} letters.`;
+  else if (existing.some((s) => s.id !== selfId && s.name.trim().toLowerCase() === name.toLowerCase()))
+    errors.name = "There is already a service with this name.";
+
+  if (!Number.isInteger(minutes)) errors.minutes = "Enter how many minutes it takes, as a whole number.";
+  else if (minutes < L.minMinutes || minutes > L.maxMinutes) errors.minutes = `Between ${L.minMinutes} and ${L.maxMinutes} minutes.`;
+  else if (minutes % 5) errors.minutes = "Use steps of 5 minutes (for example 45 or 50).";
+
+  if (!Number.isInteger(buffer) || buffer < 0 || buffer > L.maxBuffer) errors.buffer = `Between 0 and ${L.maxBuffer} minutes.`;
+
+  if (!Number.isInteger(price)) errors.price = "Enter the price in whole rupees.";
+  else if (price < 0 || price > L.maxPrice) errors.price = "Enter a price from ₹0 upwards.";
+
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, body: { name, duration_minutes: minutes, buffer_minutes: buffer, price } };
+}
+
+/** Only the fields that changed, for PUT /api/services/:id. */
+export function serviceChanges(service, body) {
+  const before = { name: service.name, duration_minutes: service.minutes, buffer_minutes: service.buffer ?? 0, price: service.price };
+  return Object.fromEntries(Object.entries(body).filter(([k, v]) => before[k] !== v));
+}
+
+/**
+ * Check a person's branches and weekly shifts.
+ * rows: [{ weekday, branch, start, end }]  →  { ok, body: { branch_ids, shifts } } or { ok: false, message, rowErrors: {index: message} }
+ */
+export function checkStaffForm({ branchIds, rows = [], withShifts = true }) {
+  if (!branchIds.length) return { ok: false, message: "Pick at least one branch.", rowErrors: {} };
+  const rowErrors = {};
+  rows.forEach((r, i) => {
+    if (!r.weekday || !r.branch || !r.start || !r.end) rowErrors[i] = "Fill in the day, branch and times.";
+    else if (!branchIds.includes(r.branch)) rowErrors[i] = "This branch isn't ticked above.";
+    else if (toMin(r.end) <= toMin(r.start)) rowErrors[i] = "The end time must be after the start time.";
+  });
+  // One person can't be in two places at once: shifts on the same day must not overlap.
+  const bad = new Set(Object.keys(rowErrors).map(Number));
+  rows.forEach((a, i) => {
+    if (bad.has(i)) return;
+    const clash = rows.findIndex((b, j) => j !== i && !bad.has(j) && b.weekday === a.weekday
+      && toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end));
+    if (clash >= 0) rowErrors[i] = "This overlaps another shift on the same day.";
+  });
+  if (Object.keys(rowErrors).length) return { ok: false, message: "Please fix the marked shifts.", rowErrors };
+  const body = { branch_ids: branchIds };
+  if (withShifts)
+    body.shifts = [...rows]
+      .sort((a, b) => a.weekday - b.weekday || toMin(a.start) - toMin(b.start))
+      .map((r) => ({ branch_id: r.branch, weekday: r.weekday, start: r.start, end: r.end }));
+  return { ok: true, body };
+}
+
+/** The count of bookings a shift change or switch-off left outside working hours, whatever the server calls it. */
+export const affectedCount = (data) => {
+  const v = data?.affected_bookings ?? data?.affectedBookings ?? data?.affected;
+  return Array.isArray(v) ? v.length : Number.isFinite(Number(v)) ? Number(v) : null;
+};
+
+export const affectedText = (n) =>
+  n == null ? "" : n === 0 ? "No booked appointments are affected."
+    : `${n} booked appointment${n === 1 ? " is" : "s are"} now outside this person's hours. You'll find ${n === 1 ? "it" : "them"} in Needs action.`;
+
+/** Server answers in plain words. */
+export function setupErrorMessage(r) {
+  const byCode = {
+    FORBIDDEN: "Only the owner can change staff and services.",
+    NOT_FOUND: "This item no longer exists. The page will refresh.",
+    DUPLICATE_NAME: "There is already a service with this name.",
+    SERVICE_NAME_TAKEN: "There is already a service with this name.",
+    UNKNOWN_BRANCH: "One of the branches isn't part of your salon.",
+    SHIFT_OVERLAP: "Two shifts on the same day overlap. Please fix them.",
+    CANNOT_SWITCH_OFF_SELF: "You can't switch off your own account.",
+    NETWORK: "Can't reach the server. Check that it is running, then try again.",
+  };
+  if (byCode[r.code]) return byCode[r.code];
+  if (r.code === "VALIDATION_FAILED") return r.message ? `Please check the form: ${r.message}` : "Please check the form and try again.";
+  if (r.status === 403) return byCode.FORBIDDEN;
+  if (r.status === 404) return "This can't be saved on this server yet, or the item no longer exists.";
+  if (r.status === 409) return r.message ?? "Someone else changed this just now. Please try again.";
+  return r.message ?? "Something went wrong. Please try again.";
+}

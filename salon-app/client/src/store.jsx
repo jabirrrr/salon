@@ -302,6 +302,16 @@ export function StoreProvider({ children }) {
         const s = db.services.find((x) => x.id === id);
         return change("PUT", `/services/${encodeURIComponent(id)}`, { bookable_on_whatsapp: !s?.whatsapp });
       },
+      // SVC-1 / STF-1 (owner only): services and staff
+      async addService(body) {
+        return change("POST", "/services", body);
+      },
+      async updateService(id, body) {
+        return change("PUT", `/services/${encodeURIComponent(id)}`, body);
+      },
+      async updateStaff(id, body) {
+        return change("PUT", `/staff/${encodeURIComponent(id)}`, body);
+      },
       async weeklySummary(weekStart) {
         return request("GET", `/summary/weekly?week_start=${encodeURIComponent(weekStart)}`);
       },
