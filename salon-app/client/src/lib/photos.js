@@ -22,14 +22,13 @@ export const photosOf = (db, apptId) =>
 
 /**
  * May this stylist add a photo to this booking now?
- * reason: "not_mine" | "not_started" | "state" | "consent" | "limit"
+ * reason: "not_mine" | "not_started" | "state" | "limit"
+ * Photo consent is no longer required here (decision 2026-11-24: drop the consent rule; Razeen to confirm).
  */
 export function canAddPhoto(db, appt, stylistId, nowStampValue) {
   if (appt.stylist !== stylistId) return { ok: false, reason: "not_mine" };
   if (!["booked", "completed"].includes(appt.state)) return { ok: false, reason: "state" };
   if (appt.state === "booked" && nowStampValue < stamp(appt.date, appt.start)) return { ok: false, reason: "not_started" };
-  const c = db.customers.find((x) => x.id === appt.customer);
-  if (!c?.photoConsent) return { ok: false, reason: "consent" };
   if (photosOf(db, appt.id).length >= PHOTO_MAX_PER_BOOKING) return { ok: false, reason: "limit" };
   return { ok: true };
 }

@@ -6,7 +6,7 @@ import PhotoThumb from "../../components/PhotoThumb.jsx";
 import { ErrorNote } from "../../components/ui.jsx";
 
 // PHO-1 (demo, sample images only): the stylist adds photos of the FINISHED STYLE to their own booking once it
-// has started or is completed, and only when the customer gave photo consent. Max 5 per booking, 2 MB each.
+// has started or is completed, for every customer (photo consent no longer required, 2026-11-24). Max 5 per booking, 2 MB each.
 export default function BookingPhotos({ appt }) {
   const { db, user, api, nowStamp } = useStore();
   const input = useRef(null);
@@ -17,8 +17,6 @@ export default function BookingPhotos({ appt }) {
 
   // Not started yet / cancelled etc.: nothing to show
   if (!may.ok && (may.reason === "not_started" || may.reason === "state" || may.reason === "not_mine") && !photos.length) return null;
-  if (!may.ok && may.reason === "consent")
-    return <div className="mt-2 px-1 text-[11px] text-muted">No photo consent for this customer</div>;
 
   const pick = async (e) => {
     const file = e.target.files?.[0];
