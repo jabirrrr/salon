@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff, LogIn, Sparkles, ShieldCheck, Star, BellRing, CalendarCheck2 } from "lucide-react";
+import { Armchair, Eye, EyeOff, LogIn, ShieldCheck, Star, BellRing, CalendarCheck2 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { Avatar, ErrorNote, inputCls } from "../components/ui.jsx";
 import { USERS } from "../data/seed.js";
@@ -48,17 +48,17 @@ export default function SignIn() {
 
   return (
     <div className="flex min-h-full items-center justify-center p-4 md:p-8">
-      <div className="rise grid w-full max-w-5xl overflow-hidden rounded-[16px] border border-line bg-surface shadow-[0_24px_48px_-24px_rgb(33_28_53/.18)] lg:grid-cols-[1fr_1.05fr]">
+      <div className="rise grid w-full max-w-5xl overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_24px_48px_-24px_rgb(22_22_46/.18)] lg:grid-cols-[1fr_1.05fr]">
         {/* Form */}
         <div className="bg-white p-7 sm:p-10">
           <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-lg bg-accent text-white">
-              <Sparkles size={20} />
+            <div className="grid h-11 w-11 place-items-center rounded-xl bg-accent-secondary text-white">
+              <Armchair size={20} strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <span className="text-lg font-semibold">Salon Desk</span>
+            <span className="text-lg font-medium">Salon Desk</span>
           </div>
 
-          <h1 className="mt-10 text-3xl font-semibold">Welcome back</h1>
+          <h1 className="mt-10 text-3xl font-medium">Welcome back</h1>
           <p className="mt-1 text-sm text-muted">Sign in to manage bookings across your branches.</p>
 
           <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
@@ -93,25 +93,25 @@ export default function SignIn() {
                   type="button"
                   onClick={() => pick(u)}
                   title={`Fill in ${u.email} (${d.id}), then type the password`}
-                  className="focus-ring flex flex-col items-center gap-1 rounded-2xl bg-panel px-2 py-3 text-center transition hover:-translate-y-0.5 hover:bg-panel hover:shadow-sm"
+                  className="focus-ring flex flex-col items-center gap-1 rounded-2xl bg-panel px-2 py-3 text-center transition-colors hover:bg-panel-hover"
                 >
                   <Avatar name={d.id} size="sm" />
                   <span className="text-xs font-medium leading-tight">{d.title}</span>
-                  <span className="text-[11px] leading-tight text-muted">{d.note}</span>
+                  <span className="text-xs leading-tight text-muted">{d.note}</span>
                 </button>
               );
             })}
           </div>
-          <p className="mt-5 flex items-start gap-2 text-[11px] text-muted">
+          <p className="mt-5 flex items-start gap-2 text-xs text-muted">
             <ShieldCheck size={14} className="mt-px shrink-0 text-accent" />
             Fictional demo data only. A demo tile fills in the email; type the demo password yourself.
           </p>
         </div>
 
         {/* Preview panel in the reference style (decorative, built from seed data) */}
-        <div className="relative hidden overflow-hidden border-l border-line bg-[#f3effc] p-10 lg:block">
+        <div className="relative hidden overflow-hidden border-l border-line bg-panel p-10 lg:block">
           
-          <h2 className="relative max-w-xs text-2xl font-semibold leading-snug">Every branch, every chair, one calendar.</h2>
+          <h2 className="relative max-w-xs text-2xl text-base font-medium leading-snug">Every branch, every chair, one calendar.</h2>
           <p className="relative mt-2 max-w-xs text-sm text-neutral">No double bookings. Walk-ins find the next free stylist in seconds.</p>
 
           <div className="relative mt-10">
@@ -120,16 +120,16 @@ export default function SignIn() {
               <div className="flex items-center gap-3">
                 <Avatar name="ST2" size="md" />
                 <div>
-                  <div className="font-semibold">ST2</div>
+                  <div className="font-medium">ST2</div>
                   <div className="flex gap-3 text-xs text-muted">
-                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#6c8cff]" /> North</span>
-                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-danger-solid" /> Central</span>
+                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#4f5bd5]" /> North</span>
+                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#e07b39]" /> Central</span>
                   </div>
                 </div>
               </div>
-              <div className="mt-4 space-y-1.5 rounded-[1.1rem] bg-panel p-2">
+              <div className="mt-4 space-y-2 rounded-2xl bg-panel p-2">
                 {[["Ravi", "Thu 14:30", "completed", "Completed"], ["Karthik", "Thu 15:15", "completed", "Completed"], ["Ravi", "Sun 17:00", "booked", "Booked"]].map(([n, t, s, l]) => (
-                  <div key={n + t} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-xs">
+                  <div key={n + t} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs">
                     <span>{n}</span><span className="text-muted">{t}</span>
                     <span className={`pill pill-${s}`}>{l}<span className="pill-badge">45</span></span>
                   </div>
@@ -138,12 +138,12 @@ export default function SignIn() {
             </div>
 
             <div className="card relative z-10 -mt-6 ml-auto w-64 p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold"><BellRing size={15} className="text-danger" /> Needs action</div>
+              <div className="flex items-center gap-2 text-sm font-medium"><BellRing size={16} className="text-danger" /> Needs action</div>
               <p className="mt-1 text-xs text-muted">2 bookings on Tue 1 Dec — Central closed (Diwali, test label)</p>
             </div>
             <div className="card mt-4 flex w-60 items-center gap-3 p-3">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-accent-soft text-accent"><CalendarCheck2 size={16} /></span>
-              <div className="text-xs"><div className="font-semibold">Booked on WhatsApp</div><div className="text-muted">Same rules as the front desk</div></div>
+              <div className="text-xs"><div className="font-medium">Booked on WhatsApp</div><div className="text-muted">Same rules as the front desk</div></div>
             </div>
           </div>
         </div>

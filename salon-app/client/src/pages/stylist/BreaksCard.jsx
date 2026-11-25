@@ -72,7 +72,7 @@ export default function BreaksCard() {
 
   return (
     <section className="card p-3">
-      <div className="mb-2 flex items-center gap-2 px-1 text-sm font-semibold"><Coffee size={15} className="text-accent" /> Breaks</div>
+      <div className="mb-2 flex items-center gap-2 px-1 text-sm font-medium"><Coffee size={16} className="text-accent" /> Breaks</div>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Date">
           <input type="date" value={date} min={now.date} onChange={(e) => { setDate(e.target.value); setResult(null); }} className={inputCls} />
@@ -103,13 +103,13 @@ export default function BreaksCard() {
       </div>
 
       {mine.length > 0 && (
-        <ul className="mt-3 space-y-1.5">
+        <ul className="mt-3 space-y-2">
           {mine.map((b) => (
             <li key={b.id} className="flex items-center gap-2 rounded-2xl bg-panel px-3 py-2 text-xs">
               <span className="font-medium">{fmtDate(b.date)}</span>
               <span>{t(b.start)}–{t(breakEnd(b))}</span>
               <span className="text-muted">{branchName(b.branch)}</span>
-              <button onClick={() => remove(b)} aria-label="Remove break" className="ml-auto grid h-7 w-7 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger"><Trash2 size={13} /></button>
+              <button onClick={() => remove(b)} aria-label="Remove break" className="ml-auto grid h-7 w-7 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger"><Trash2 size={14} /></button>
             </li>
           ))}
         </ul>

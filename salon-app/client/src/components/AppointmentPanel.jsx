@@ -88,19 +88,19 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
         <div className="flex items-start gap-4">
           <Avatar name={c.name} size="lg" />
           <div className="min-w-0 flex-1">
-            <div className="text-xl font-semibold">{c.name}</div>
+            <div className="text-xl font-medium">{c.name}</div>
             <div className="text-sm text-muted">{fmtPhone(c.phone)}</div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <StatePill state={appt.state} />
               <SourceTag source={appt.source} />
               {late && <span className="pill pill-needs">Late cancel</span>}
-              <span className="font-mono text-[11px] text-muted">{appt.id}</span>
+              <span className="font-mono text-xs text-muted">{appt.id}</span>
             </div>
           </div>
           <button onClick={onClose} aria-label="Close" className="focus-ring grid h-9 w-9 place-items-center rounded-lg bg-panel"><X size={16} /></button>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 rounded-[1.25rem] bg-panel p-4 text-sm">
+        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-panel p-4 text-sm">
           <Info icon={Clock3} label="When" value={`${fmtDateLong(appt.date)}`} sub={`${t(appt.start)}–${t(endOf(db, appt))}`} />
           <Info icon={MapPin} label="Branch" value={br.name} sub={br.area} />
           <Info icon={Scissors} label="Service" value={svc.name} sub={`${apptMinutes(db, appt)} min · ${rupees(appt.price ?? svc.price)}`} />
@@ -108,29 +108,29 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
         </div>
 
         {c.note && (
-          <div className="mt-4 rounded-[1.25rem] border border-line p-4">
-            <div className="label mb-1 flex items-center gap-1.5"><StickyNote size={13} /> Style note ({c.note.by})</div>
+          <div className="mt-4 rounded-2xl border border-line p-4">
+            <div className="label mb-1 flex items-center gap-2"><StickyNote size={14} /> Style note ({c.note.by})</div>
             <div className="text-sm">{c.note.text}</div>
           </div>
         )}
 
         <div className="mt-5">
-          <div className="mb-2 text-sm font-semibold">History</div>
+          <div className="mb-2 text-sm font-medium">History</div>
           <ol className="space-y-2">
             {history.map((h, i) => (
-              <li key={i} className="flex items-start gap-2.5 text-sm">
-                <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"><h.icon size={13} /></span>
+              <li key={i} className="flex items-start gap-3 text-sm">
+                <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"><h.icon size={14} /></span>
                 <span>
                   {h.text}{" "}
                   {h.link && db.appointments.some((x) => x.id === h.link) && (
-                    <button className="text-xs text-accent hover:underline" onClick={() => onOpen?.(h.link)}>Open</button>
+                    <button className="text-xs text-link hover:underline" onClick={() => onOpen?.(h.link)}>Open</button>
                   )}
                 </span>
               </li>
             ))}
           </ol>
           {events?.length > 0 && (
-            <div className="mt-3 rounded-2xl bg-panel px-3 py-2.5">
+            <div className="mt-3 rounded-2xl bg-panel px-3 py-3">
               <div className="label mb-1">Status log (from the server)</div>
               <ol className="space-y-1 text-xs">
                 {events.map((e) => (
@@ -154,7 +154,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                   <Button variant="soft" icon={UserX} disabled={busy || !allowed.no_show.ok} title={why("no_show")} onClick={() => act("no_show")}>No-show</Button>
                   <Button variant="soft" icon={CheckCheck} disabled={busy || !allowed.complete.ok} title={why("complete")} onClick={() => act("complete")}>Completed</Button>
                 </div>
-                <p className="mt-2 text-[11px] text-muted">
+                <p className="mt-2 text-xs text-muted">
                   {!started
                     ? `No-show unlocks at the start (${fmtDate(appt.date)}, ${t(appt.start)}); Completed when it ends (${t(endOf(db, appt))}).`
                     : allowed.complete.ok
@@ -165,10 +165,10 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
             )}
             {mode === "cancel" && (
               <div className="space-y-3">
-                <div className="text-sm font-semibold">Cancel this booking?</div>
+                <div className="text-sm font-medium">Cancel this booking?</div>
                 <div className="grid grid-cols-2 gap-2">
                   {[["customer", "Customer asked"], ["salon", "Salon cancelled"]].map(([v, l]) => (
-                    <button key={v} onClick={() => setCancelBy(v)} className={`rounded-2xl px-3 py-2.5 text-sm ring-1 ${cancelBy === v ? "bg-accent text-white ring-accent" : "ring-line hover:bg-panel"}`}>{l}</button>
+                    <button key={v} onClick={() => setCancelBy(v)} className={`rounded-2xl px-3 py-3 text-sm ring-1 ${cancelBy === v ? "bg-accent text-white ring-accent" : "ring-line hover:bg-panel"}`}>{l}</button>
                   ))}
                 </div>
                 <p className="text-xs text-muted">A customer cancel less than 24 h before the start counts as late. A salon cancel is never late.</p>
@@ -180,7 +180,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
             )}
             {mode === "move" && (
               <div className="space-y-3">
-                <div className="text-sm font-semibold">Move to another time <span className="font-normal text-muted">· same branch only</span></div>
+                <div className="text-sm font-medium">Move to another time <span className="font-normal text-muted">· same branch only</span></div>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Date"><input type="date" value={move.date} onChange={(e) => setMove({ ...move, date: e.target.value })} className={inputCls} /></Field>
                   <Field label="Time">
@@ -200,7 +200,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                 </div>
                 <Field label="Note (optional)"><input value={move.note} onChange={(e) => setMove({ ...move, note: e.target.value })} className={inputCls} /></Field>
                 {moveCheck && !moveCheck.ok && (
-                  <div className="flex items-center gap-2 text-xs text-danger"><AlertTriangle size={13} /> {ERRORS[moveCheck.code]?.staff} <span className="font-mono opacity-70">{moveCheck.code}</span></div>
+                  <div className="flex items-center gap-2 text-xs text-danger"><AlertTriangle size={14} /> {ERRORS[moveCheck.code]?.staff} <span className="font-mono opacity-70">{moveCheck.code}</span></div>
                 )}
                 <div className="flex justify-end gap-2">
                   <Button variant="soft" onClick={() => setMode(null)}>Back</Button>
@@ -228,7 +228,7 @@ function fmtStamp(at) {
 function Info({ icon: Icon, label, value, sub }) {
   return (
     <div>
-      <div className="label flex items-center gap-1">{Icon !== Avatar && <Icon size={12} />}{label}</div>
+      <div className="label flex items-center gap-1">{Icon !== Avatar && <Icon size={14} />}{label}</div>
       <div className="font-medium">{value}</div>
       {sub && <div className="text-xs text-muted">{sub}</div>}
     </div>

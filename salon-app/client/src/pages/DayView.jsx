@@ -54,16 +54,16 @@ export default function DayView() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1 rounded-lg bg-white p-1 border border-line">
           <button aria-label="Previous day" onClick={() => setDate(addDays(date, -1))} className="focus-ring grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronLeft size={16} /></button>
-          <span className="flex items-center gap-2 px-2 text-sm font-medium"><CalendarDays size={15} className="text-muted" /> {fmtDateLong(date)}</span>
+          <span className="flex items-center gap-2 px-2 text-sm font-medium"><CalendarDays size={16} className="text-muted" /> {fmtDateLong(date)}</span>
           <button aria-label="Next day" onClick={() => setDate(addDays(date, 1))} className="focus-ring grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
         </div>
         {date !== now.date && <Button variant="soft" onClick={() => setDate(now.date)}>Back to today</Button>}
         <span className="inline-flex items-center gap-2 py-1 pl-1 pr-3 text-sm text-muted">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent">{activeCount}</span>
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-accent-soft text-xs font-medium text-accent">{activeCount}</span>
           still booked
         </span>
         <button onClick={() => setHide(!hide)} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel">
-          {hide ? <EyeOff size={15} /> : <Eye size={15} />} {hide ? "Cancelled and moved hidden" : "Showing all states"}
+          {hide ? <EyeOff size={16} /> : <Eye size={16} />} {hide ? "Cancelled and moved hidden" : "Showing all states"}
         </button>
       </div>
 
@@ -81,10 +81,10 @@ export default function DayView() {
               <div className="grid min-w-[560px] gap-3" style={{ gridTemplateColumns: `52px repeat(${cols.length}, minmax(220px, 1fr))` }}>
                 <div />
                 {cols.map(({ st, shift, absence }) => (
-                  <div key={st} className="flex items-center gap-3 rounded-2xl bg-panel px-3 py-2.5">
+                  <div key={st} className="flex items-center gap-3 rounded-2xl bg-panel px-3 py-3">
                     <Avatar name={st} size="sm" />
                     <div className="flex-1">
-                      <div className="text-sm font-semibold">{st}</div>
+                      <div className="text-sm font-medium">{st}</div>
                       <div className="label">{absence ? `Absent (${absence.reason})` : `On shift ${t(shift.start)}–${t(shift.end)}`}</div>
                     </div>
                     <span className="pill-badge">{appts.filter((x) => x.stylist === st && ACTIVE.includes(x.state)).length}</span>
@@ -94,7 +94,7 @@ export default function DayView() {
                 {/* time axis */}
                 <div className="relative" style={{ height }}>
                   {marks.map((m) => (
-                    <div key={m} className="absolute -translate-y-1/2 text-[11px] text-muted" style={{ top: (m - open0) * PX }}>{t(toHHMM(m))}</div>
+                    <div key={m} className="absolute -translate-y-1/2 text-xs text-muted" style={{ top: (m - open0) * PX }}>{t(toHHMM(m))}</div>
                   ))}
                 </div>
                 {cols.map(({ st, shift, absence }) => {
@@ -118,7 +118,7 @@ export default function DayView() {
                           key={b.id}
                           onClick={() => api.notify(`${st} is on a break then`, "error")}
                           title={`Break · ${st}`}
-                          className="absolute inset-x-1.5 grid place-items-center overflow-hidden rounded-2xl bg-neutral-soft text-[11px] font-medium text-neutral"
+                          className="absolute inset-x-1.5 grid place-items-center overflow-hidden rounded-2xl bg-neutral-soft text-xs font-medium text-neutral"
                           style={{ top: (toMin(b.start) - open0) * PX + 2, height: Math.max(b.minutes * PX - 4, 18) }}
                         >
                           Break · {st}
@@ -133,15 +133,15 @@ export default function DayView() {
                           <button
                             key={x.id}
                             onClick={() => setOpen(x.id)}
-                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 p-2.5 text-left transition-shadow hover:shadow-[0_2px_8px_-2px_rgb(33_28_53/.18)] pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
+                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 p-3 text-left transition-shadow hover:shadow-[0_2px_8px_-2px_rgb(22_22_46/.18)] pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
                             style={{ top: top + 2, height: h, display: "block" }}
                           >
                             <div className="flex items-center gap-2">
-                              <span className="truncate text-sm font-semibold text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span>
-                              <span className="ml-auto text-[11px] text-ink/60">{t(x.start)}–{t(endOf(db, x))}</span>
+                              <span className="truncate text-sm font-medium text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span>
+                              <span className="ml-auto text-xs text-ink/60">{t(x.start)}–{t(endOf(db, x))}</span>
                             </div>
                             {h >= 46 && (
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink/70">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink/70">
                                 {svc.name} · <b className="font-medium">{({ booked: "Booked", completed: "Completed", cancelled: "Cancelled", no_show: "No-show", rescheduled: "Moved" })[x.state]}</b>
                                 <SourceTag source={x.source} />
                               </div>
@@ -163,7 +163,7 @@ export default function DayView() {
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
               Legend:{" "}
               {["booked", "completed", "cancelled", "no_show", "rescheduled"].map((s) => (
-                <span key={s} className="inline-flex items-center gap-1.5">
+                <span key={s} className="inline-flex items-center gap-2">
                   <span className={`pill-${s} h-3 w-3 rounded-full`} />
                   {STATE_LABEL[s]}
                 </span>
@@ -188,7 +188,7 @@ export default function DayView() {
                   <div className="label px-1">{absence ? `Absent (${absence.reason})` : `On shift ${t(shift.start)}–${t(shift.end)}`}</div>
                   {breaksOn(db, st, date).map((b) => (
                     <div key={b.id} className="flex items-center gap-3 rounded-2xl bg-neutral-soft p-3 text-neutral">
-                      <div className="w-16 text-xs font-semibold">{t(b.start)}<div className="font-normal">{t(breakEnd(b))}</div></div>
+                      <div className="w-16 text-xs font-medium">{t(b.start)}<div className="font-normal">{t(breakEnd(b))}</div></div>
                       <div className="text-sm font-medium">Break · {st}</div>
                     </div>
                   ))}
@@ -197,10 +197,10 @@ export default function DayView() {
                     const svc = db.services.find((k) => k.id === x.service);
                     return (
                       <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel p-3 text-left">
-                        <div className="w-16 text-xs font-semibold">{t(x.start)}<div className="font-normal text-muted">{t(endOf(db, x))}</div></div>
+                        <div className="w-16 text-xs font-medium">{t(x.start)}<div className="font-normal text-muted">{t(endOf(db, x))}</div></div>
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-medium">{c.name}</div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-muted">{svc.name} <SourceTag source={x.source} /></div>
+                          <div className="flex items-center gap-2 text-xs text-muted">{svc.name} <SourceTag source={x.source} /></div>
                         </div>
                         <StatePill state={x.state} />
                       </button>
@@ -226,7 +226,7 @@ export default function DayView() {
 function Shade({ top, h, label }) {
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 grid place-items-center rounded-2xl bg-[repeating-linear-gradient(135deg,#f3e6cf_0,#f3e6cf_6px,#fbf1e1_6px,#fbf1e1_12px)] text-[11px] text-muted"
+      className="pointer-events-none absolute inset-x-0 grid place-items-center rounded-2xl bg-[repeating-linear-gradient(135deg,#eceef6_0,#eceef6_6px,#f3f4fc_6px,#f3f4fc_12px)] text-xs text-muted"
       style={{ top, height: h }}
     >
       {h > 24 && label}

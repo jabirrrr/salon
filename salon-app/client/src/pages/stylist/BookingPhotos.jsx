@@ -39,7 +39,7 @@ export default function BookingPhotos({ appt }) {
   };
 
   return (
-    <div className="mt-2 rounded-xl bg-white px-2.5 py-2">
+    <div className="mt-2 rounded-xl bg-white px-3 py-2">
       {photos.length > 0 && (
         <ul className="mb-2 flex flex-wrap gap-2" aria-label="Photos of this booking">
           {photos.map((p, i) => (
@@ -47,7 +47,7 @@ export default function BookingPhotos({ appt }) {
               <PhotoThumb id={p.id} alt={`Style photo ${i + 1}`} className="h-16 w-16" />
               <button onClick={() => remove(p.id)} aria-label={`Remove style photo ${i + 1}`}
                 className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-white text-muted shadow ring-1 ring-line hover:text-danger">
-                <Trash2 size={12} />
+                <Trash2 size={14} />
               </button>
             </li>
           ))}
@@ -66,10 +66,10 @@ export default function BookingPhotos({ appt }) {
             className="focus-ring flex w-full items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium hover:bg-panel disabled:opacity-60">
             <Camera size={14} /> {busy ? "Uploading…" : "Add photo of the finished style"}
           </button>
-          <p className="mt-1.5 text-[11px] text-muted">{PHOTO_NOTE} JPEG, PNG or WebP, up to 2 MB.</p>
+          <p className="mt-2 text-xs text-muted">{PHOTO_NOTE} JPEG, PNG or WebP, up to 2 MB.</p>
         </>
       ) : may.reason === "limit" ? (
-        <p className="text-[11px] text-muted">{PHOTO_MAX_PER_BOOKING} photos is the most for one booking. Remove one to add another.</p>
+        <p className="text-xs text-muted">{PHOTO_MAX_PER_BOOKING} photos is the most for one booking. Remove one to add another.</p>
       ) : null}
       <ErrorNote result={result} />
     </div>

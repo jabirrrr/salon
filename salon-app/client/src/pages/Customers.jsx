@@ -37,23 +37,21 @@ export default function Customers() {
       subtitle={isOwner ? "Shared by every branch of the salon · fictional people only" : "Customers with bookings at your branches · find others by their full phone number"}
       actions={<Button variant="accent" icon={UserPlus} onClick={() => setAdding(true)}>Add customer</Button>}
     >
-      <div className="flex flex-wrap items-end gap-3">
-        <Tabs value={tab} onChange={setTab} tabs={[{ value: "all", label: "All customers", dot: true }, { value: "notes", label: "With style notes" }]} />
-        <label className="relative mb-2 ml-auto">
-          <Search size={15} className="absolute left-3 top-2.5 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or phone" className="focus-ring w-56 rounded-lg bg-white py-2 pl-9 pr-3 text-sm border border-line outline-none" />
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <Tabs value={tab} onChange={setTab} tabs={[{ value: "all", label: "All customers" }, { value: "notes", label: "With style notes" }]} />
+        <span className="text-sm text-muted" aria-live="polite"><span className="font-medium text-ink">{list.length}</span> customer{list.length === 1 ? "" : "s"}</span>
+        <label className="relative w-full sm:ml-auto sm:w-64">
+          <span className="sr-only">Search name or phone</span>
+          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone" className="focus-ring h-10 w-full rounded-full border border-line bg-white pl-9 pr-4 text-sm outline-none" />
         </label>
-      </div>
-      <div className="mb-5 flex items-center gap-3 rounded-b-[1.5rem] rounded-tr-[1.5rem] bg-panel py-2">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent">{list.length}</span>
-        <span className="text-sm text-muted">customers</span>
       </div>
 
       {look?.status === "loading" && <div className="mb-4 text-sm text-muted">Looking up this number…</div>}
       {look?.status === "error" && <div className="mb-4"><ErrorNote result={look.result} /></div>}
       {look?.status === "not_found" && (
         <Empty icon={UserPlus} title="No customer has this number.">
-          <button className="text-accent hover:underline" onClick={() => setAdding(true)}>Add them as a new customer</button>
+          <button className="text-link hover:underline" onClick={() => setAdding(true)}>Add them as a new customer</button>
         </Empty>
       )}
       {!list.length && !look && (
@@ -72,7 +70,7 @@ export default function Customers() {
               <div className="flex gap-4">
                 <Avatar name={c.name} size="lg" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-lg font-semibold leading-tight">{c.name}</div>
+                  <div className="text-lg font-medium leading-tight">{c.name}</div>
                   <div className="text-sm text-muted">{fmtPhone(c.phone)}</div>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-full bg-panel px-2 py-0.5">{c.createdVia}</span>
@@ -86,7 +84,7 @@ export default function Customers() {
                 <Stat label="Late cancels" value={late} />
               </div>
               <div className="mt-3 flex items-start gap-2 rounded-2xl border border-line px-3 py-2 text-xs">
-                <StickyNote size={13} className="mt-0.5 shrink-0 text-muted" />
+                <StickyNote size={14} className="mt-0.5 shrink-0 text-muted" />
                 {c.note ? <span>{c.note.text} <span className="text-muted">· {c.note.by}</span></span> : <span className="text-muted">New client — no style note yet</span>}
               </div>
               <Button variant="accent" icon={CalendarPlus} className="mt-3 w-full justify-center" aria-label={`Book an appointment for ${c.name}`} onClick={() => setBooking({ customer: c.id })}>

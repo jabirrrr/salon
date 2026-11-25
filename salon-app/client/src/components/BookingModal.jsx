@@ -52,7 +52,7 @@ export default function BookingModal({ initial, onClose }) {
 
   const req = { org: user.org, branch, door: "desk", ...form };
   const live = form.start && form.stylist ? checkBooking(db, user, req) : null;
-  const slots = findSlots(db, user, { org: user.org, branches: [branch], service: form.service, customer: form.customer || undefined, fromDate: form.date, days: 7, limit: 6 });
+  const slots = findSlots(db, user, { org: user.org, branches: [branch], service: form.service, customer: form.customer || undefined, fromDate: form.date, days: 7, limit: 8 });
   const svc = services.find((s) => s.id === form.service);
   // "Suggest a slot for me": fills stylist, date and time from the earliest free slot; pressing again moves to the next one.
   const suggesting = slots.findIndex((s) => s.date === form.date && s.start === form.start && s.stylist === form.stylist);
@@ -107,34 +107,34 @@ export default function BookingModal({ initial, onClose }) {
         <div className="flex flex-col gap-3">
           <Field label="Customer">
             {chosen ? (
-              <div className="flex items-center gap-3 rounded-2xl bg-panel px-3 py-2.5">
+              <div className="flex items-center gap-3 rounded-2xl bg-panel px-3 py-3">
                 <Avatar name={chosen.name} size="sm" />
                 <div className="flex-1">
                   <div className="text-sm font-medium">{chosen.name}</div>
                   <div className="label">{fmtPhone(chosen.phone)}</div>
                 </div>
-                <button className="text-xs text-accent hover:underline" onClick={() => setForm((f) => ({ ...f, customer: "" }))}>Change</button>
+                <button className="text-xs text-link hover:underline" onClick={() => setForm((f) => ({ ...f, customer: "" }))}>Change</button>
               </div>
             ) : (
               <div className="rounded-2xl bg-panel p-2">
                 <div className="relative">
-                  <Search size={15} className="absolute left-3 top-3 text-muted" />
+                  <Search size={16} className="absolute left-3 top-3 text-muted" />
                   <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setResult(null); }} placeholder="Name or phone (e.g. 90000 00002)" className={`${inputCls} bg-white pl-9`} />
                 </div>
                 <div className="scroll-thin mt-2 max-h-36 space-y-1 overflow-y-auto">
                   {matches.map((c) => (
-                    <button key={c.id} onClick={() => setForm((f) => ({ ...f, customer: c.id }))} className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm hover:bg-white">
-                      <Avatar name={c.name} size="xs" /> {c.name} <span className="ml-auto text-[11px] text-muted">{fmtPhone(c.phone)}</span>
+                    <button key={c.id} onClick={() => setForm((f) => ({ ...f, customer: c.id }))} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm hover:bg-white">
+                      <Avatar name={c.name} size="xs" /> {c.name} <span className="ml-auto text-xs text-muted">{fmtPhone(c.phone)}</span>
                     </button>
                   ))}
-                  {!matches.length && !adding && !look && <div className="px-2 py-1.5 text-xs text-muted">No customer found.</div>}
-                  {look?.status === "loading" && <div className="px-2 py-1.5 text-xs text-muted">Looking up this number…</div>}
-                  {look?.status === "not_found" && !adding && <div className="px-2 py-1.5 text-xs text-muted">No customer has this number yet. Add them below.</div>}
+                  {!matches.length && !adding && !look && <div className="px-2 py-2 text-xs text-muted">No customer found.</div>}
+                  {look?.status === "loading" && <div className="px-2 py-2 text-xs text-muted">Looking up this number…</div>}
+                  {look?.status === "not_found" && !adding && <div className="px-2 py-2 text-xs text-muted">No customer has this number yet. Add them below.</div>}
                 </div>
                 {look?.status === "error" && <ErrorNote result={look.result} />}
                 {adding ? (
-                  <div className="mt-2 space-y-2 rounded-xl bg-white p-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-medium"><UserPlus size={14} /> New customer</div>
+                  <div className="mt-2 space-y-2 rounded-xl bg-white p-3">
+                    <div className="flex items-center gap-2 text-xs font-medium"><UserPlus size={14} /> New customer</div>
                     <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Name" className={inputCls} />
                     <PhoneInput value={newPhone} onChange={(v) => { setNewPhone(v); setResult(null); }} />
                     <div className="flex justify-end gap-2">
@@ -145,7 +145,7 @@ export default function BookingModal({ initial, onClose }) {
                 ) : (
                   <button
                     onClick={() => { setAdding(true); setNewPhone(tenDigits(qDigits)); if (!qDigits) setNewName(query.trim()); }}
-                    className="mt-1 flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium text-accent hover:bg-white"
+                    className="mt-1 flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-xs font-medium text-accent hover:bg-white"
                   >
                     <UserPlus size={14} /> Add a new customer
                   </button>
@@ -153,17 +153,7 @@ export default function BookingModal({ initial, onClose }) {
               </div>
             )}
           </Field>
-          <Button
-            variant="soft"
-            icon={Zap}
-            className="self-start"
-            disabled={!slots.length}
-            onClick={suggest}
-            title="Fills in the stylist, date and time of the earliest free slot for this service"
-          >
-            {suggesting >= 0 ? "Suggest another slot" : "Suggest a slot for me"}
-          </Button>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3">
             <Field label="Service">
               <Select value={form.service} onChange={set("service")} options={services.map((s) => ({ value: s.id, label: `${s.name} · ${s.minutes} min` }))} />
             </Field>
@@ -180,25 +170,36 @@ export default function BookingModal({ initial, onClose }) {
           </div>
           {svc && <div className="text-xs text-muted">{svc.name}: {svc.minutes} minutes · {rupees(svc.price)} (price shown to desk staff only)</div>}
           {live && (live.ok ? (
-            <div className="flex items-center gap-2 rounded-2xl bg-success-soft px-3.5 py-2.5 text-sm text-success"><CheckCircle2 size={16} /> {form.stylist} is free at {t(form.start)}.</div>
+            <div className="flex items-center gap-2 rounded-2xl bg-success-soft px-4 py-3 text-sm text-success"><CheckCircle2 size={16} /> {form.stylist} is free at {t(form.start)}.</div>
           ) : (
             <ErrorNote result={{ code: live.code, message: ERRORS[live.code]?.staff }} />
           ))}
           {result?.code !== live?.code && <ErrorNote result={result} />}
         </div>
 
-        <div className="self-start rounded-[1.25rem] bg-panel p-3.5">
-          <div className="mb-1 flex items-center gap-2 text-sm font-semibold"><Zap size={15} className="text-accent" /> Next free times</div>
-          <p className="mb-2.5 text-xs text-muted">Earliest free times at this branch. Tap one to fill the form.</p>
-          <div className="space-y-1.5">
+        {/* Slot helpers fill the whole right column, so the window has no empty corner */}
+        <div className="flex flex-col rounded-2xl bg-panel p-4">
+          <div className="mb-1 flex items-center gap-2 text-sm font-medium"><Zap size={16} className="text-accent" /> Next free times</div>
+          <p className="mb-3 text-xs text-muted">Earliest free times at this branch. Tap one to fill the form, or let us pick.</p>
+          <Button
+            variant="outline"
+            icon={Zap}
+            className="mb-3 w-full"
+            disabled={!slots.length}
+            onClick={suggest}
+            title="Fills in the stylist, date and time of the earliest free slot for this service"
+          >
+            {suggesting >= 0 ? "Suggest another slot" : "Suggest a slot for me"}
+          </Button>
+          <div className="space-y-2">
             {slots.map((s) => (
               <button
                 key={`${s.date}${s.start}${s.stylist}`}
                 onClick={() => { setForm((f) => ({ ...f, date: s.date, start: s.start, stylist: s.stylist })); setResult(null); }}
-                className="pill pill-booked focus-ring w-full justify-between !gap-3 !py-1 !pl-3 !pr-1 text-left text-xs hover:brightness-95"
+                className={`pill focus-ring w-full justify-between !gap-3 !h-8 !pl-3 !pr-1 text-left text-xs transition ${s.date === form.date && s.start === form.start && s.stylist === form.stylist ? "bg-ink text-white" : "pill-booked hover:opacity-90"}`}
               >
                 <span>{fmtDate(s.date)} · {t(s.start)} · {s.stylist}</span>
-                <span className="pill-badge !h-5 !min-w-5 !text-[11px]">{svc.minutes}</span>
+                <span className="pill-badge !h-5 !min-w-5 !text-xs">{svc.minutes}</span>
               </button>
             ))}
             {!slots.length && <div className="text-xs text-muted">No free time in the next 7 days at this branch.</div>}
