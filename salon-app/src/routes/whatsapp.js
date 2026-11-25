@@ -80,13 +80,30 @@ function textOf(m) {
 const metaDoor = () => ({ name: "meta", phoneNumberId: config.whatsapp.phoneNumberId, provider: "meta" });
 const kapsoDoor = () => ({ name: "kapso", phoneNumberId: config.whatsapp.kapsoPhoneNumberId, provider: "kapso" });
 
+// ---- per-number cap (always on): 20 messages per 10 minutes per sender, then silence until the window ends ----
+const perSender = new Map();
+const SENDER_WINDOW_MS = 10 * 60 * 1000;
+let senderMax = config.isTest ? 10_000 : 20;          // the chat tests send many messages from one number
+function senderOverLimit(sender) {
+  if (perSender.size > 5000) perSender.clear();
+  const e = perSender.get(sender);
+  if (!e || e.resetAt <= Date.now()) { perSender.set(sender, { count: 1, resetAt: Date.now() + SENDER_WINDOW_MS }); return false; }
+  return ++e.count > senderMax;
+}
+/** Tests only */
+export const setSenderLimitForTests = (n) => { senderMax = n; perSender.clear(); };
+
+/** APP-15: only the allow-list, unless the W-LIVE switch (WHATSAPP_OPEN_TO_ALL=yes) is on. */
+const senderAllowed = (sender) => config.whatsapp.openToAll || config.whatsapp.allowedSenders.includes(sender);
+
 async function processMessage(org, m, door) {
   const sender = digitsToE164(m?.from);
   if (typeof m?.id !== "string" || m.id.length > 200) return;
-  if (!sender || !config.whatsapp.allowedSenders.includes(sender)) {
+  if (!sender || !senderAllowed(sender)) {
     console.warn("[whatsapp] sender not allowed");           // no number, no text, nothing stored (APP-15)
     return;
   }
+  if (senderOverLimit(sender)) { console.warn("[whatsapp] sender over the message limit"); return; }   // no number logged
   // each Meta message id once per salon (audit S2): the second insert does nothing
   const first = await pool.query(
     `INSERT INTO whatsapp_messages (org_id, direction, wamid, kind) VALUES ($1,'in',$2,$3)
@@ -95,7 +112,8 @@ async function processMessage(org, m, door) {
 
   const { phoneNumberId, provider } = door;
   try {
-    const { replies, customerId } = await handleMessage(makeDeps(org), sender, textOf(m));
+    const deps = { ...makeDeps(org), privacyNotice: config.whatsapp.openToAll };   // notice only when open to everyone (W-LIVE)
+    const { replies, customerId } = await handleMessage(deps, sender, textOf(m));
     for (const r of replies) {
       try { await sendText(phoneNumberId, sender, r.text, provider); }
       catch (e) { console.error(`[whatsapp] send failed: ${String(e.message).slice(0, 60)}`); continue; }
@@ -188,6 +206,7 @@ async function receiveKapso(req, res) {
 
 /** The ONE wiring point. Call it in app.js right after the noStore line, before the Origin check and express.json. */
 export function mountWhatsappDoor(app) {
+  if (config.whatsapp.openToAll && !config.isTest) console.warn("[whatsapp] OPEN TO EVERYONE (WHATSAPP_OPEN_TO_ALL=yes): any number can chat and book");
   const router = express.Router();
   router.get("/webhook", refuseWhenUnset, verify);
   router.post("/webhook", refuseWhenUnset, express.raw({ type: "application/json", limit: "100kb" }), (req, res, next) => receive(req, res).catch(next));

@@ -26,6 +26,9 @@ export const config = {
       kapsoApiKey: e.KAPSO_API_KEY || "", kapsoPhoneNumberId: e.KAPSO_PHONE_NUMBER_ID || "",
       // the secret WE choose when creating the Kapso webhook; Kapso signs every delivery with it (X-Webhook-Signature)
       kapsoWebhookSecret: e.KAPSO_WEBHOOK_SECRET || "",
+      // W-LIVE switch: OFF unless exactly "yes". On = anyone may chat (allow-list ignored) and new customers get the
+      // privacy notice first. Turn on only after Razeen's written OK (project-docs/message-to-razeen-whatsapp-live.md).
+      openToAll: (e.WHATSAPP_OPEN_TO_ALL || "").trim() === "yes",
       allowedSenders: (e.WHATSAPP_ALLOWED_SENDERS || "").split(",").map((x) => x.replace(/[\s-]/g, "")).filter((x) => /^\+[1-9][0-9]{7,14}$/.test(x)),
     };
   },

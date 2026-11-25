@@ -6,7 +6,14 @@ export const IDLE_MS = 30 * 60 * 1000;          // PRD §22.1 (proposal): 30 min
 export const MAX_NAME_TRIES = 3;
 const NAME_RE = /^\p{L}[\p{L}\p{M} .'’-]{0,79}$/u;
 
-export const cleanName = (t) => { const s = String(t ?? "").trim().replace(/\s+/g, " "); return NAME_RE.test(s) ? s : null; };
+// Privacy notice (DRAFT, W-LIVE, project-docs/whatsapp-privacy-notice-draft.md): sent before the name question only
+// when the door is open to everyone (d.privacyNotice true). Change the wording there and here together.
+export const privacyNotice = (salon) =>
+  `🔒 Before we start: ${salon} keeps your WhatsApp number, your name and your bookings so we can manage your appointments. ` +
+  "We use them only for that. We don't sell them or send you marketing. To see or delete your details, call us or tell us at the desk. " +
+  "Carrying on means you're OK with this.";
+
+export const cleanName =(t) => { const s = String(t ?? "").trim().replace(/\s+/g, " "); return NAME_RE.test(s) ? s : null; };
 const norm = (t) => String(t ?? "").trim().toLowerCase().replace(/[.!]+$/, "");
 
 // plain sentences for the booking refusals (PRD §27): never an error code
@@ -46,7 +53,8 @@ export async function handleMessage(d, sender, rawText) {
   if (!customer) {
     if (!s || s.state !== "ask_name") {
       await d.saveSession(sender, "ask_name", { tries: 0 });
-      return { replies: [say("ask_name", `Welcome to ${d.org.name}! What's your name?`)] };
+      const welcome = say("ask_name", `Welcome to ${d.org.name}! What's your name?`);
+      return { replies: d.privacyNotice ? [say("privacy_notice", privacyNotice(d.org.name)), welcome] : [welcome] };
     }
     const name = cleanName(rawText);
     if (name) {
