@@ -42,6 +42,9 @@ In Vercel: **Settings → Environment Variables → `APP_ORIGIN`** = your addres
 ### 5. Point Kapso at the online app (the AI can do this one)
 Tell the AI your address; it runs `kapso whatsapp webhooks update` so Kapso sends messages to `https://<your address>/api/whatsapp/kapso-webhook`. After that **the laptop no longer receives WhatsApp messages**; the online app does, even with the laptop off. Then send **Hi** to the Kapso Sandbox.
 
+## Clock (2026-11-26)
+The online site runs on the **real current time** (India, Asia/Kolkata). `APP_CLOCK` was removed from Vercel at the developer's request ("use real time"); the laptop keeps its fixed demo clock (Sun 29 Nov 18:00) for tests. The fictional seed week is 23–29 Nov 2026, so earlier demo bookings now count as past and may show under Needs action.
+
 ## Known limits of the online demo
 - WhatsApp answers team numbers only (W-LIVE off) and comes from Kapso's shared sandbox number.
 - Style photos: off online.
