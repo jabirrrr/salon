@@ -8,3 +8,7 @@ tools/
 .vercel
 # settings to paste into Vercel (contains secrets)
 .env.vercel
+
+# added by the Vercel CLI (.env.local holds a Vercel token); the template stays in git
+.env*
+!.env.example
