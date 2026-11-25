@@ -7,7 +7,8 @@ import { USERS } from "../data/seed.js";
 
 // W1 Sign-in. The server checks the email and password (POST /api/auth/login, PRD §5, architecture §2).
 // The demo tiles only fill in the email of a fictional demo account; the password is typed by hand.
-// Every demo login: owner, all branch managers, the receptionist, all stylists, then the two access tests.
+// Demo logins shown on the sign-in page: owner, all branch managers, the receptionist and all stylists.
+// (The access-test accounts R-Empty and X-Owner still exist for the tests; they just have no tile.)
 const DEMO = [
   { id: "O1", title: "Owner", note: "All branches" },
   { id: "BM-Central", title: "Branch manager", note: "Central" },
@@ -20,8 +21,6 @@ const DEMO = [
   { id: "ST3", title: "Stylist", note: "South" },
   { id: "ST4", title: "Stylist", note: "East" },
   { id: "ST5", title: "Stylist", note: "West" },
-  { id: "R-Empty", title: "No branch yet", note: "Access test" },
-  { id: "X-Owner", title: "Other salon", note: "Isolation test" },
 ];
 
 export default function SignIn() {
