@@ -33,7 +33,7 @@ export default function NeedsAction() {
               <div key={appt.id} className="rise card flex flex-wrap items-center gap-4 p-4">
                 <Avatar name={c.name} />
                 <div className="min-w-40 flex-1">
-                  <div className="font-semibold">{c.name}</div>
+                  <div className="font-medium">{c.name}</div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                     {fmtDate(appt.date)} · {t(appt.start)} · {svc.name} · {appt.stylist} · {br.name} <SourceTag source={appt.source} />
                   </div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, LogOut, StickyNote, Star, Pencil, Sparkles, CheckCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, StickyNote, Star, Pencil, UserPlus, CheckCheck } from "lucide-react";
 import { useStore } from "../../store.jsx";
 import { endOf, ACTIVE, absenceOn, canStylistComplete } from "../../lib/rules.js";
 import BreaksCard from "./BreaksCard.jsx";
@@ -49,7 +49,7 @@ export default function MySchedule() {
           <Avatar name={user.id} size="md" ring />
           <div className="flex-1">
             <div className="text-xs text-muted">My schedule</div>
-            <div className="text-lg font-semibold">{user.id}</div>
+            <div className="text-lg font-medium">{user.id}</div>
           </div>
           <TimeFormatToggle />
           <Button variant="soft" icon={LogOut} onClick={api.logout} className="!px-3">Sign out</Button>
@@ -60,8 +60,8 @@ export default function MySchedule() {
           <button aria-label="Next week" onClick={() => setWeek(addDays(week, 7))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
         </div>
         {rated.length > 0 && (
-          <div className="mt-3 flex items-center gap-1.5 text-xs text-neutral">
-            <Star size={13} className="fill-warning-solid text-warning-solid" />
+          <div className="mt-3 flex items-center gap-2 text-xs text-neutral">
+            <Star size={14} className="fill-warning-solid text-warning-solid" />
             Your rating {(rated.reduce((t, x) => t + x.rating.stars, 0) / rated.length).toFixed(1)} from {rated.length} (internal only)
           </div>
         )}
@@ -78,7 +78,7 @@ export default function MySchedule() {
           return (
             <section key={d} className="card p-3">
               <div className="mb-2 flex items-center justify-between px-1">
-                <span className="text-sm font-semibold">{fmtDate(d)}{d === now.date ? " · today" : ""}</span>
+                <span className="text-sm font-medium">{fmtDate(d)}{d === now.date ? " · today" : ""}</span>
                 <span className="text-xs text-muted">{absent ? `Absent (${absent.reason})` : shift ? `${branchName} ${t(shift.start)}–${t(shift.end)}` : ""}</span>
               </div>
               {list.map((x) => {
@@ -88,10 +88,10 @@ export default function MySchedule() {
                 return (
                   <div key={x.id} className="mb-2 rounded-2xl bg-panel p-3">
                     <div className="flex items-start gap-3">
-                      <div className="w-16 text-xs font-semibold">{t(x.start)}<div className="font-normal text-muted">{t(endOf(db, x))}</div></div>
+                      <div className="w-16 text-xs font-medium">{t(x.start)}<div className="font-normal text-muted">{t(endOf(db, x))}</div></div>
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-medium">{c.name}</div>
-                        <div className="text-[11px] text-muted">{svc.name} · {br.name}</div>
+                        <div className="text-xs text-muted">{svc.name} · {br.name}</div>
                       </div>
                       <StatePill state={x.state} />
                     </div>
@@ -100,13 +100,13 @@ export default function MySchedule() {
                         <div className="scroll-thin max-h-56 space-y-2 overflow-y-auto pr-1" role="group" aria-label="Hairstyle templates">
                           {HAIRSTYLE_GROUPS.map((g) => (
                             <div key={g.category}>
-                              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{g.category}</div>
-                              <div className="flex flex-wrap gap-1.5">
+                              <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">{g.category}</div>
+                              <div className="flex flex-wrap gap-2">
                                 {g.items.map((tp) => {
                                   const on = hasTemplate(draft, tp);
                                   return (
                                     <button key={tp.id} type="button" aria-pressed={on} onClick={() => setDraft(toggleTemplate(draft, tp))}
-                                      className={`focus-ring rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${on ? "border-ink bg-accent text-white" : "border-line bg-white hover:bg-panel"}`}>
+                                      className={`focus-ring rounded-lg border px-3 py-1 text-xs font-medium transition ${on ? "border-ink bg-accent text-white" : "border-line bg-white hover:bg-panel"}`}>
                                       {tp.label}
                                     </button>
                                   );
@@ -122,10 +122,10 @@ export default function MySchedule() {
                         </div>
                       </div>
                     ) : (
-                      <button onClick={() => { setEditing(c.id); setDraft(c.note?.text ?? ""); }} className="mt-2 flex w-full items-start gap-2 rounded-xl bg-white px-2.5 py-2 text-left text-xs">
-                        {c.note ? <StickyNote size={13} className="mt-0.5 shrink-0 text-muted" /> : <Sparkles size={13} className="mt-0.5 shrink-0 text-danger" />}
+                      <button onClick={() => { setEditing(c.id); setDraft(c.note?.text ?? ""); }} className="mt-2 flex w-full items-start gap-2 rounded-xl bg-white px-3 py-2 text-left text-xs">
+                        {c.note ? <StickyNote size={14} className="mt-0.5 shrink-0 text-muted" /> : <UserPlus size={14} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />}
                         <span className="flex-1">{c.note ? c.note.text : <span className="font-medium text-danger">New client — add a style note</span>}</span>
-                        <Pencil size={12} className="mt-0.5 text-muted" />
+                        <Pencil size={14} className="mt-0.5 text-muted" />
                       </button>
                     )}
                     {canStylistComplete(x, user.id).ok && (
@@ -142,7 +142,7 @@ export default function MySchedule() {
           );
         })}
       </div>
-      <p className="px-5 pt-4 text-center text-[11px] text-muted">Phone numbers are never shown here. Prototype — fictional data.</p>
+      <p className="px-5 pt-4 text-center text-xs text-muted">Phone numbers are never shown here. Prototype — fictional data.</p>
     </div>
   );
 }

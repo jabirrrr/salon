@@ -41,12 +41,12 @@
   --color-progress: #6d28d9; --color-progress-solid: #8b5cf6; --color-progress-soft: #ede9fe;
   --color-neutral: #475569;  --color-neutral-solid: #64748b;  --color-neutral-soft: #eceef6;
 
-  /* Radii: badges 8, buttons/inputs 12, dropdowns 14, cards and modals 24 */
+  /* Radii nest: card 24 > panel 16 > box 12 > control 10 > badge 8. Buttons, tabs and search stay pills. */
   --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
-  --radius-2xl: 18px;
-  --radius-3xl: 24px;
+  --radius-lg: 10px;  /* controls */
+  --radius-xl: 12px;  /* boxes inside panels */
+  --radius-2xl: 16px; /* panels inside cards */
+  --radius-3xl: 24px; /* cards and modals */
   --radius-card: 24px;
   --radius-modal: 24px;
 
@@ -70,9 +70,9 @@ h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.01em; }
 /* Type scale (tokens from the design system) */
 .t-page { font-family: var(--font-heading); font-size: 24px; line-height: 32px; font-weight: 600; }
 @media (min-width: 768px) { .t-page { font-size: 30px; line-height: 38px; } }
-.t-section { font-family: var(--font-heading); font-size: 24px; line-height: 32px; font-weight: 600; }
-.t-sub { font-family: var(--font-heading); font-size: 20px; line-height: 28px; font-weight: 600; }
-.t-card { font-family: var(--font-heading); font-size: 18px; line-height: 26px; font-weight: 600; }
+.t-section { font-family: var(--font-heading); font-size: 24px; line-height: 32px; font-weight: 500; }
+.t-sub { font-family: var(--font-heading); font-size: 20px; line-height: 28px; font-weight: 500; }
+.t-card { font-family: var(--font-heading); font-size: 18px; line-height: 26px; font-weight: 500; }
 .t-comp { font-size: 16px; line-height: 24px; font-weight: 500; }
 .t-kpi { font-family: var(--font-heading); font-size: 28px; line-height: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (min-width: 1024px) { .t-kpi { font-size: 32px; } }

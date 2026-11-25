@@ -20,14 +20,14 @@ export default function Hours() {
     <Shell title="Hours & closures" subtitle={`${br.name} · opening hours, shifts, closures and absences`}>
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card card-pad">
-          <h2 className="mb-3 flex items-center gap-2 font-semibold"><Store size={17} /> Branch hours</h2>
-          <div className="grid grid-cols-7 gap-1.5 text-center">
+          <h2 className="mb-3 flex items-center gap-2 text-base font-medium"><Store size={16} /> Branch hours</h2>
+          <div className="grid grid-cols-7 gap-2 text-center">
             {[1, 2, 3, 4, 5, 6, 7].map((d) => {
               const h = br.hours[d];
               return (
-                <div key={d} className={`rounded-2xl px-1 py-2.5 ${h ? "bg-panel" : "bg-[repeating-linear-gradient(135deg,#f3e6cf_0,#f3e6cf_6px,#fbf1e1_6px,#fbf1e1_12px)]"}`}>
-                  <div className="text-xs font-semibold">{dayName(d)}</div>
-                  <div className="mt-1 text-[11px] leading-tight text-muted">{h ? <>{t(h.open)}<br />{t(h.close)}</> : "Closed"}</div>
+                <div key={d} className={`rounded-2xl px-1 py-3 ${h ? "bg-panel" : "bg-[repeating-linear-gradient(135deg,#eceef6_0,#eceef6_6px,#f3f4fc_6px,#f3f4fc_12px)]"}`}>
+                  <div className="text-xs font-medium">{dayName(d)}</div>
+                  <div className="mt-1 text-xs leading-tight text-muted">{h ? <>{t(h.open)}<br />{t(h.close)}</> : "Closed"}</div>
                 </div>
               );
             })}
@@ -35,18 +35,18 @@ export default function Hours() {
         </section>
 
         <section className="card card-pad">
-          <h2 className="mb-3 flex items-center gap-2 font-semibold"><Clock3 size={17} /> Stylist shifts at {br.name}</h2>
+          <h2 className="mb-3 flex items-center gap-2 text-base font-medium"><Clock3 size={16} /> Stylist shifts at {br.name}</h2>
           <div className="space-y-2">
             {stylists.map((st) => {
               const sh = db.shifts.filter((s) => s.stylist === st && s.branch === branchId);
               return (
                 <div key={st} className="flex items-center gap-3 rounded-2xl bg-panel px-3 py-2">
                   <Avatar name={st} size="sm" />
-                  <span className="w-10 text-sm font-semibold">{st}</span>
+                  <span className="w-10 text-sm font-medium">{st}</span>
                   <div className="flex flex-1 flex-wrap gap-1">
                     {[1, 2, 3, 4, 5, 6, 7].map((d) => {
                       const s = sh.find((x) => x.day === d);
-                      return <span key={d} title={s ? `${t(s.start)}–${t(s.end)}` : "Not here"} className={`grid h-7 w-7 place-items-center rounded-full text-[11px] ${s ? "bg-accent text-white" : "bg-white text-muted"}`}>{dayName(d)[0]}</span>;
+                      return <span key={d} title={s ? `${t(s.start)}–${t(s.end)}` : "Not here"} className={`grid h-7 w-7 place-items-center rounded-full text-xs ${s ? "bg-accent text-white" : "bg-white text-muted"}`}>{dayName(d)[0]}</span>;
                     })}
                   </div>
                   <span className="text-xs text-muted">{sh[0] ? `${t(sh[0].start)}–${t(sh[0].end)}` : ""}</span>
@@ -59,14 +59,14 @@ export default function Hours() {
 
         <section className="card card-pad">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-semibold"><CalendarOff size={17} /> Closures</h2>
+            <h2 className="flex items-center gap-2 text-base font-medium"><CalendarOff size={16} /> Closures</h2>
             <Button variant="soft" icon={Plus} onClick={() => setModal("closure")}>Add closure</Button>
           </div>
           {closures.map((c) => (
             <div key={c.id} className="mb-2 flex items-center gap-3 rounded-2xl bg-panel px-4 py-3">
               <span className="pill pill-needs !pr-3">{c.label}</span>
               <span className="text-sm">{fmtDate(c.from)}{c.to !== c.from ? ` – ${fmtDate(c.to)}` : ""}</span>
-              <button onClick={async () => { const r = await api.removeClosure(c.id); api.notify(r.ok ? "Closure removed" : r.message, r.ok ? "ok" : "error"); }} className="ml-auto grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger" aria-label="Remove closure"><Trash2 size={15} /></button>
+              <button onClick={async () => { const r = await api.removeClosure(c.id); api.notify(r.ok ? "Closure removed" : r.message, r.ok ? "ok" : "error"); }} className="ml-auto grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger" aria-label="Remove closure"><Trash2 size={16} /></button>
             </div>
           ))}
           {!closures.length && <p className="text-sm text-muted">No closures.</p>}
@@ -75,7 +75,7 @@ export default function Hours() {
 
         <section className="card card-pad">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-semibold"><UserMinus size={17} /> Absences</h2>
+            <h2 className="flex items-center gap-2 text-base font-medium"><UserMinus size={16} /> Absences</h2>
             <Button variant="soft" icon={Plus} onClick={() => setModal("absence")}>Add absence</Button>
           </div>
           {absences.map((a) => (
@@ -84,7 +84,7 @@ export default function Hours() {
               <span className="text-sm font-medium">{a.stylist}</span>
               <span className="text-sm">{fmtDate(a.date)}</span>
               <span className="text-xs text-muted">{a.reason}</span>
-              <button onClick={async () => { const r = await api.removeAbsence(a.id); api.notify(r.ok ? "Absence removed" : r.message, r.ok ? "ok" : "error"); }} className="ml-auto grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger" aria-label="Remove absence"><Trash2 size={15} /></button>
+              <button onClick={async () => { const r = await api.removeAbsence(a.id); api.notify(r.ok ? "Absence removed" : r.message, r.ok ? "ok" : "error"); }} className="ml-auto grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger" aria-label="Remove absence"><Trash2 size={16} /></button>
             </div>
           ))}
           {!absences.length && <p className="text-sm text-muted">No absences.</p>}
@@ -147,7 +147,7 @@ function AbsenceModal({ stylists, onClose, today }) {
         <Field label="Date"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /></Field>
         <Field label="Reason (required)"><input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="e.g. sick" className={inputCls} /></Field>
         {elsewhere.length > 0 && (
-          <div role="status" className="rounded-2xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
+          <div role="status" className="rounded-2xl bg-warning-soft px-4 py-3 text-sm text-warning">
             <div className="font-medium">{f.stylist} also works at {elsewhere.map((e) => e.b.name).join(" and ")} that day.</div>
             {elsewhere.map((e) => (
               <div key={e.b.id} className="mt-1 text-xs">

@@ -29,16 +29,14 @@ export default function Stylists() {
 
   return (
     <Shell title="Stylists" subtitle="Who works where, and their bookings at your branches">
-      <div className="flex flex-wrap items-end gap-3">
-        <Tabs value={tab} onChange={setTab} tabs={[{ value: "today", label: `On shift today · ${db.branches.find((b) => b.id === branchId)?.name ?? "your branch"}`, dot: true }, { value: "all", label: "All stylists" }]} />
-        <label className="relative mb-2 ml-auto">
-          <Search size={15} className="absolute left-3 top-2.5 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for stylist" className="focus-ring w-48 rounded-lg bg-white py-2 pl-9 pr-3 text-sm border border-line outline-none" />
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <Tabs value={tab} onChange={setTab} tabs={[{ value: "today", label: `On shift today · ${db.branches.find((b) => b.id === branchId)?.name ?? "your branch"}` }, { value: "all", label: "All stylists" }]} />
+        <span className="text-sm text-muted" aria-live="polite"><span className="font-medium text-ink">{stylists.length}</span> stylist{stylists.length === 1 ? "" : "s"}</span>
+        <label className="relative w-full sm:ml-auto sm:w-56">
+          <span className="sr-only">Search stylists</span>
+          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search stylists" className="focus-ring h-10 w-full rounded-full border border-line bg-white pl-9 pr-4 text-sm outline-none" />
         </label>
-      </div>
-      <div className="mb-5 flex items-center gap-3 rounded-b-[1.5rem] rounded-tr-[1.5rem] bg-panel py-2">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent">{stylists.length}</span>
-        <span className="text-sm text-muted">stylists</span>
       </div>
 
       {!stylists.length && <Empty title="No stylists match.">Try “All stylists”.</Empty>}
@@ -61,7 +59,7 @@ export default function Stylists() {
             <article key={s.id} className="rise card relative p-5">
               <div className="notch">
                 <button onClick={() => setBooking({ stylist: s.id, branch: s.branches.includes(branchId) ? branchId : s.branches.find((b) => mine.includes(b)) })} aria-label={`Book with ${s.id}`} title={`Book with ${s.id}`} className="focus-ring hover:text-accent">
-                  <CalendarPlus size={15} />
+                  <CalendarPlus size={16} />
                 </button>
               </div>
               <div className="flex gap-4">
@@ -70,11 +68,11 @@ export default function Stylists() {
                   {upcoming.length > 0 && <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-danger-solid ring-2 ring-white" title="Has upcoming bookings" />}
                 </div>
                 <div className="min-w-0 flex-1 pr-6">
-                  <div className="text-lg font-semibold leading-tight">{s.id}</div>
+                  <div className="text-lg font-medium leading-tight">{s.id}</div>
                   <div className="text-sm text-muted">{absent ? `Absent today (${absent.reason})` : s.label}</div>
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                     {s.branches.filter((b) => mine.includes(b)).map((b) => (
-                      <span key={b} className="flex items-center gap-1.5 text-xs">
+                      <span key={b} className="flex items-center gap-2 text-xs">
                         <span className={`h-2 w-2 rounded-full ${DOT[b]}`} /> {db.branches.find((x) => x.id === b)?.name ?? b}
                       </span>
                     ))}
@@ -86,7 +84,7 @@ export default function Stylists() {
                 {breaksToday.length > 0 && (
                   <div>
                     <Stat label="Break today" value={breaksToday.map((b) => `${t(b.start)}–${t(breakEnd(b))}`).join(", ")} />
-                    {overBreaks && <span className="mt-1 inline-block rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger">Over 90 min</span>}
+                    {overBreaks && <span className="mt-1 inline-block rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">Over 90 min</span>}
                   </div>
                 )}
                 <Stat label="This week" value={`${thisWeek.filter((x) => ACTIVE.includes(x.state)).length} active · ${thisWeek.length} total`} />

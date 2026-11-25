@@ -45,30 +45,30 @@ export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Book
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Legend">
           {series.map((s) => (
-            <li key={s.key} className="flex items-center gap-1.5">
+            <li key={s.key} className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
               {s.label}
             </li>
           ))}
         </ul>
-        <button onClick={() => setTable(!table)} className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs hover:bg-panel">
-          {table ? <><BarChart3 size={13} /> Show as chart</> : <><Table2 size={13} /> Show as table</>}
+        <button onClick={() => setTable(!table)} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs hover:bg-panel">
+          {table ? <><BarChart3 size={14} /> Show as chart</> : <><Table2 size={14} /> Show as table</>}
         </button>
       </div>
 
       {table ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead><tr className="text-muted"><th className="py-1.5 pr-2 font-medium">Day</th>{series.map((s) => <th key={s.key} className="px-2 py-1.5 text-right font-medium">{s.label}</th>)}<th className="py-1.5 pl-2 text-right font-medium">Total</th></tr></thead>
+            <thead><tr className="text-muted"><th className="py-2 pr-2 font-medium">Day</th>{series.map((s) => <th key={s.key} className="px-2 py-2 text-right font-medium">{s.label}</th>)}<th className="py-2 pl-2 text-right font-medium">Total</th></tr></thead>
             <tbody>
               {days.map((d) => (
                 <tr key={d.date} className="border-t border-line">
-                  <td className="py-1.5 pr-2">{fmtDate(d.date)}</td>
-                  {series.map((s) => <td key={s.key} className="px-2 py-1.5 text-right">{d[s.key] ?? 0}</td>)}
-                  <td className="py-1.5 pl-2 text-right font-semibold">{total(d)}</td>
+                  <td className="py-2 pr-2">{fmtDate(d.date)}</td>
+                  {series.map((s) => <td key={s.key} className="px-2 py-2 text-right">{d[s.key] ?? 0}</td>)}
+                  <td className="py-2 pl-2 text-right font-medium">{total(d)}</td>
                 </tr>
               ))}
             </tbody>
@@ -117,11 +117,11 @@ export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Book
             {hover != null && <rect x={PAD.l + colW * hover + 2} y={PAD.t} width={colW - 4} height={plotH} fill={INK} opacity="0.04" pointerEvents="none" rx="8" />}
           </svg>
           {hover != null && (
-            <div role="status" className="pointer-events-none absolute top-0 z-10 w-44 rounded-xl border border-line bg-surface p-2.5 text-xs shadow-[0_8px_24px_-8px_rgb(22_22_46/.2)]"
+            <div role="status" className="pointer-events-none absolute top-0 z-10 w-44 rounded-xl border border-line bg-surface p-3 text-xs shadow-[0_8px_24px_-8px_rgb(22_22_46/.2)]"
               style={{ left: `clamp(0px, calc(${((PAD.l + colW * hover + colW / 2) / W) * 100}% - 5.5rem), calc(100% - 11rem))` }}>
-              <div className="mb-1 font-semibold">{fmtDate(days[hover].date)} · {total(days[hover])} bookings</div>
+              <div className="mb-1 font-medium">{fmtDate(days[hover].date)} · {total(days[hover])} bookings</div>
               {series.map((s) => (
-                <div key={s.key} className="flex items-center gap-1.5">
+                <div key={s.key} className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
                   <span className="text-muted">{s.label}</span>
                   <span className="ml-auto font-medium">{days[hover][s.key] ?? 0}</span>

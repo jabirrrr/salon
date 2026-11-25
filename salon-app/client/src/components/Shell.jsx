@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, Sparkles, FlaskConical, MoreHorizontal,
+  LayoutDashboard, CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, Armchair, FlaskConical, MoreHorizontal,
   PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { useStore } from "../store.jsx";
@@ -25,9 +25,9 @@ export const NAV = [
 
 function Logo({ withName = false, dark = false }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5" title="Salon Desk">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[14px] bg-accent-secondary text-white"><Sparkles size={18} aria-hidden="true" /></span>
-      {withName && <span className={`truncate font-[var(--font-heading)] text-[15px] font-semibold ${dark ? "text-white" : "text-ink"}`} style={{ fontFamily: "var(--font-heading)" }}>Salon Desk</span>}
+    <div className="flex min-w-0 items-center gap-3" title="Salon Desk">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-secondary text-white"><Armchair size={18} strokeWidth={1.75} aria-hidden="true" /></span>
+      {withName && <span className={`truncate font-[var(--font-heading)] text-[15px] font-medium ${dark ? "text-white" : "text-ink"}`} style={{ fontFamily: "var(--font-heading)" }}>Salon Desk</span>}
     </div>
   );
 }
@@ -105,8 +105,8 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
                   {!collapsed && <span className="truncate">{n.label}</span>}
                   {n.badge && naCount > 0 && (
                     collapsed
-                      ? <span className="absolute right-3 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-danger-solid px-1 text-[10px] font-semibold text-white">{naCount}</span>
-                      : <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger-solid px-1.5 text-[11px] font-semibold text-white" aria-label={`${naCount} need action`}>{naCount}</span>
+                      ? <span className="absolute right-3 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-danger-solid px-1 text-xs font-medium text-white">{naCount}</span>
+                      : <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger-solid px-2 text-xs font-medium text-white" aria-label={`${naCount} need action`}>{naCount}</span>
                   )}
                 </>
               )}
@@ -125,7 +125,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setMenu((m) => !m)}
-              className={`focus-ring flex w-full items-center gap-3 rounded-full py-1.5 text-left transition-colors hover:bg-sidebar-hover ${collapsed ? "justify-center" : "px-2"}`}
+              className={`focus-ring flex w-full items-center gap-3 rounded-full py-2 text-left transition-colors hover:bg-sidebar-hover ${collapsed ? "justify-center" : "px-2"}`}
               aria-label="Account menu"
               aria-expanded={menu}
             >
@@ -139,8 +139,8 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
             </button>
             {menu && (
               <div role="menu" className="rise absolute bottom-0 left-full z-40 ml-2 w-60 rounded-xl border border-line bg-surface p-2 text-ink shadow-[0_12px_32px_-8px_rgb(22_22_46/.3)]">
-                <div className="px-2 py-1.5">
-                  <div className="text-sm font-semibold">{user.id}</div>
+                <div className="px-2 py-2">
+                  <div className="text-sm font-medium">{user.id}</div>
                   <div className="label">{user.label} · {org.name}</div>
                 </div>
                 <div className="my-1 border-t border-line" />
@@ -158,7 +158,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
         {/* Top bar, 64px: where you are working (branch), how times show, and the demo clock */}
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 bg-canvas/90 px-4 backdrop-blur md:px-6 lg:px-8">
           <div className="md:hidden"><Logo /></div>
-          <span className="hidden h-9 min-w-0 items-center gap-1.5 truncate rounded-full bg-white/70 px-3 text-xs text-muted lg:inline-flex" title="The prototype uses a fixed clock (PRD §31.4)">
+          <span className="hidden h-9 min-w-0 items-center gap-2 truncate rounded-full bg-white/70 px-3 text-xs text-muted lg:inline-flex" title="The prototype uses a fixed clock (PRD §31.4)">
             <FlaskConical size={14} className="shrink-0" aria-hidden="true" /> Prototype · fictional data · {fmtDate(now.date)}, {t(now.time)}
           </span>
           <div className="ml-auto flex min-w-0 items-center gap-2">
@@ -186,9 +186,9 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
       </div>
 
       {/* Bottom bar (phone) */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around gap-1 border-t border-line bg-surface px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden" aria-label="Main">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around gap-1 border-t border-line bg-surface px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden" aria-label="Main">
         {(items.length > 5 ? items.slice(0, 4) : items).map((n) => (
-          <NavLink key={n.to} to={n.to} className={({ isActive }) => `focus-ring relative flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium ${isActive ? "text-accent" : "text-muted"}`}>
+          <NavLink key={n.to} to={n.to} className={({ isActive }) => `focus-ring relative flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium ${isActive ? "text-accent" : "text-muted"}`}>
             {({ isActive }) => (
               <>
                 <span className={`grid h-7 w-12 place-items-center rounded-full ${isActive ? "bg-accent-soft" : ""}`}><n.icon size={20} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -199,7 +199,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
           </NavLink>
         ))}
         {items.length > 5 && (
-          <button onClick={() => setMore((m) => !m)} className={`focus-ring flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium ${more ? "text-accent" : "text-muted"}`} aria-expanded={more}>
+          <button onClick={() => setMore((m) => !m)} className={`focus-ring flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium ${more ? "text-accent" : "text-muted"}`} aria-expanded={more}>
             <span className={`grid h-7 w-12 place-items-center rounded-full ${more ? "bg-accent-soft" : ""}`}><MoreHorizontal size={20} aria-hidden="true" /></span>
             More
           </button>

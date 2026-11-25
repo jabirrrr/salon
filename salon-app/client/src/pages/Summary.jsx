@@ -40,41 +40,41 @@ export default function Summary() {
           return (
             <section key={b.id} className="rise card card-pad">
               <div className="flex items-baseline justify-between">
-                <h2 className="text-lg font-semibold">{b.name}</h2>
+                <h2 className="text-lg text-base font-medium">{b.name}</h2>
                 <span className="text-sm text-muted">{s.total} booking{s.total === 1 ? "" : "s"}</span>
               </div>
-              <div className="mt-4 space-y-1.5">
+              <div className="mt-4 space-y-2">
                 {parts.map(([tone, label, n, match]) => (
                   <button
                     key={label}
                     disabled={!n}
                     onClick={() => setList({ title: `${b.name} · ${label}`, rows: db.appointments.filter((x) => x.branch === b.id && x.date >= week && x.date <= addDays(week, 6) && match(x)) })}
                     title={n ? "Show these bookings" : "None this week"}
-                    className={`pill pill-${tone} focus-ring w-full justify-between !py-2 !pl-4 transition enabled:hover:brightness-95 disabled:cursor-default disabled:opacity-60`}
+                    className={`pill pill-${tone} focus-ring w-full justify-between !py-2 !pl-4 transition enabled:hover:opacity-90 disabled:cursor-default disabled:opacity-60`}
                   >
                     {label}
-                    <span className="flex items-center gap-1">{n > 0 && <ChevronRight size={13} className="opacity-60" />}<span className="pill-badge">{n}</span></span>
+                    <span className="flex items-center gap-1">{n > 0 && <ChevronRight size={14} className="opacity-60" />}<span className="pill-badge">{n}</span></span>
                   </button>
                 ))}
               </div>
               <div className="mt-5">
-                <div className="label mb-1.5">By source</div>
+                <div className="label mb-2">By source</div>
                 <div className="flex h-3 overflow-hidden rounded-full bg-panel">
                   <div className="bg-[#1d5fd6]" style={{ width: `${s.total ? (s.desk / s.total) * 100 : 0}%` }} />
                   <div className="bg-[#7fb0ff]" style={{ width: `${s.total ? (s.whatsapp / s.total) * 100 : 0}%` }} />
                 </div>
-                <div className="mt-1.5 flex justify-between text-xs">
+                <div className="mt-2 flex justify-between text-xs">
                   <span>Desk {s.desk}</span><span>WhatsApp {s.whatsapp}</span>
                 </div>
               </div>
               <div className="mt-5 grid grid-cols-2 gap-3 rounded-2xl bg-panel p-3">
                 <div>
                   <div className="label">Booked value (not collected)</div>
-                  <div className="font-semibold">{rupees(s.bookedValue)}</div>
+                  <div className="font-medium">{rupees(s.bookedValue)}</div>
                 </div>
                 <div>
                   <div className="label">Rating (internal)</div>
-                  <div className="flex items-center gap-1 font-semibold">{s.ratingAvg ? <><Star size={14} className="fill-warning-solid text-warning-solid" />{s.ratingAvg.toFixed(1)} <span className="text-xs font-normal text-muted">from {s.ratingCount}</span></> : <span className="text-sm font-normal text-muted">None</span>}</div>
+                  <div className="flex items-center gap-1 font-medium">{s.ratingAvg ? <><Star size={14} className="fill-warning-solid text-warning-solid" />{s.ratingAvg.toFixed(1)} <span className="text-xs font-normal text-muted">from {s.ratingCount}</span></> : <span className="text-sm font-normal text-muted">None</span>}</div>
                 </div>
               </div>
             </section>
@@ -91,14 +91,14 @@ export default function Summary() {
             {list.rows.map((x) => {
               const c = db.customers.find((k) => k.id === x.customer);
               return (
-                <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-2.5 text-left hover:bg-panel">
+                <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-3 text-left hover:bg-panel">
                   <Avatar name={c.name} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium">{c.name} <span className="font-mono text-[11px] text-muted">{x.id}</span></div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-muted">{fmtDate(x.date)} · {t(x.start)} · {x.stylist} <SourceTag source={x.source} /></div>
+                    <div className="text-sm font-medium">{c.name} <span className="font-mono text-xs text-muted">{x.id}</span></div>
+                    <div className="flex items-center gap-2 text-xs text-muted">{fmtDate(x.date)} · {t(x.start)} · {x.stylist} <SourceTag source={x.source} /></div>
                   </div>
                   <StatePill state={x.state} />
-                  <ChevronRight size={15} className="text-muted" />
+                  <ChevronRight size={16} className="text-muted" />
                 </button>
               );
             })}

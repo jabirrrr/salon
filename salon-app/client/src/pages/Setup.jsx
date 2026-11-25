@@ -26,23 +26,23 @@ export default function Setup() {
 
   return (
     <Shell title="Staff & services" subtitle={isOwner ? org.name : `${myBranches.map((b) => b.name).join(", ")} branch · only the owner can change staff and services`} showBranch={false}>
-      <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+      <div className="grid gap-5 lg:grid-cols-2">
         <section className="card card-pad">
-          <h2 className="mb-3 flex items-center gap-2 font-semibold"><Users size={17} /> Staff ({staff.length})</h2>
+          <h2 className="mb-3 flex items-center gap-2 text-base font-medium"><Users size={16} /> Staff ({staff.length})</h2>
           <div className="space-y-2">
             {staff.map((u) => {
               const off = u.active === false;
               return (
-                <div key={u.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-2.5 ${off ? "bg-panel" : "bg-panel"}`}>
+                <div key={u.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-3 ${off ? "bg-panel" : "bg-panel"}`}>
                   <span className={off ? "opacity-50" : ""}><Avatar name={u.id} size="sm" /></span>
                   <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
-                    <div className="text-sm font-semibold">{u.id}</div>
+                    <div className="text-sm font-medium">{u.id}</div>
                     <div className="label">{u.label}</div>
                   </div>
                   {off ? (
-                    <span className="rounded-full bg-neutral-soft px-2.5 py-1 text-xs text-neutral">Switched off</span>
+                    <span className="rounded-full bg-neutral-soft px-3 py-1 text-xs text-neutral">Switched off</span>
                   ) : (
-                    <span className={`rounded-full px-2.5 py-1 text-xs ${u.branches !== "all" && !u.branches.length ? "bg-danger-soft text-danger" : "bg-white"}`}>{branchNames(u)}</span>
+                    <span className={`rounded-full px-3 py-1 text-xs ${u.branches !== "all" && !u.branches.length ? "bg-danger-soft text-danger" : "bg-white"}`}>{branchNames(u)}</span>
                   )}
                   {isOwner && u.role !== "owner" && (
                     <Button variant="soft" icon={Pencil} size="sm" onClick={() => setEditStaff(u)} aria-label={`Edit ${u.id}`}>Edit</Button>
@@ -59,7 +59,7 @@ export default function Setup() {
 
         <section className="card card-pad">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 font-semibold"><Scissors size={17} /> Services</h2>
+            <h2 className="flex items-center gap-2 text-base font-medium"><Scissors size={16} /> Services</h2>
             {isOwner && <Button variant="primary" icon={Plus} size="sm" onClick={() => setEditService("new")}>Add service</Button>}
           </div>
           <div className="space-y-2">
@@ -99,9 +99,9 @@ function ServiceRow({ s, isOwner, onEdit }) {
     <div className={`rounded-2xl px-4 py-3 ${off ? "bg-panel" : "bg-panel"}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
-          <div className="flex items-center gap-2 text-sm font-semibold">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
             {s.name}
-            {off && <span className="rounded-full bg-neutral-soft px-2 py-0.5 text-[11px] font-medium text-neutral">Switched off</span>}
+            {off && <span className="whitespace-nowrap rounded-full bg-neutral-soft px-2 py-0.5 text-xs font-medium text-neutral">Switched off</span>}
           </div>
           <div className="label">
             {s.minutes} min{s.buffer ? ` + ${s.buffer} min buffer` : ""} · {s.price == null ? "price hidden" : rupees(s.price)}
@@ -115,7 +115,7 @@ function ServiceRow({ s, isOwner, onEdit }) {
         </label>
       </div>
       {isOwner && (
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           {off ? (
             <Button variant="secondary" icon={Power} size="sm" loading={busy} onClick={() => setOffered(true)} aria-label={`Switch ${s.name} back on`}>Switch back on</Button>
           ) : (
@@ -129,7 +129,7 @@ function ServiceRow({ s, isOwner, onEdit }) {
 }
 
 function FieldError({ text }) {
-  return text ? <span className="mt-1 block text-[11px] text-danger">{text}</span> : null;
+  return text ? <span className="mt-1 block text-xs text-danger">{text}</span> : null;
 }
 
 function ServiceModal({ service, services, onClose }) {
@@ -250,7 +250,7 @@ function StaffModal({ person, onClose }) {
   if (done) {
     return (
       <Modal title={`${person.id}`} onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
-        <p role="status" className="rounded-2xl bg-success-soft px-3.5 py-3 text-sm text-success">{done}</p>
+        <p role="status" className="rounded-2xl bg-success-soft px-4 py-3 text-sm text-success">{done}</p>
       </Modal>
     );
   }
@@ -262,7 +262,7 @@ function StaffModal({ person, onClose }) {
           <Button variant="soft" onClick={() => { setResult(null); setConfirmOff(false); }}>Keep {person.id} on</Button>
           <Button variant="danger" icon={Power} onClick={() => setActive(false)} disabled={busy}>{busy ? "Switching off…" : "Switch off"}</Button>
         </>}>
-        <div className="flex gap-3 rounded-2xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
+        <div className="flex gap-3 rounded-2xl bg-warning-soft px-4 py-3 text-sm text-warning">
           <AlertTriangle size={18} className="mt-0.5 shrink-0" />
           <ul className="list-disc space-y-1 pl-4">
             <li>{person.id} can't sign in any more, from this moment.</li>
@@ -288,13 +288,13 @@ function StaffModal({ person, onClose }) {
         <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
       </>}>
       <fieldset>
-        <legend className="label mb-1.5 font-medium">Branches</legend>
+        <legend className="label mb-2 font-medium">Branches</legend>
         <div className="flex flex-wrap gap-2">
           {branches.map((b) => {
             const on = branchIds.includes(b.id);
             return (
               <button key={b.id} type="button" aria-pressed={on} onClick={() => toggleBranch(b.id)}
-                className={`focus-ring rounded-lg px-3 py-1.5 text-xs font-medium ring-1 transition ${on ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition ${on ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
                 {b.name}
               </button>
             );
@@ -304,9 +304,9 @@ function StaffModal({ person, onClose }) {
 
       {isStylist && (
         <fieldset className="mt-5">
-          <legend className="label mb-1.5 font-medium">Weekly shifts</legend>
+          <legend className="label mb-2 font-medium">Weekly shifts</legend>
           {rows.length > 0 && (
-            <div className="hidden grid-cols-[1fr_1.3fr_1fr_1fr_2.25rem] gap-2 px-1 pb-1 text-[11px] text-muted sm:grid" aria-hidden="true">
+            <div className="hidden grid-cols-[1fr_1.3fr_1fr_1fr_2.25rem] gap-2 px-1 pb-1 text-xs text-muted sm:grid" aria-hidden="true">
               <span>Day</span><span>Branch</span><span>Start</span><span>End</span><span />
             </div>
           )}
@@ -323,11 +323,11 @@ function StaffModal({ person, onClose }) {
                     <Select value={r.start} onChange={(v) => setRow(i, "start", v)} aria-label={`Shift ${i + 1} start`} options={times} />
                     <Select value={r.end} onChange={(v) => setRow(i, "end", v)} aria-label={`Shift ${i + 1} end`} options={times} />
                     <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} aria-label={`Remove shift ${i + 1} (${dayName(r.weekday)} ${branchName(r.branch)})`}
-                      className="focus-ring col-span-2 flex h-10 items-center justify-center gap-1.5 rounded-2xl text-xs text-muted hover:bg-danger-soft hover:text-danger sm:col-span-1 sm:w-9">
-                      <Trash2 size={15} /><span className="sm:hidden">Remove this shift</span>
+                      className="focus-ring col-span-2 flex h-10 items-center justify-center gap-2 rounded-2xl text-xs text-muted hover:bg-danger-soft hover:text-danger sm:col-span-1 sm:w-9">
+                      <Trash2 size={16} /><span className="sm:hidden">Remove this shift</span>
                     </button>
                   </div>
-                  {err && <p className="px-1 pt-1 text-[11px] text-danger">{err}</p>}
+                  {err && <p className="px-1 pt-1 text-xs text-danger">{err}</p>}
                 </li>
               );
             })}
