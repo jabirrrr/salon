@@ -35,11 +35,18 @@ export const MESSAGES = {
   LAST_ACTIVE_OWNER: "The salon needs at least one active owner.",
   UNKNOWN_BRANCH: "That branch doesn't exist in this salon.",
   SHIFT_OVERLAP: "Two shifts on the same day overlap.",
+  PASSWORD_CHANGE_REQUIRED: "Please choose your own password first.",
+  WRONG_PASSWORD: "Your current password is not correct.",
+  PASSWORD_TOO_WEAK: "Choose a password of at least 12 characters.",
+  SAME_PASSWORD: "Choose a password different from the temporary one.",
+  EMAIL_TAKEN: "That email is already used by another account.",
+  STAFF_NAME_TAKEN: "Someone already has this name. Choose another one.",
 };
 
 const STATUS = {
   VALIDATION_FAILED: 400, STAFF_CONFLICT: 409, CUSTOMER_CONFLICT: 409, INVALID_STATE_TRANSITION: 409, DUPLICATE_PHONE: 409,
   STAFF_ON_BREAK: 409, BREAK_OVERLAP: 409, PHOTO_CONSENT_REQUIRED: 403, SERVICE_NAME_TAKEN: 409, UNKNOWN_BRANCH: 400, SHIFT_OVERLAP: 400,
+  PASSWORD_CHANGE_REQUIRED: 403, WRONG_PASSWORD: 400, PASSWORD_TOO_WEAK: 400, SAME_PASSWORD: 400, EMAIL_TAKEN: 409, STAFF_NAME_TAKEN: 409,
 };
 export const fail = (name, details) => new ApiError(STATUS[name] ?? 422, name, MESSAGES[name] ?? name, details);
 export const forbidden = () => new ApiError(403, "403", "You don't have access to this.");

@@ -14,7 +14,7 @@ import { searchSlots } from "../services/slots.js";
 import { requestFeedback } from "../services/whatsapp-feedback.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
-import { createService, editService, editStaff, changesFor } from "../services/admin.js";
+import { createService, editService, editStaff, addStaff, changesFor } from "../services/admin.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -306,6 +306,7 @@ r.post("/absences/:id/withdraw", wrap(async (req, res) => {
 r.post("/services", wrap(async (req, res) => res.status(201).json(await createService(req.ctx, req, req.body))));
 r.put("/services/:id", wrap(async (req, res) => res.json(await editService(req.ctx, req, req.params.id, req.body))));
 r.put("/staff/:id", wrap(async (req, res) => res.json(await editStaff(req.ctx, req, req.params.id, req.body))));
+r.post("/staff", wrap(async (req, res) => res.status(201).json(await addStaff(req.ctx, req, req.body))));
 r.get("/changes", wrap(async (req, res) => res.json(await changesFor(req.ctx, req, req.query))));
 
 // Weekly summary from the database (PRD §14, §30.8). Owner: all; BM: own branches; others 403.

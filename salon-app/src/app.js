@@ -5,7 +5,7 @@ import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { config } from "./config.js";
 import { pool } from "./db/pool.js";
-import { ApiError, unauthenticated } from "./lib/errors.js";
+import { ApiError, fail, unauthenticated } from "./lib/errors.js";
 import { loadContext } from "./services/context.js";
 import authRoutes from "./routes/auth.js";
 import dataRoutes from "./routes/data.js";
@@ -60,6 +60,8 @@ export function createApp() {
   app.post("/api/auth/logout", clearSessionCookie);   // security review
   app.use("/api/auth", authRoutes);
   app.use("/api", (req, res, next) => (req.ctx ? next() : next(unauthenticated())));   // deny by default
+  // M10: a person with a temporary password can only choose their own one (auth routes above) — nothing else
+  app.use("/api", (req, res, next) => (req.ctx.mustChangePassword ? next(fail("PASSWORD_CHANGE_REQUIRED")) : next()));
   app.use("/api/customers", customerLookupLimit);   // 30 lookups / 10 min (security review)
   app.use("/api", dataRoutes);
   app.use("/api", (req, res, next) => next(new ApiError(404, "404", "Not found.")));

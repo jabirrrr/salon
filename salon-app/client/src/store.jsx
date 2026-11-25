@@ -38,6 +38,9 @@ function reducer(state, action) {
       const branchId = ids.includes(state.branchId) ? state.branchId : ids.includes("central") ? "central" : ids[0] ?? null;
       return { ...state, db: action.db, now: action.now, me: action.me ?? state.me, booting: false, branchId };
     }
+    case "mustChangePassword":
+      // M10: signed in with a temporary password. Nothing else loads until they choose their own (server says 403).
+      return { ...state, db: EMPTY_DB, me: action.me, booting: false, branchId: null };
     case "signedOut":
       clearPhotoCache();
       return { ...state, db: EMPTY_DB, me: null, branchId: null, booting: false, extraCustomers: [] };
@@ -135,6 +138,7 @@ export function StoreProvider({ children }) {
       const r = await request("GET", "/auth/me");
       if (!live) return;
       if (!r.ok) return dispatch({ type: "signedOut" });
+      if (r.data.must_change_password) return dispatch({ type: "mustChangePassword", me: r.data });
       const b = await loadAll(r.data);
       if (live && !b.ok && b.status !== 401) dispatch({ type: "signedOut" });
     })();
@@ -164,6 +168,18 @@ export function StoreProvider({ children }) {
     return {
       async login(email, password) {
         const r = await request("POST", "/auth/login", { email, password });
+        if (!r.ok) return r;
+        if (r.data.must_change_password) {
+          dispatch({ type: "mustChangePassword", me: r.data });
+          return { ok: true, role: ROLE_UI[r.data.role], mustChangePassword: true };
+        }
+        const b = await loadAll(r.data);
+        return b.ok ? { ok: true, role: ROLE_UI[r.data.role] } : b;
+      },
+      // M10: choose your own password (forced after the owner adds you; allowed any time)
+      async changePassword(currentPassword, newPassword) {
+        const r = await request("POST", "/auth/change-password", { current_password: currentPassword, new_password: newPassword });
+        if (r.status === 401) { dispatch({ type: "signedOut" }); return r; }
         if (!r.ok) return r;
         const b = await loadAll(r.data);
         return b.ok ? { ok: true, role: ROLE_UI[r.data.role] } : b;
@@ -312,6 +328,10 @@ export function StoreProvider({ children }) {
       async updateStaff(id, body) {
         return change("PUT", `/staff/${encodeURIComponent(id)}`, body);
       },
+      // STF-2: returns { id, name, temporary_password } once; the screen shows it to the owner, never stores it
+      async addStaff(body) {
+        return change("POST", "/staff", body);
+      },
       async weeklySummary(weekStart) {
         return request("GET", `/summary/weekly?week_start=${encodeURIComponent(weekStart)}`);
       },
@@ -325,6 +345,7 @@ export function StoreProvider({ children }) {
     user,
     org,
     api,
+    mustChangePassword: !!me?.must_change_password,
     now: state.now,
     t: (hhmm) => fmtT(hhmm, state.timeFmt), // a time in the chosen format
     tBoth: (hhmm) => fmtBoth(hhmm, state.timeFmt), // both formats, for time pickers

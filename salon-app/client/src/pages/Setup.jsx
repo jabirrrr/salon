@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Shell from "../components/Shell.jsx";
-import { Users, Scissors, MessageCircle, Plus, Pencil, Trash2, Power, AlertTriangle } from "lucide-react";
+import { Users, Scissors, MessageCircle, Plus, Pencil, Trash2, Power, AlertTriangle, UserPlus, Copy, KeyRound } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { rupees, dayName, stamp } from "../lib/time.js";
 import { Avatar, Button, Field, Modal, ErrorNote, inputCls } from "../components/ui.jsx";
@@ -22,13 +22,17 @@ export default function Setup() {
   const services = db.services.filter((s) => s.org === user.org);
   const [editService, setEditService] = useState(null); // null | "new" | service
   const [editStaff, setEditStaff] = useState(null);
+  const [addPerson, setAddPerson] = useState(false);
   const branchNames = (u) => (u.branches === "all" ? "All branches" : u.branches.length ? u.branches.map((b) => db.branches.find((x) => x.id === b)?.name).filter(Boolean).join(", ") || "Another branch" : "No branch");
 
   return (
     <Shell title="Staff & services" subtitle={isOwner ? org.name : `${myBranches.map((b) => b.name).join(", ")} branch · only the owner can change staff and services`} showBranch={false}>
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card card-pad">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-medium"><Users size={16} /> Staff ({staff.length})</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-medium"><Users size={16} /> Staff ({staff.length})</h2>
+            {isOwner && <Button variant="primary" icon={UserPlus} size="sm" onClick={() => setAddPerson(true)}>Add person</Button>}
+          </div>
           <div className="space-y-2">
             {staff.map((u) => {
               const off = u.active === false;
@@ -52,8 +56,9 @@ export default function Setup() {
             })}
           </div>
           <p className="mt-3 text-xs text-muted">
-            {isOwner ? "You manage staff at every branch." : "You can see the staff at your branch. Only the owner can change them."}{" "}
-            Adding a new person comes later: first the app needs to make them choose their own password when they sign in for the first time.
+            {isOwner
+              ? "You manage staff at every branch. A new person gets a temporary password from you and must choose their own the first time they sign in."
+              : "You can see the staff at your branch. Only the owner can change them."}
           </p>
         </section>
 
@@ -72,6 +77,8 @@ export default function Setup() {
 
       {editService && <ServiceModal service={editService === "new" ? null : editService} services={services} onClose={() => setEditService(null)} />}
       {editStaff && <StaffModal person={editStaff} onClose={() => setEditStaff(null)} />}
+      {addPerson && <AddPersonModal onClose={() => setAddPerson(false)}
+        onEditShifts={(id) => { setAddPerson(false); const p = db.users.find((u) => u.id === id); if (p) setEditStaff(p); }} />}
     </Shell>
   );
 }
@@ -192,6 +199,120 @@ function ServiceModal({ service, services, onClose }) {
 }
 
 /* ---------- Staff ---------- */
+
+const ROLE_CHOICES = [
+  { value: "stylist", label: "Stylist" },
+  { value: "receptionist", label: "Receptionist" },
+  { value: "branch_manager", label: "Branch manager" },
+];
+const ADD_ERRORS = {
+  STAFF_NAME_TAKEN: "Someone already has this name. Choose another one (for example ST6 or Priya K).",
+  EMAIL_TAKEN: "That email is already used by another account.",
+};
+
+// STF-2: the owner adds a person. The server makes a temporary password and shows it ONCE (here); the person must
+// choose their own at the first sign-in (architecture M10). Stylists get their weekly shifts next, with Edit.
+function AddPersonModal({ onClose, onEditShifts }) {
+  const { db, api, user } = useStore();
+  const branches = db.branches.filter((b) => b.org === user.org);
+  const [form, setForm] = useState({ name: "", role: "stylist", email: "", branchIds: [] });
+  const [errors, setErrors] = useState({});
+  const [result, setResult] = useState(null);
+  const [created, setCreated] = useState(null); // { id, name, temporary_password, role, email }
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+  const toggleBranch = (id) => setForm((f) => ({ ...f, branchIds: f.branchIds.includes(id) ? f.branchIds.filter((x) => x !== id) : [...f.branchIds, id] }));
+
+  const save = async () => {
+    setResult(null);
+    const name = form.name.trim(), email = form.email.trim().toLowerCase();
+    const e = {};
+    if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]{1,29}$/.test(name)) e.name = "2–30 characters: letters, digits, spaces, dots or hyphens.";
+    else if (db.users.some((u) => u.id.toLowerCase() === name.toLowerCase())) e.name = ADD_ERRORS.STAFF_NAME_TAKEN;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Enter their email address.";
+    if (!form.branchIds.length) e.branches = "Pick at least one branch.";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    const r = await api.addStaff({ name, role: form.role, email, branch_ids: form.branchIds });
+    setBusy(false);
+    if (!r.ok) return setResult({ ...r, message: ADD_ERRORS[r.code] ?? setupErrorMessage(r) });
+    setCreated({ ...r.data, role: form.role, email });
+  };
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(created.temporary_password); setCopied(true); } catch { setCopied(false); }
+  };
+
+  if (created) {
+    const isStylist = created.role === "stylist";
+    return (
+      <Modal title={`${created.name} added`} subtitle="Give them these sign-in details" onClose={onClose}
+        footer={<>
+          {isStylist && <Button variant="soft" className="mr-auto" onClick={() => onEditShifts(created.id)}>Add {created.name}'s shifts</Button>}
+          <Button onClick={onClose}>Done</Button>
+        </>}>
+        <div className="space-y-3 text-sm">
+          <p>Email: <span className="font-medium">{created.email}</span></p>
+          <div className="rounded-2xl bg-panel px-4 py-3">
+            <div className="label mb-1 flex items-center gap-2"><KeyRound size={14} /> Temporary password</div>
+            <div className="flex flex-wrap items-center gap-3">
+              <code className="select-all text-lg font-medium tracking-wider">{created.temporary_password}</code>
+              <Button variant="soft" size="sm" icon={Copy} onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
+            </div>
+          </div>
+          <p role="status" className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-warning">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+            This password is shown only now. Give it to {created.name} in person or by message. The first time they sign in,
+            they must choose their own password, so you won't know it.
+          </p>
+          {isStylist && <p className="text-xs text-muted">{created.name} can't be booked until they have shifts. Use "Add {created.name}'s shifts" or Edit later.</p>}
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal title="Add a person" subtitle="They sign in with a temporary password, then choose their own" onClose={onClose}
+      footer={<>
+        <Button variant="soft" onClick={onClose}>Cancel</Button>
+        <Button icon={UserPlus} onClick={save} disabled={busy}>{busy ? "Adding…" : "Add person"}</Button>
+      </>}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Name shown in the app" hint="Short and unique, e.g. ST6 or Priya K">
+          <input className={inputCls} value={form.name} maxLength={30} onChange={(e) => set("name")(e.target.value)} autoFocus />
+          <FieldError text={errors.name} />
+        </Field>
+        <Field label="Role">
+          <Select value={form.role} onChange={set("role")} aria-label="Role" options={ROLE_CHOICES} />
+        </Field>
+        <div className="sm:col-span-2">
+          <Field label="Email" hint="They sign in with this">
+            <input type="email" className={inputCls} value={form.email} maxLength={200} onChange={(e) => set("email")(e.target.value)} placeholder="name@salon.example" />
+            <FieldError text={errors.email} />
+          </Field>
+        </div>
+      </div>
+      <fieldset className="mt-4">
+        <legend className="label mb-2 font-medium">Branches</legend>
+        <div className="flex flex-wrap gap-2">
+          {branches.map((b) => {
+            const on = form.branchIds.includes(b.id);
+            return (
+              <button key={b.id} type="button" aria-pressed={on} onClick={() => toggleBranch(b.id)}
+                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition ${on ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                {b.name}
+              </button>
+            );
+          })}
+        </div>
+        <FieldError text={errors.branches} />
+      </fieldset>
+      <ErrorNote result={result} />
+    </Modal>
+  );
+}
 
 function StaffModal({ person, onClose }) {
   const { db, api, t, nowStamp } = useStore();

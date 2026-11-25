@@ -2,6 +2,8 @@
 // another salon's id 404 (logged). Nothing is deleted: switching off sets active = false.
 // Every changed field is written to admin_changes (who, when, field, old -> new) in the same transaction.
 import { z } from "zod";
+import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { pool, tx } from "../db/pool.js";
 import { fail, forbidden, notFound } from "../lib/errors.js";
 import { hhmm } from "../lib/time.js";
@@ -208,6 +210,61 @@ export async function editStaff(ctx, req, id, body) {
       affected_total: affected.reduce((n, x) => n + x.n, 0),
     };
   });
+}
+
+// ---------- Add a person (STF-2, after the first-sign-in password change, architecture M10) ----------
+const addStaffSchema = z.object({
+  name: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,29}$/, "2–30 letters, digits, spaces, dots, hyphens").min(2),
+  role: z.enum(["stylist", "receptionist", "branch_manager"]),
+  email: z.string().trim().toLowerCase().email().max(200),
+  branch_ids: z.array(z.string().min(1).max(64)).min(1).max(50),
+}).strict();
+// No look-alike characters (0/O, 1/l/I): the owner reads it out or writes it down for the new person.
+const TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export function temporaryPassword() {
+  const bytes = randomBytes(12);
+  const chars = [...bytes].map((b) => TEMP_ALPHABET[b % TEMP_ALPHABET.length]).join("");
+  return `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}`;
+}
+
+/**
+ * POST /api/staff -> 201 { id, temporary_password } — owner only. The new person signs in with the temporary password
+ * and must choose their own before anything else (users.must_change_password). The temporary password is returned
+ * ONCE, never stored in plain text, never logged. Stylists get their shifts afterwards with PUT /api/staff/:id.
+ */
+export async function addStaff(ctx, req, body) {
+  await ownerOnly(ctx, req);
+  const b = parse(addStaffSchema, body);
+  const wanted = [...new Set(b.branch_ids)].sort();
+  const temp = temporaryPassword();
+  const hash = await bcrypt.hash(temp, 12);
+  try {
+    return await tx(async (c) => {
+      const known = (await c.query("SELECT id FROM branches WHERE org_id=$1 AND archived_at IS NULL AND id = ANY($2)", [ctx.orgId, wanted])).rows;
+      if (known.length !== wanted.length) throw fail("UNKNOWN_BRANCH", { fields: ["branch_ids"] });
+      // the name is how the app shows and finds this person (like "ST1"): unique in the salon, and as a stylist id
+      const taken = (await c.query(
+        `SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.org_id=$1 AND lower(u.display_name)=lower($2)
+         UNION ALL SELECT 1 FROM staff WHERE lower(id)=lower($2)`, [ctx.orgId, b.name])).rows.length > 0;
+      if (taken) throw fail("STAFF_NAME_TAKEN", { fields: ["name"] });
+      if ((await c.query("SELECT 1 FROM users WHERE email=$1", [b.email])).rows.length) throw fail("EMAIL_TAKEN", { fields: ["email"] });
+      const { rows: [u] } = await c.query(
+        "INSERT INTO users (email, password_hash, display_name, must_change_password) VALUES ($1,$2,$3,true) RETURNING id", [b.email, hash, b.name]);
+      const { rows: [m] } = await c.query(
+        "INSERT INTO memberships (org_id, user_id, role, active) VALUES ($1,$2,$3,true) RETURNING id", [ctx.orgId, u.id, b.role]);
+      await c.query(
+        "INSERT INTO branch_access (org_id, membership_id, branch_id) SELECT $1, $2, x FROM unnest($3::text[]) x", [ctx.orgId, m.id, wanted]);
+      if (b.role === "stylist")
+        await c.query("INSERT INTO staff (id, org_id, membership_id, display_name) VALUES ($1,$2,$3,$1)", [b.name, ctx.orgId, m.id]);
+      const who = b.role === "stylist" ? b.name : m.id;
+      await audit(c, ctx, "staff", who, "created", null, { name: b.name, role: b.role, email: b.email, branch_ids: wanted });
+      return { id: who, name: b.name, temporary_password: temp };
+    });
+  } catch (e) {
+    if (e?.code === "23505" && e.constraint === "users_email_key") throw fail("EMAIL_TAKEN", { fields: ["email"] });
+    if (e?.code === "23505" && e.constraint === "staff_pkey") throw fail("STAFF_NAME_TAKEN", { fields: ["name"] });
+    throw e;
+  }
 }
 
 /** GET /api/changes?entity=service|staff&id=… — owner only: the change trail of one service or person, newest first. */

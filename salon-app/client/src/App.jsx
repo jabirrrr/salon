@@ -6,6 +6,7 @@ import Shell from "./components/Shell.jsx";
 import { Empty, Toaster } from "./components/ui.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import SignIn from "./pages/SignIn.jsx";
+import ChangePassword from "./pages/ChangePassword.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import DayView from "./pages/DayView.jsx";
 import NeedsAction from "./pages/NeedsAction.jsx";
@@ -37,7 +38,7 @@ function NotInMvp() {
 }
 
 export default function App() {
-  const { user, myBranches, booting } = useStore();
+  const { user, myBranches, booting, mustChangePassword } = useStore();
 
   let routes;
   if (booting) {
@@ -48,6 +49,13 @@ export default function App() {
       <Routes>
         <Route path="/signin" element={<SignIn />} />
         <Route path="*" element={<Navigate to="/signin" replace />} />
+      </Routes>
+    );
+  } else if (mustChangePassword) {
+    // M10: first sign-in with a temporary password — this is the only page until they choose their own
+    routes = (
+      <Routes>
+        <Route path="*" element={<ChangePassword />} />
       </Routes>
     );
   } else if (user.role === "stylist") {
