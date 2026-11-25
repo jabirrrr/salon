@@ -61,7 +61,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const canSeeReason = (staffId) => (isStylist ? staffId === ctx.staffId
     : ctx.role === "owner" || (ctx.role === "branch_manager" && (staffBranches[staffId] ?? []).some((b) => ctx.branchIds.has(b))));
 
-  const photos = await photosFor(ctx);   // PHO-1: metadata only; owner all, BM their branches, stylist own, receptionist none
+  const photos = await photosFor(ctx);   // PHO-1: metadata only; owner all, stylist own; BM and receptionist [] (2026-11-25)
   const breaks = await breaksFor(ctx);   // BRK-1: active only; stylist own, owner all, BM / R their branches
   res.json({
     now: toLocal(now()),

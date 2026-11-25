@@ -137,12 +137,14 @@ test("PHO: upload rules — consent, timing, state, own booking, stylists only, 
   assert.equal((await upload((await signIn(ST5)).agent, "W01", jpegWithMetadata())).status, 201);            // West
 });
 
-test("PHO: who may VIEW — owner, BM of that branch, the stylist who took it; never receptionists", async () => {
+test("PHO: who may VIEW — only the owner and the stylist who took it; never branch managers or receptionists", async () => {
   const code = async (email, id = ST1_PHOTO) => (await (await signIn(email)).agent.get(`/api/photos/${id}`)).status;
   assert.equal(await code(EMAIL.O1), 200);
-  assert.equal(await code(EMAIL.BMC), 200);
   assert.equal(await code(EMAIL.ST1), 200);
-  assert.equal(await code(EMAIL.BMN), 403);                         // other branch
+  const before = (await pool.query("SELECT count(*)::int n FROM access_denied_log")).rows[0].n;
+  assert.equal(await code(EMAIL.BMC), 403);                         // BM of that branch: no longer (2026-11-25)
+  assert.equal((await pool.query("SELECT count(*)::int n FROM access_denied_log")).rows[0].n, before + 1);   // logged
+  assert.equal(await code(EMAIL.BMN), 403);                         // BM of another branch
   assert.equal(await code(EMAIL.RC), 403);                          // receptionist of that branch
   assert.equal(await code(EMAIL.RE), 403);
   assert.equal(await code(EMAIL.ST2), 403);                         // another stylist
@@ -166,23 +168,22 @@ test("PHO: who may WITHDRAW; withdrawn -> 404 everywhere and the file is gone fr
   const id = (await upload(st1, "A15", jpegWithMetadata())).body.id;
   const file = join(PHOTO_ROOT, "demo", (await row(id)).file_key);
   assert.ok(existsSync(file));
-  for (const [email, want] of [[EMAIL.RC, 403], [EMAIL.ST2, 403], [EMAIL.BMN, 403], [EMAIL.XO, 404]])
+  for (const [email, want] of [[EMAIL.RC, 403], [EMAIL.ST2, 403], [EMAIL.BMC, 403], [EMAIL.BMN, 403], [EMAIL.XO, 404]])
     assert.equal((await post((await signIn(email)).agent, `/api/photos/${id}/withdraw`)).status, want, email);
-  const ok = await post((await signIn(EMAIL.BMC)).agent, `/api/photos/${id}/withdraw`);                     // BM of that branch
+  assert.ok(existsSync(file) && !(await row(id)).withdrawn_at);                                              // refusals changed nothing
+  const ok = await post(st1, `/api/photos/${id}/withdraw`);                                                // the stylist who took it
   assert.equal(ok.status, 200); assert.deepEqual(ok.body, { ok: true });
   assert.equal((await post(st1, `/api/photos/${id}/withdraw`)).status, 404);                                 // repeat
   assert.equal((await st1.get(`/api/photos/${id}`)).status, 404);
   assert.ok(!existsSync(file));
   const r = await row(id);
   assert.ok(r.withdrawn_at); assert.equal(r.customer_id, "C3");                                              // metadata kept
-  // the owner may withdraw anyone's; the stylist their own
+  // the owner may withdraw anyone's
   const st2Photo = (await pool.query("SELECT id FROM style_photos WHERE staff_id='ST2' AND withdrawn_at IS NULL")).rows[0].id;
-  const own = (await upload(st1, "A15", jpegWithMetadata())).body.id;
-  assert.equal((await post(st1, `/api/photos/${own}/withdraw`)).status, 200);
   assert.equal((await post((await signIn(EMAIL.O1)).agent, `/api/photos/${st2Photo}/withdraw`)).status, 200);
 });
 
-test("PHO: bootstrap lists photo metadata only — owner all, BM their branches, stylist own, receptionists none", async () => {
+test("PHO: bootstrap lists photo metadata only — owner all, stylist own; branch managers and receptionists none", async () => {
   const photos = async (email) => (await (await signIn(email)).agent.get("/api/bootstrap")).body.photos;
   const all = await photos(EMAIL.O1);
   assert.ok(all.length > 0);
@@ -192,7 +193,7 @@ test("PHO: bootstrap lists photo metadata only — owner all, BM their branches,
   assert.equal(all.length, active);                                                                          // active only
   const first = all.find((p) => p.id === ST1_PHOTO);
   assert.deepEqual([first.appointment, first.customer, first.stylist, first.branch, first.date, first.time], ["A15", "C3", "ST1", "central", "2026-11-29", "18:00"]);
-  assert.ok((await photos(EMAIL.BMC)).every((p) => p.branch === "central"));
+  assert.deepEqual(await photos(EMAIL.BMC), []);                                                          // even with Central photos
   assert.deepEqual(await photos(EMAIL.BMN), []);
   assert.deepEqual(await photos(EMAIL.RC), []);
   assert.deepEqual(await photos(EMAIL.RE), []);
@@ -209,5 +210,17 @@ test("PHO: the photo folder is not served by any route", async () => {
     const r = await agent.get(path);
     assert.notEqual(r.status, 200, path);
     assert.notEqual(r.headers["content-type"], "image/jpeg", path);
+  }
+});
+
+test("PHO: a branch manager's bootstrap carries no photo data at all (2026-11-25: owner and the stylist only)", async () => {
+  const active = (await pool.query("SELECT id, file_key FROM style_photos WHERE branch_id='central' AND withdrawn_at IS NULL")).rows;
+  assert.ok(active.length > 0);                                                                              // there ARE Central photos
+  for (const email of [EMAIL.BMC, EMAIL.BMN, EMAIL.BME]) {
+    const r = await (await signIn(email)).agent.get("/api/bootstrap");
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.photos, [], email);
+    const text = JSON.stringify(r.body);
+    for (const p of active) { assert.ok(!text.includes(p.id), email); assert.ok(!text.includes(p.file_key), email); }
   }
 });

@@ -2,8 +2,9 @@
 // UPLOAD: the stylist, on their OWN booking, once it has started (or is completed), only with photo consent.
 //   In-person consent (2026-11-24, Razeen to confirm in writing): ?consent=in_person on the upload records the
 //   customer's spoken OK on the customer (who + when, migration 006) together with the first photo, in one transaction.
-// VIEW: owner (all), branch manager (their branches), the stylist who took it; receptionists never.
-// WITHDRAW: the stylist who took it, the owner, the branch manager of that branch. Withdraw deletes the file.
+// VIEW: the owner (all) and the stylist who took it ONLY (developer 2026-11-25); branch managers and receptionists never.
+// WITHDRAW: the same two — the stylist who took it and the owner (whoever can't see a photo can't withdraw it).
+// Withdraw deletes the file.
 import { randomUUID } from "node:crypto";
 import { pool, tx } from "../db/pool.js";
 import { ApiError, fail, forbidden, notFound } from "../lib/errors.js";
@@ -89,21 +90,19 @@ async function recordInPersonConsent(c, ctx, appt, status) {
 export async function loadViewable(ctx, req, id) {
   const p = (await pool.query("SELECT * FROM style_photos WHERE id=$1 AND org_id=$2 AND withdrawn_at IS NULL", [id, ctx.orgId])).rows[0];
   if (!p) return deny(ctx, req, 404);
-  if (ctx.role === "receptionist") return deny(ctx, req, 403);
-  if (ctx.role === "stylist" && p.created_by !== ctx.membershipId) return deny(ctx, req, 403);
-  if (ctx.role === "branch_manager") await requireBranch(ctx, req, p.branch_id);
-  return p;
+  if (ctx.role === "owner") return p;
+  if (ctx.role === "stylist" && p.created_by === ctx.membershipId) return p;
+  return deny(ctx, req, 403);                                                  // BM, receptionist, another stylist
 }
 
 export const photoStream = (p) => storage.getStream(p.org_id, p.file_key);
 
-/** WITHDRAW rule: the stylist who took it, the owner, or the BM of that branch. Deletes the file; repeat → 404. */
+/** WITHDRAW rule: the stylist who took it or the owner. Deletes the file; repeat → 404. */
 export async function withdrawPhoto(ctx, req, id) {
   const p = await tx(async (c) => {
     const p = (await c.query("SELECT * FROM style_photos WHERE id=$1 AND org_id=$2 AND withdrawn_at IS NULL FOR UPDATE", [id, ctx.orgId])).rows[0];
     if (!p) return deny(ctx, req, 404);
-    const allowed = p.created_by === ctx.membershipId || ctx.role === "owner"
-      || (ctx.role === "branch_manager" && ctx.branchIds.has(p.branch_id));
+    const allowed = ctx.role === "owner" || (ctx.role === "stylist" && p.created_by === ctx.membershipId);
     if (!allowed) return deny(ctx, req, 403);
     await c.query("UPDATE style_photos SET withdrawn_at=$3 WHERE id=$1 AND org_id=$2", [p.id, ctx.orgId, now()]);
     return p;
@@ -112,15 +111,15 @@ export async function withdrawPhoto(ctx, req, id) {
   return { ok: true };
 }
 
-/** Bootstrap metadata (no bytes): owner all, BM their branches, stylist own; receptionist none. Active only. */
+/** Bootstrap metadata (no bytes): owner all, stylist own; branch manager and receptionist none ([]). Active only. */
 export async function photosFor(ctx) {
-  if (!["owner", "branch_manager", "stylist"].includes(ctx.role)) return [];
+  if (!["owner", "stylist"].includes(ctx.role)) return [];
   const { rows } = await pool.query(
     `SELECT p.id, p.appointment_id, p.customer_id, p.staff_id, p.branch_id, p.created_at, b.timezone
        FROM style_photos p JOIN branches b ON b.id = p.branch_id AND b.org_id = p.org_id
       WHERE p.org_id=$1 AND p.withdrawn_at IS NULL
-        AND (CASE WHEN $2 = 'owner' THEN true WHEN $2 = 'stylist' THEN p.created_by = $3 ELSE p.branch_id = ANY($4) END)
-      ORDER BY p.created_at`, [ctx.orgId, ctx.role, ctx.membershipId, [...ctx.branchIds]]);
+        AND ($2 = 'owner' OR p.created_by = $3)
+      ORDER BY p.created_at`, [ctx.orgId, ctx.role, ctx.membershipId]);
   return rows.map((p) => {
     const t = toLocal(p.created_at, p.timezone);
     return { id: p.id, appointment: p.appointment_id, customer: p.customer_id, stylist: p.staff_id, branch: p.branch_id, date: t.date, time: t.time };
