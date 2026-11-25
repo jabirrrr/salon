@@ -7,20 +7,13 @@ import { USERS } from "../data/seed.js";
 
 // W1 Sign-in. The server checks the email and password (POST /api/auth/login, PRD §5, architecture §2).
 // The demo tiles only fill in the email of a fictional demo account; the password is typed by hand.
-// Demo logins shown on the sign-in page: owner, all branch managers, the receptionist and all stylists.
-// (The access-test accounts R-Empty and X-Owner still exist for the tests; they just have no tile.)
+// One demo tile per role (developer, 2026-11-26). The other demo accounts (more managers and stylists, and the
+// access-test accounts R-Empty and X-Owner) still exist: type their email to sign in as them.
 const DEMO = [
   { id: "O1", title: "Owner", note: "All branches" },
   { id: "BM-Central", title: "Branch manager", note: "Central" },
-  { id: "BM-North", title: "Branch manager", note: "North" },
-  { id: "BM-East", title: "Branch manager", note: "East" },
-  { id: "BM-West", title: "Branch manager", note: "West" },
   { id: "R-Central", title: "Receptionist", note: "Central desk" },
   { id: "ST1", title: "Stylist", note: "Central" },
-  { id: "ST2", title: "Stylist", note: "North + Central" },
-  { id: "ST3", title: "Stylist", note: "South" },
-  { id: "ST4", title: "Stylist", note: "East" },
-  { id: "ST5", title: "Stylist", note: "West" },
 ];
 
 export default function SignIn() {
