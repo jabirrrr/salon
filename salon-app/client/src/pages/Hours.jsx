@@ -1,11 +1,62 @@
 import { useState } from "react";
-import { Plus, Trash2, Store, CalendarOff, UserMinus, Clock3 } from "lucide-react";
+import { Plus, Trash2, Store, CalendarOff, UserMinus, Clock3, Star, ExternalLink } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import { useStore } from "../store.jsx";
 import { shiftOn, stylistsAt } from "../lib/rules.js";
 import { dayName, fmtDate } from "../lib/time.js";
 import { Avatar, Button, ErrorNote, Field, inputCls, Modal } from "../components/ui.jsx";
 import Select from "../components/Select.jsx";
+
+// D13-G: the branch's Google review link. After a visit is marked completed, every customer (same message for all)
+// gets a WhatsApp thank-you with this link. Owner edits (branch setting, R-1); branch managers see it.
+const GOOGLE_HOSTS = ["g.page", "maps.app.goo.gl", "goo.gl", "search.google.com", "www.google.com", "google.com", "maps.google.com", "g.co"];
+function ReviewLink({ branch }) {
+  const { api, user } = useStore();
+  const isOwner = user.role === "owner";
+  const saved = branch.googleReviewUrl ?? "";
+  const [value, setValue] = useState(saved);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [lastBranch, setLastBranch] = useState(branch.id);
+  if (lastBranch !== branch.id) { setLastBranch(branch.id); setValue(saved); setError(null); }   // branch switched
+
+  const save = async (url) => {
+    setError(null);
+    const v = url.trim();
+    if (v) {
+      let ok = false;
+      try { const u = new URL(v); ok = u.protocol === "https:" && GOOGLE_HOSTS.includes(u.hostname.toLowerCase()); } catch { ok = false; }
+      if (!ok) return setError({ message: "Paste the review link from your Google Business Profile (it starts with https://g.page/ or a Google address)." });
+    }
+    setBusy(true);
+    const r = await api.setReviewLink(branch.id, v || null);
+    setBusy(false);
+    if (!r.ok) return setError({ ...r, message: r.code === "VALIDATION_FAILED" ? "That doesn't look like a Google review link." : r.message });
+    setValue(r.data.url ?? "");
+    api.notify(r.data.url ? `${branch.name}: Google review link saved` : `${branch.name}: Google review link removed`);
+  };
+
+  return (
+    <section className="card card-pad lg:col-span-2">
+      <h2 className="mb-1 flex items-center gap-2 text-base font-medium"><Star size={16} /> Google reviews</h2>
+      <p className="mb-3 text-xs text-muted">
+        After a visit is marked completed, the customer gets a WhatsApp thank-you{saved ? " with this link" : ""}. Every customer gets the same message.
+      </p>
+      {isOwner ? (
+        <div className="flex flex-wrap items-start gap-2">
+          <input className={`${inputCls} min-w-0 flex-1`} value={value} maxLength={300} placeholder="https://g.page/r/…/review"
+            aria-label={`Google review link for ${branch.name}`} onChange={(e) => { setValue(e.target.value); setError(null); }} />
+          <Button size="sm" onClick={() => save(value)} disabled={busy || value.trim() === saved}>{busy ? "Saving…" : "Save"}</Button>
+          {saved && <Button size="sm" variant="ghost" onClick={() => save("")} disabled={busy}>Remove</Button>}
+        </div>
+      ) : (
+        <p className="text-sm">{saved ? <a className="inline-flex items-center gap-1 text-accent underline" href={saved} target="_blank" rel="noreferrer noopener">{saved} <ExternalLink size={12} /></a> : "No link yet. Only the owner can add it."}</p>
+      )}
+      {isOwner && <p className="mt-2 text-xs text-muted">Where to find it: Google Business Profile → "Ask for reviews" → copy the link. Leave empty to send the thank-you without a link.</p>}
+      <ErrorNote result={error && { ok: false, ...error }} />
+    </section>
+  );
+}
 
 // W5 Working hours: branch hours, stylist shifts, closures and absences (owner and branch manager).
 export default function Hours() {
@@ -33,6 +84,8 @@ export default function Hours() {
             })}
           </div>
         </section>
+
+        <ReviewLink branch={br} />
 
         <section className="card card-pad">
           <h2 className="mb-3 flex items-center gap-2 text-base font-medium"><Clock3 size={16} /> Stylist shifts at {br.name}</h2>

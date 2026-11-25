@@ -267,6 +267,36 @@ export async function addStaff(ctx, req, body) {
   }
 }
 
+// ---------- Branch Google review link (D13-G) ----------
+// Only Google's own addresses: the link goes out to every customer on WhatsApp, so it must not point anywhere else.
+const GOOGLE_HOSTS = new Set(["g.page", "maps.app.goo.gl", "goo.gl", "search.google.com", "www.google.com", "google.com", "maps.google.com", "g.co"]);
+export function cleanReviewUrl(raw) {
+  if (raw === null || raw === undefined || String(raw).trim() === "") return null;
+  let u;
+  try { u = new URL(String(raw).trim()); } catch { throw fail("VALIDATION_FAILED", { fields: ["url"], rule: "not a web address" }); }
+  if (u.protocol !== "https:" || !GOOGLE_HOSTS.has(u.hostname.toLowerCase()) || u.username || u.password)
+    throw fail("VALIDATION_FAILED", { fields: ["url"], rule: "must be an https Google review link" });
+  const s = u.toString();
+  if (s.length > 300) throw fail("VALIDATION_FAILED", { fields: ["url"], rule: "too long" });
+  return s;
+}
+
+/** PUT /api/branches/:id/review-link { url | null } — owner only (branch settings, decision R-1). */
+export async function setReviewLink(ctx, req, branchId, body) {
+  await ownerOnly(ctx, req);
+  const b = parse(z.object({ url: z.string().max(400).nullable() }).strict(), body);
+  const url = cleanReviewUrl(b.url);
+  return tx(async (c) => {
+    const old = (await c.query("SELECT google_review_url FROM branches WHERE id=$1 AND org_id=$2 FOR UPDATE", [branchId, ctx.orgId])).rows[0];
+    if (!old) { await logDenied(ctx, req, 404); throw notFound(); }
+    if (old.google_review_url !== url) {
+      await c.query("UPDATE branches SET google_review_url=$3 WHERE id=$1 AND org_id=$2", [branchId, ctx.orgId, url]);
+      await audit(c, ctx, "branch", branchId, "google_review_url", old.google_review_url, url);
+    }
+    return { ok: true, url };
+  });
+}
+
 /** GET /api/changes?entity=service|staff&id=… — owner only: the change trail of one service or person, newest first. */
 export async function changesFor(ctx, req, query) {
   await ownerOnly(ctx, req);

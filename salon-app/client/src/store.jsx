@@ -328,6 +328,10 @@ export function StoreProvider({ children }) {
       async updateStaff(id, body) {
         return change("PUT", `/staff/${encodeURIComponent(id)}`, body);
       },
+      // D13-G (owner only): the branch's Google review link, sent in the after-visit WhatsApp thank-you; null clears it
+      async setReviewLink(branchId, url) {
+        return change("PUT", `/branches/${encodeURIComponent(branchId)}/review-link`, { url });
+      },
       // STF-2: returns { id, name, temporary_password } once; the screen shows it to the owner, never stores it
       async addStaff(body) {
         return change("POST", "/staff", body);

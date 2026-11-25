@@ -153,7 +153,8 @@ export async function handleMessage(d, sender, rawText) {
       if (i < 0) return out([say("chat", "Please reply with the number of a day:\n" + ctx.days.map((x, n) => `${n + 1} ${x.label}`).join("\n"))]);
       return offerSlots({ serviceId: ctx.serviceId, serviceName: ctx.serviceName, date: ctx.days[i].date, canFallback: i === 0, nextDate: ctx.days[1]?.date });
     }
-    // ---- after the visit (D13, W-40 … W-42): rating, optional comment, thank-you ----
+    // ---- after the visit, star rating (D13-W). No longer started since D13-G (Google link instead); kept so a rating
+    //      request already sent on 2026-11-26 can still be answered ----
     case "feedback": {
       const i = pick(t, RATING_STARS.length);
       if (i < 0) return out([say("feedback_request", "Please choose a rating:\n" + RATING_LABELS.map((x, n) => `${n + 1} ${x}`).join("\n"))]);

@@ -1,13 +1,12 @@
-// After-visit feedback request on WhatsApp (decision D13, PRD §22 W-40, BR-111).
-// Called right after staff mark a visit completed. Sends ONE request per visit, only to a customer who may chat
-// (allow-list, or the W-LIVE switch), through the number the salon is linked to. A failure never undoes "completed".
-// Never logged: phone numbers, names, message text.
+// After-visit message on WhatsApp (decision D13-G, replaces the star rating of D13-W, developer 2026-11-26).
+// Called right after staff mark a visit completed. Sends ONE thank-you per visit with the branch's Google review link
+// (if the owner set one), the same for every customer: no rating first, so nobody is filtered ("review gating").
+// Only to a customer who may chat (allow-list, or the W-LIVE switch), through the number the salon is linked to.
+// A failure never undoes "completed". Never logged: phone numbers, names, message text.
 import { pool } from "../db/pool.js";
 import { config } from "../config.js";
 import { sendText } from "./whatsapp-sender.js";
 import { senderAllowed } from "./whatsapp-db.js";
-
-import { RATING_LABELS as RATING_CHOICES } from "./whatsapp-chat.js";   // rows 1–5 = stars 5..1
 
 /** Which provider carries the salon's linked number: Kapso or Meta, or null if the number is neither. */
 function doorFor(phoneNumberId) {
@@ -21,7 +20,7 @@ function doorFor(phoneNumberId) {
 export async function requestFeedback(orgId, appointmentId) {
   try {
     const a = (await pool.query(
-      `SELECT a.id, a.customer_id, c.phone_e164, c.display_name AS customer, b.name AS branch, s.name AS service,
+      `SELECT a.id, a.customer_id, c.phone_e164, c.display_name AS customer, b.name AS branch, b.google_review_url, s.name AS service,
               st.display_name AS stylist, o.whatsapp_phone_number_id AS pnid
          FROM appointments a
          JOIN customers c ON c.id = a.customer_id AND c.org_id = a.org_id
@@ -41,14 +40,10 @@ export async function requestFeedback(orgId, appointmentId) {
       [appointmentId, orgId]);
     if (claimed.rowCount !== 1) return "skipped";
 
-    await pool.query(
-      `INSERT INTO whatsapp_sessions (org_id, sender_e164, state, context, updated_at) VALUES ($1,$2,'feedback',$3,now())
-       ON CONFLICT (org_id, sender_e164) DO UPDATE SET state='feedback', context=EXCLUDED.context, updated_at=now()`,
-      [orgId, a.phone_e164, JSON.stringify({ appointmentId: a.id })]);
-    const text = `Thanks for visiting ${a.branch}, ${a.customer}! How was your ${a.service} with ${a.stylist}?\n` +
-      RATING_CHOICES.map((x, i) => `${i + 1} ${x}`).join("\n");
+    const text = `Thanks for visiting ${a.branch}, ${a.customer}! We hope you loved your ${a.service} with ${a.stylist}. 💇` +
+      (a.google_review_url ? `\nIf you have a minute, please review us on Google: ${a.google_review_url}` : "");
     await sendText(a.pnid, a.phone_e164, text, provider);
-    await pool.query("INSERT INTO whatsapp_messages (org_id, direction, kind, customer_id, body) VALUES ($1,'out','feedback_request',$2,$3)",
+    await pool.query("INSERT INTO whatsapp_messages (org_id, direction, kind, customer_id, body) VALUES ($1,'out','thank_you',$2,$3)",
       [orgId, a.customer_id, text]);
     return "sent";
   } catch (e) {

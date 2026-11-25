@@ -14,7 +14,7 @@ import { searchSlots } from "../services/slots.js";
 import { requestFeedback } from "../services/whatsapp-feedback.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
-import { createService, editService, editStaff, addStaff, changesFor } from "../services/admin.js";
+import { createService, editService, editStaff, addStaff, setReviewLink, changesFor } from "../services/admin.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -71,6 +71,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
       horizonDays: org.booking_horizon_days, minNoticeMinutes: org.min_notice_minutes }],
     branches: branches.map((b) => ({
       id: b.id, org: b.org_id, name: b.name, area: b.area, address: b.address, phone: b.phone,
+      googleReviewUrl: isStylist ? undefined : b.google_review_url ?? null,   // D13-G
       hours: Object.fromEntries(hours.filter((h) => h.branch_id === b.id).map((h) => [h.weekday, { open: hhmm(h.open_time), close: hhmm(h.close_time) }])),
     })),
     users: people
@@ -307,6 +308,7 @@ r.post("/services", wrap(async (req, res) => res.status(201).json(await createSe
 r.put("/services/:id", wrap(async (req, res) => res.json(await editService(req.ctx, req, req.params.id, req.body))));
 r.put("/staff/:id", wrap(async (req, res) => res.json(await editStaff(req.ctx, req, req.params.id, req.body))));
 r.post("/staff", wrap(async (req, res) => res.status(201).json(await addStaff(req.ctx, req, req.body))));
+r.put("/branches/:id/review-link", wrap(async (req, res) => res.json(await setReviewLink(req.ctx, req, req.params.id, req.body))));
 r.get("/changes", wrap(async (req, res) => res.json(await changesFor(req.ctx, req, req.query))));
 
 // Weekly summary from the database (PRD §14, §30.8). Owner: all; BM: own branches; others 403.
