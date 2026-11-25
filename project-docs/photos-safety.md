@@ -12,9 +12,9 @@ A picture of the **finished hairstyle**, so the next stylist can repeat it. It i
 ## Who does what
 | Who | Upload | See | Withdraw |
 |---|---|---|---|
-| Stylist | Yes — on **their own** booking, once it has **started or is completed**, and only if the customer **has photo consent** | Photos on their own bookings | (as built by the sessions — to confirm) |
-| Branch manager | No | Photos of **their branch** | (to confirm) |
-| Owner | No | All branches of the salon | (to confirm) |
+| Stylist | Yes — on **their own** booking, once it has **started or is completed**; the customer's consent must be on record, or the stylist records that it was given **in person** with the upload (PHO-2, who and when are saved) | Photos they took | Yes (own) |
+| Branch manager | No | **None** (owner and the stylist who took it only, 2026-11-25, PHO-3) | No |
+| Owner | No | All branches of the salon | Yes (any) |
 | Receptionist | No | **None** — not on any screen, not by typing a photo address | No |
 | Another salon | No | None | No |
 
