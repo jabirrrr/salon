@@ -19,6 +19,11 @@ export function createApp() {
   app.use(helmet());
   app.use("/api", noStore);   // security review
   mountWhatsappDoor(app);     // Meta webhook: raw body + signature, so BEFORE the Origin check and express.json (WA-1)
+  // Is the server up and can it reach the database? No sign-in needed; says nothing else (deploy check, PRD §39.10)
+  app.get("/api/health", async (req, res) => {
+    try { await pool.query("SELECT 1"); res.json({ ok: true }); }
+    catch { res.status(503).json({ ok: false }); }
+  });
 
   // Changes must come from our own screens (Origin check) and be JSON (else 415) — architecture §2
   app.use("/api", (req, res, next) => {

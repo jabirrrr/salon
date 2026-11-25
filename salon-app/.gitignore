@@ -3,3 +3,8 @@ node_modules/
 
 # local tunnel tool (downloaded, not source code)
 tools/
+
+# Vercel's local link folder (vercel CLI)
+.vercel
+# settings to paste into Vercel (contains secrets)
+.env.vercel

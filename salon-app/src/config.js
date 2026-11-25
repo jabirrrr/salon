@@ -15,6 +15,9 @@ export const config = {
   port: Number(process.env.PORT || 3000),
   appClock: process.env.APP_CLOCK || null,
   production: process.env.NODE_ENV === "production",
+  // Style photos are files in salon-app/uploads (PHO-1). Vercel has no lasting disk, so online: PHOTO_STORAGE=off
+  // (uploads answer 503 with a plain sentence) until object storage replaces the folder.
+  photosEnabled: (process.env.PHOTO_STORAGE || "").trim().toLowerCase() !== "off",
   // WhatsApp door (decision WA-1). Read lazily; the values are never printed or logged.
   get whatsapp() {
     const e = process.env;

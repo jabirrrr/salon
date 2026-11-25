@@ -4,6 +4,7 @@
 import express, { Router } from "express";
 import { z } from "zod";
 import { pool, tx } from "../db/pool.js";
+import { config } from "../config.js";
 import { ApiError, fail, forbidden, notFound, fromDb, unauthenticated } from "../lib/errors.js";
 import { toLocal, hhmm, addDays } from "../lib/time.js";
 import { now, realNow } from "../services/clock.js";
@@ -159,7 +160,9 @@ const readImage = (req, res, next) => rawImage(req, res, (err) => {
   if (err.type === "entity.too.large") return next(new ApiError(413, "413", "The photo is larger than 2 MB."));
   return next(new ApiError(400, "VALIDATION_FAILED", "The photo could not be read."));
 });
-r.post("/appointments/:id/photos", photoAccess, readImage,
+const photosOn = (req, res, next) => (config.photosEnabled ? next()
+  : next(new ApiError(503, "PHOTOS_UNAVAILABLE", "Style photos aren't available in the online demo yet.")));
+r.post("/appointments/:id/photos", photosOn, photoAccess, readImage,
   wrap(async (req, res) => res.status(201).json(await savePhoto(req.ctx, req.photoAppt, req.get("Content-Type"), req.body))));
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 r.get("/photos/:id", wrap(async (req, res) => {
