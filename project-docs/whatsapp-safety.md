@@ -24,5 +24,7 @@ Consequences:
 - Meta's test number can only message the (up to 5) recipients registered in Meta's API Setup, so Meta enforces a second, independent limit.
 - What we keep per message: Meta's message id (so a retry is handled once), our own reply text, the kind of reply. We do **not** keep the text people send, and we never log numbers, texts, tokens or secrets.
 
-## Decision APP-15 (to record when Razeen answers)
-Open: Razeen's **written** list of named people (and their consent). Until then: empty list, door answers nobody.
+## Decision APP-15 (answered in part, 2026-11-25)
+Razeen approved in writing (WhatsApp chat, 8:50 PM, reply "Proceed with it", seen as a screenshot) to the developer's request of 8:37 PM: add **only the developer's own phone number** to the test allow-list, to test the booking chat. No customer numbers and nobody else. Earlier he also said okay on a phone call.
+- Allowed list now: the developer's own number only, entered by the developer in `.env` (the number is not written in these documents).
+- Still open: any other named person needs a new written OK from Razeen. Decision status: Razeen to confirm in the tracker.

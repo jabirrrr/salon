@@ -21,6 +21,9 @@ export const config = {
     return {
       verifyToken: e.META_VERIFY_TOKEN || "", appSecret: e.META_APP_SECRET || "", accessToken: e.META_ACCESS_TOKEN || "",
       phoneNumberId: e.META_PHONE_NUMBER_ID || "",
+      // Who carries outgoing messages: "meta" (default, Graph API) or "kapso" (Kapso's Meta-compatible API, same body).
+      provider: (e.WHATSAPP_PROVIDER || "meta").trim().toLowerCase(),
+      kapsoApiKey: e.KAPSO_API_KEY || "", kapsoPhoneNumberId: e.KAPSO_PHONE_NUMBER_ID || "",
       allowedSenders: (e.WHATSAPP_ALLOWED_SENDERS || "").split(",").map((x) => x.replace(/[\s-]/g, "")).filter((x) => /^\+[1-9][0-9]{7,14}$/.test(x)),
     };
   },
