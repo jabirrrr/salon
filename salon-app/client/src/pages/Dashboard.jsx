@@ -12,8 +12,9 @@ import WeekChart, { OUTCOME_SERIES } from "../components/WeekChart.jsx";
 import { branchColor } from "../lib/branchColors.js";
 import PhotoThumb from "../components/PhotoThumb.jsx";
 import { trendingStyles } from "../lib/photos.js";
+import PhotoViewer from "../components/PhotoViewer.jsx";
 import { fmtDate, fmtDateLong, rupees } from "../lib/time.js";
-import { Avatar, Empty, Modal, StatePill } from "../components/ui.jsx";
+import { Avatar, Empty, StatePill } from "../components/ui.jsx";
 
 // Dashboard for owner and branch managers. Layout after the developer's reference picture (2026-11-24):
 // header chips + report button, four stat tiles with "See details", a tabbed bookings table, then a row of
@@ -392,9 +393,9 @@ export default function Dashboard() {
       )}
 
       {photo && (
-        <Modal title={`Style by ${photo.stylist}`} subtitle={`${firstName(photo.customer)} · ${fmtDate(photo.date)}${photo.time ? ` · ${t(photo.time)}` : ""} · ${name(photo.branch)}`} onClose={() => setPhoto(null)}>
-          <PhotoThumb id={photo.id} alt={`Style by ${photo.stylist}, ${fmtDate(photo.date)}`} className="min-h-40 w-full !bg-transparent" large />
-        </Modal>
+        <PhotoViewer photos={[photo]} title={`Style by ${photo.stylist}`}
+          caption={(p) => `Style by ${p.stylist} · ${firstName(p.customer)} · ${fmtDate(p.date)}${p.time ? ` · ${t(p.time)}` : ""} · ${name(p.branch)}`}
+          onClose={() => setPhoto(null)} />
       )}
       {open && <AppointmentPanel key={open} apptId={open} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </Shell>

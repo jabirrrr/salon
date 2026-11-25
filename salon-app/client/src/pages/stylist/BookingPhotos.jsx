@@ -3,6 +3,7 @@ import { Camera, Trash2 } from "lucide-react";
 import { useStore } from "../../store.jsx";
 import { canAddPhoto, checkPhotoFile, photoErrorMessage, photosOf, PHOTO_MAX_PER_BOOKING, PHOTO_NOTE, PHOTO_TYPES } from "../../lib/photos.js";
 import PhotoThumb from "../../components/PhotoThumb.jsx";
+import PhotoViewer from "../../components/PhotoViewer.jsx";
 import { ErrorNote } from "../../components/ui.jsx";
 
 // PHO-1 (demo, sample images only): the stylist adds photos of the FINISHED STYLE to their own booking once it
@@ -13,6 +14,7 @@ export default function BookingPhotos({ appt }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [agreed, setAgreed] = useState(false);
+  const [viewing, setViewing] = useState(null);   // index of the photo open in the viewer
   const photos = photosOf(db, appt.id);
   const customer = db.customers.find((x) => x.id === appt.customer);
   const needsAsk = !customer?.photoConsent; // no consent on record yet: the stylist asks face to face first
@@ -44,7 +46,7 @@ export default function BookingPhotos({ appt }) {
         <ul className="mb-2 flex flex-wrap gap-2" aria-label="Photos of this booking">
           {photos.map((p, i) => (
             <li key={p.id} className="relative">
-              <PhotoThumb id={p.id} alt={`Style photo ${i + 1}`} className="h-16 w-16" />
+              <PhotoThumb id={p.id} alt={`style photo ${i + 1}`} className="h-16 w-16" onClick={() => setViewing(i)} />
               <button onClick={() => remove(p.id)} aria-label={`Remove style photo ${i + 1}`}
                 className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-white text-muted shadow ring-1 ring-line hover:text-danger">
                 <Trash2 size={14} />
@@ -72,6 +74,7 @@ export default function BookingPhotos({ appt }) {
         <p className="text-xs text-muted">{PHOTO_MAX_PER_BOOKING} photos is the most for one booking. Remove one to add another.</p>
       ) : null}
       <ErrorNote result={result} />
+      {viewing != null && <PhotoViewer photos={photos} index={viewing} title="Style photos of this booking" onClose={() => setViewing(null)} />}
     </div>
   );
 }

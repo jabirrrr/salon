@@ -114,6 +114,11 @@ h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.01em; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .18s ease-out; }
+/* Photo viewer: the next/previous picture slides in from the side it came from */
+@keyframes photo-from-right { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes photo-from-left { from { transform: translateX(-28px); opacity: 0; } to { transform: none; opacity: 1; } }
+.photo-from-right { animation: photo-from-right .22s ease-out; }
+.photo-from-left { animation: photo-from-left .22s ease-out; }
 @keyframes slide { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .slide { animation: slide .2s ease-out; }
 
