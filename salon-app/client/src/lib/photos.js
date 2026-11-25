@@ -1,6 +1,7 @@
 // Style photos (decision PHO-1, demo version with SAMPLE IMAGES ONLY). Pure rules so npm run check can test
 // them; the server checks everything again (type sniffing, size, consent, owner of the booking, limit).
 import { stamp } from "./time.js";
+import { HAIRSTYLE_GROUPS } from "./hairstyles.js";
 
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
@@ -36,6 +37,24 @@ export function canAddPhoto(db, appt, stylistId, nowStampValue) {
 /** The newest n photos (by date and time), for the dashboard strip. */
 export const recentPhotos = (db, n = 6) =>
   [...(db.photos ?? [])].sort((a, b) => stamp(b.date, b.time ?? "00:00") - stamp(a.date, a.time ?? "00:00")).slice(0, n);
+
+/**
+ * Trending styles (owner dashboard): how many customers have each hairstyle template in their style note,
+ * most first (ties by name), with the newest photo of a customer who has that style. Only styles that someone has.
+ * Notes are matched on the exact template text, as written by the template picker (parts joined with "; ").
+ */
+export function trendingStyles(db, n = 6) {
+  const noted = (db.customers ?? []).filter((c) => c.note?.text).map((c) => ({ id: c.id, parts: c.note.text.split(";").map((x) => x.trim()) }));
+  const newest = recentPhotos(db, Infinity);
+  return HAIRSTYLE_GROUPS.flatMap((g) => g.items)
+    .map((tp) => {
+      const who = new Set(noted.filter((c) => c.parts.includes(tp.text)).map((c) => c.id));
+      return { id: tp.id, label: tp.label, count: who.size, photo: newest.find((p) => who.has(p.customer)) ?? null };
+    })
+    .filter((x) => x.count > 0)
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    .slice(0, n);
+}
 
 /** Server answers in plain words. */
 export function photoErrorMessage(r) {

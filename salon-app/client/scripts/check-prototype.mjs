@@ -199,6 +199,17 @@ check("PHO-1: dashboard strip = newest 6 photos first; missing 'photos' (older s
   same(P.recentPhotos({ photos: ph }).map((p) => p.id), ["q7", "q6", "q5", "q4", "q3", "q2"]) && P.recentPhotos({}).length === 0
   && !src("lib/photos.js").toLowerCase().includes("revenue"));
 
+const tr = P.trendingStyles({
+  customers: [
+    { id: "c1", note: { text: "Fade haircut; Beard trim" } }, { id: "c2", note: { text: "Fade haircut" } },
+    { id: "c3", note: { text: "Bob cut" } }, { id: "c4", note: { text: "Skin fade #1, scissor top 3 cm" } }, { id: "c5", note: null },
+  ],
+  photos: [{ id: "x1", customer: "c1", date: "2026-11-20", time: "10:00" }, { id: "x2", customer: "c2", date: "2026-11-25", time: "10:00" }, { id: "x3", customer: "c3", date: "2026-11-21", time: "10:00" }],
+});
+check("TPL-2: trending styles = templates counted per customer note, most first, each with the newest photo of a customer who has it; free-text notes and no-note customers don't count",
+  same(tr.map((x) => [x.label, x.count, x.photo?.id ?? null]), [["Fade haircut", 2, "x2"], ["Bob cut", 1, "x3"]])
+  && P.trendingStyles({}).length === 0 && P.trendingStyles({ customers: [{ id: "c", note: { text: "Bob cut" } }] })[0].photo === null);
+
 const SU = await import("../src/lib/setup.js");
 check("SVC-1: service form turns inputs into the API body; refuses empty name, duplicate name, odd minutes and bad price in plain words",
   same(SU.checkServiceForm({ name: "  Beard  trim ", minutes: "30", buffer: 5, price: "250" }, seed.SERVICES).body, { name: "Beard trim", duration_minutes: 30, buffer_minutes: 5, price: 250 })

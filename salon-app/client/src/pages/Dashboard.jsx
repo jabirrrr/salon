@@ -11,7 +11,7 @@ import { bookingRows, branchPerformance, branchToday, breaksToday, LABELS, last7
 import WeekChart, { OUTCOME_SERIES } from "../components/WeekChart.jsx";
 import { branchColor } from "../lib/branchColors.js";
 import PhotoThumb from "../components/PhotoThumb.jsx";
-import { recentPhotos } from "../lib/photos.js";
+import { trendingStyles } from "../lib/photos.js";
 import { fmtDate, fmtDateLong, rupees } from "../lib/time.js";
 import { Avatar, Empty, Modal, StatePill } from "../components/ui.jsx";
 
@@ -53,7 +53,8 @@ export default function Dashboard() {
   const days = last7ByState(db, ids, now);
   const totals = outcomeTotals(days);
   const branchSeries = ids.map((id) => ({ key: id, label: name(id), color: color(id) }));
-  const photos = recentPhotos(db, 6);
+  const isOwner = user.role === "owner";   // photos are for the owner and the stylist only (PHO-3)
+  const trending = isOwner ? trendingStyles(db, 6) : [];
   const stylists = stylistsTodayList(db, ids, now);
   const who = viewBranch ? `${viewBranch.name} · ${viewBranch.area}` : user.role === "owner" ? "All branches" : myBranches.map((b) => b.name).join(", ");
   const svc = (id) => db.services.find((s) => s.id === id)?.name ?? "";
@@ -169,46 +170,6 @@ export default function Dashboard() {
         </section>
       </div>
 
-      {/* Recent styles (PHO-1, demo with sample images only): near the top. Receptionists never receive photos. */}
-      <section className="card mt-5 p-4 md:p-5">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-medium">Recent styles</h2>
-          <span className="text-xs text-muted">Finished styles added by stylists · only customers who agreed to photos</span>
-        </div>
-        {photos.length ? (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-            {photos.map((p) => (
-              <li key={p.id} className="min-w-0 rounded-2xl bg-panel p-2">
-                <PhotoThumb id={p.id} alt={`Style by ${p.stylist}, ${fmtDate(p.date)}`} className="aspect-square w-full" onClick={() => setPhoto(p)} />
-                <div className="mt-2 px-1 text-xs">
-                  <div className="truncate font-medium">{firstName(p.customer)} · {p.stylist}</div>
-                  <div className="truncate text-muted">{fmtDate(p.date)} · {name(p.branch)}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="relative">
-            {/* placeholder tiles so the space never looks empty */}
-            <ul aria-hidden="true" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <li key={i} className={`${i === 2 ? "hidden sm:block" : i >= 3 ? "hidden xl:block" : ""} rounded-2xl border-2 border-dashed border-line p-2`}>
-                  <div className="grid aspect-square place-items-center rounded-xl bg-panel/70 text-subtle"><ImageIcon size={26} /></div>
-                  <div className="mt-2 h-2.5 w-3/4 rounded-full bg-panel" />
-                  <div className="mt-2 h-2.5 w-1/2 rounded-full bg-panel" />
-                </li>
-              ))}
-            </ul>
-            <div className="absolute inset-0 grid place-items-center p-4">
-              <div className="max-w-xs rounded-2xl bg-white/95 px-4 py-3 text-center shadow-sm ring-1 ring-line">
-                <div className="flex items-center justify-center gap-2 text-sm font-medium"><Camera size={16} className="text-muted" aria-hidden="true" /> No style photos yet</div>
-                <p className="mt-0.5 text-xs text-muted">Stylists add them from their phone page</p>
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
-
       {/* Today: branch cards + every stylist on shift. Rows always fill the width (no blank column). */}
       <section className="card mt-5 p-4 md:p-5">
         <div className="mb-3 flex items-center justify-between">
@@ -281,7 +242,7 @@ export default function Dashboard() {
                         </dd>
                       </div>
                     </dl>
-                    {s.photos > 0 && <div className="mt-2 flex items-center gap-2 text-xs text-muted"><Camera size={14} /> {s.photos} style photo{s.photos === 1 ? "" : "s"}</div>}
+                    {isOwner && s.photos > 0 && <div className="mt-2 flex items-center gap-2 text-xs text-muted"><Camera size={14} /> {s.photos} style photo{s.photos === 1 ? "" : "s"}</div>}
                   </li>
                 ))}
               </ul>
@@ -400,6 +361,35 @@ export default function Dashboard() {
         </section>
 
       </div>
+
+      {/* Trending styles (owner only; demo with sample images only): the styles stylists pick most in their notes, at the bottom. */}
+      {isOwner && (
+        <section className="card mt-5 p-4 md:p-5">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-medium">Trending styles</h2>
+            <span className="text-xs text-muted">Most-picked styles in customers' style notes</span>
+          </div>
+          {trending.length ? (
+            <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+              {trending.map((x, i) => (
+                <li key={x.id} className="min-w-0 rounded-2xl bg-panel p-2">
+                  {x.photo ? (
+                    <PhotoThumb id={x.photo.id} alt={`${x.label}, photo by ${x.photo.stylist}`} className="aspect-square w-full" onClick={() => setPhoto(x.photo)} />
+                  ) : (
+                    <div className="grid aspect-square place-items-center rounded-xl bg-white text-subtle"><ImageIcon size={26} aria-hidden="true" /></div>
+                  )}
+                  <div className="mt-2 px-1 text-xs">
+                    <div className="truncate font-medium">{i + 1}. {x.label}</div>
+                    <div className="truncate text-muted">{x.count} customer{x.count === 1 ? "" : "s"}{x.photo ? "" : " · no photo yet"}</div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="rounded-2xl bg-panel px-3 py-4 text-sm text-muted">No trending styles yet. They appear when stylists pick styles in customers' style notes.</p>
+          )}
+        </section>
+      )}
 
       {photo && (
         <Modal title={`Style by ${photo.stylist}`} subtitle={`${firstName(photo.customer)} · ${fmtDate(photo.date)}${photo.time ? ` · ${t(photo.time)}` : ""} · ${name(photo.branch)}`} onClose={() => setPhoto(null)}>
