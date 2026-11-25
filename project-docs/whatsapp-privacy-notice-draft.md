@@ -12,7 +12,7 @@
 
 | Promise in the notice | Is it true in the app today? |
 |---|---|
-| Keeps number, name, bookings | Yes: `customers` (name, number), `appointments`, `whatsapp_messages` (our replies; customers' own texts are **not** stored, see `whatsapp-safety.md`) |
+| Keeps number, name, bookings | Yes: `customers` (name, number), `appointments`, `whatsapp_messages` (our replies; customers' own texts are **not** stored, see `whatsapp-safety.md`), **plus** the rating and optional review comment after a visit (D13-W). Razeen: should the notice mention reviews? |
 | Used only to manage appointments | Yes: no marketing feature exists |
 | Not sold, no marketing | Yes, and must stay so |
 | Delete on request at the desk | **Partly:** staff can't delete a customer from the screens yet. Needs a desk procedure or a small "remove customer" feature before going live |

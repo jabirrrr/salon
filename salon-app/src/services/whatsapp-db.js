@@ -2,6 +2,7 @@
 // Every query is scoped by org_id; the org itself came from Meta's phone_number_id after the signature was valid.
 import { DateTime } from "luxon";
 import { pool } from "../db/pool.js";
+import { config } from "../config.js";
 import { addDays, addMinutes, localToDate, toLocal, TZ } from "../lib/time.js";
 import { now, realNow } from "./clock.js";
 import { searchSlots } from "./slots.js";
@@ -10,6 +11,9 @@ import { botContext, bookViaWhatsapp } from "./whatsapp-booking.js";
 const FAKE_REQ = { method: "POST", originalUrl: "/api/whatsapp/webhook" };
 const dayLabel = (date, zone) => DateTime.fromISO(date, { zone }).toFormat("ccc d LLL");
 const mapUrl = (address) => `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}`;
+
+/** APP-15: only the allow-list, unless the W-LIVE switch (WHATSAPP_OPEN_TO_ALL=yes) is on. */
+export const senderAllowed = (sender) => config.whatsapp.openToAll || config.whatsapp.allowedSenders.includes(sender);
 
 export async function orgByPhoneNumberId(phoneNumberId) {
   const { rows } = await pool.query(
@@ -35,6 +39,19 @@ export function makeDeps(org) {
     },
     async clearSession(sender) {
       await pool.query("DELETE FROM whatsapp_sessions WHERE org_id=$1 AND sender_e164=$2", [orgId, sender]);
+    },
+
+    /** W-40/W-41 (D13): only this customer's own COMPLETED visit, only if a request was sent, rating only once. */
+    async saveRating(customerId, appointmentId, stars) {
+      const r = await pool.query(
+        `UPDATE appointments SET rating=$4 WHERE id=$1 AND org_id=$2 AND customer_id=$3 AND status='completed'
+           AND feedback_requested_at IS NOT NULL AND rating IS NULL`, [appointmentId, orgId, customerId, stars]);
+      return r.rowCount === 1;
+    },
+    async saveComment(customerId, appointmentId, text) {
+      await pool.query(
+        `UPDATE appointments SET rating_comment=$4 WHERE id=$1 AND org_id=$2 AND customer_id=$3 AND status='completed'
+           AND rating IS NOT NULL AND rating_comment IS NULL`, [appointmentId, orgId, customerId, String(text).slice(0, 500)]);
     },
 
     async findCustomer(sender) {

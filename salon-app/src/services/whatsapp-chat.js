@@ -34,6 +34,9 @@ const SENTENCE = {
 const FRESH_OTHERS = new Set(["STAFF_CONFLICT", "STAFF_ON_BREAK", "STAFF_ABSENT", "STAFF_NOT_ON_SHIFT_AT_BRANCH", "BRANCH_CLOSED", "OUTSIDE_BRANCH_HOURS", "START_IN_PAST", "OUTSIDE_BOOKING_WINDOW"]);
 
 const menu = "1 Book\n2 My bookings\n3 Help\n(Reply with a number)";
+// D13 rating list (also sent by whatsapp-feedback.js): row 1 = 5 stars … row 5 = 1 star
+export const RATING_LABELS = ["★★★★★ Excellent", "★★★★ Good", "★★★ OK", "★★ Poor", "★ Bad"];
+const RATING_STARS = [5, 4, 3, 2, 1];
 const pick = (t, n) => { const m = /^\s*(\d{1,2})\s*$/.exec(t); const i = m ? Number(m[1]) : NaN; return i >= 1 && i <= n ? i - 1 : -1; };
 
 /**
@@ -47,7 +50,8 @@ export async function handleMessage(d, sender, rawText) {
   const say = (kind, text) => ({ kind, text });
   const customer = await d.findCustomer(sender);
   let s = await d.loadSession(sender);
-  if (s && d.realNow() - new Date(s.updated_at) > IDLE_MS) s = null;    // idle: start again (nothing booked is lost)
+  // idle: start again (nothing booked is lost). Not for the after-visit rating: customers answer it hours later.
+  if (s && !String(s.state).startsWith("feedback") && d.realNow() - new Date(s.updated_at) > IDLE_MS) s = null;
 
   // ---- unknown sender: W-03 / W-04 ----
   if (!customer) {
@@ -114,6 +118,14 @@ export async function handleMessage(d, sender, rawText) {
     return out([say(prefix ? "slot_taken_suggestions" : "slot_list", `${head}\n${slots.map((x, i) => `${i + 1} ${x.label}`).join("\n")}`)]);
   };
 
+  // W-41: while waiting for the optional comment, ANY text is the comment (it may well contain "change" or "hi")
+  if (s?.state === "feedback_comment") {
+    const ctx = s.context ?? {};
+    if (t !== "1" && !/^no\b/.test(t)) await d.saveComment(cid, ctx.appointmentId, String(rawText ?? "").trim());
+    await d.saveSession(sender, "menu", {});
+    return out([say("thank_you", `Thanks, ${customer.display_name}! See you next time. 💇`)]);
+  }
+
   // words that work in any step
   if (/\b(cancel|change|reschedule)\b/.test(t)) return change();
   if (!s || ["hi", "hello", "hey", "hii", "start", "restart", "menu"].includes(t)) return greet();
@@ -140,6 +152,15 @@ export async function handleMessage(d, sender, rawText) {
       const i = pick(t, ctx.days.length);
       if (i < 0) return out([say("chat", "Please reply with the number of a day:\n" + ctx.days.map((x, n) => `${n + 1} ${x.label}`).join("\n"))]);
       return offerSlots({ serviceId: ctx.serviceId, serviceName: ctx.serviceName, date: ctx.days[i].date, canFallback: i === 0, nextDate: ctx.days[1]?.date });
+    }
+    // ---- after the visit (D13, W-40 … W-42): rating, optional comment, thank-you ----
+    case "feedback": {
+      const i = pick(t, RATING_STARS.length);
+      if (i < 0) return out([say("feedback_request", "Please choose a rating:\n" + RATING_LABELS.map((x, n) => `${n + 1} ${x}`).join("\n"))]);
+      const saved = await d.saveRating(cid, ctx.appointmentId, RATING_STARS[i]);
+      if (!saved) { await d.saveSession(sender, "menu", {}); return out([say("chat", `Thanks, ${customer.display_name}! This visit already has a rating.\n${menu}`)]); }
+      await d.saveSession(sender, "feedback_comment", { appointmentId: ctx.appointmentId });
+      return out([say("chat", "Thank you! Anything you'd like to add? (optional)\n1 No, that's all")]);
     }
     case "slot": {
       const i = pick(t, ctx.slots.length);

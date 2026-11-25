@@ -11,6 +11,7 @@ import { now, realNow } from "../services/clock.js";
 import { requireBranch, logDenied } from "../services/context.js";
 import { createBooking, changeState, reschedule, parse, bookingSchema } from "../services/booking.js";
 import { searchSlots } from "../services/slots.js";
+import { requestFeedback } from "../services/whatsapp-feedback.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
 import { createService, editService, editStaff, changesFor } from "../services/admin.js";
@@ -124,7 +125,12 @@ r.get("/branches/:id", wrap(async (req, res) => {
 r.post("/appointments", wrap(async (req, res) => res.status(201).json({ id: await createBooking(req.ctx, req, parse(bookingSchema, req.body)) })));
 r.post("/appointments/:id/cancel", wrap(async (req, res) => res.json(await changeState(req.ctx, req, req.params.id, "cancel", req.body))));
 r.post("/appointments/:id/no-show", wrap(async (req, res) => res.json(await changeState(req.ctx, req, req.params.id, "no_show"))));
-r.post("/appointments/:id/complete", wrap(async (req, res) => res.json(await changeState(req.ctx, req, req.params.id, "complete"))));
+r.post("/appointments/:id/complete", wrap(async (req, res) => {
+  const out = await changeState(req.ctx, req, req.params.id, "complete");
+  // D13: one WhatsApp feedback request, after the commit; awaited (serverless), never fails the completion
+  if (out.status === "completed") await requestFeedback(req.ctx.orgId, req.params.id);
+  res.json(out);
+}));
 r.post("/appointments/:id/reschedule", wrap(async (req, res) => res.status(201).json(await reschedule(req.ctx, req, req.params.id, req.body))));
 r.get("/appointments/:id/history", wrap(async (req, res) => {
   await deskOnly(req);   // F2: API contracts — O, BM, R only; stylists 403

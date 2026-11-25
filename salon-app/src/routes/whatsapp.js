@@ -9,7 +9,7 @@ import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 import { config } from "../config.js";
 import { pool } from "../db/pool.js";
 import { handleMessage } from "../services/whatsapp-chat.js";
-import { makeDeps, orgByPhoneNumberId } from "../services/whatsapp-db.js";
+import { makeDeps, orgByPhoneNumberId, senderAllowed } from "../services/whatsapp-db.js";
 import { sendText } from "../services/whatsapp-sender.js";
 
 // ---- constant-time helpers ----
@@ -93,8 +93,6 @@ function senderOverLimit(sender) {
 /** Tests only */
 export const setSenderLimitForTests = (n) => { senderMax = n; perSender.clear(); };
 
-/** APP-15: only the allow-list, unless the W-LIVE switch (WHATSAPP_OPEN_TO_ALL=yes) is on. */
-const senderAllowed = (sender) => config.whatsapp.openToAll || config.whatsapp.allowedSenders.includes(sender);
 
 async function processMessage(org, m, door) {
   const sender = digitsToE164(m?.from);
