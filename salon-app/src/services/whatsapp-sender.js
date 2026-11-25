@@ -13,33 +13,76 @@ let failNext = false;
 export const fakeFailNext = () => { failNext = true; };
 
 /** Where to send and how to sign in. Kapso (decision KAP-1) takes Meta's exact body at its own address, with X-API-Key. */
-export function route(phoneNumberId) {
+export function route(phoneNumberId, provider = config.whatsapp.provider) {
   const w = config.whatsapp;
-  if (w.provider === "kapso") {
+  if (provider === "kapso") {
     if (!w.kapsoApiKey) throw new Error("send failed: KAPSO_API_KEY not set");
     return { url: `https://api.kapso.ai/meta/whatsapp/v24.0/${encodeURIComponent(phoneNumberId)}/messages`, headers: { "X-API-Key": w.kapsoApiKey } };
   }
-  if (w.provider !== "meta") throw new Error("send failed: WHATSAPP_PROVIDER must be meta or kapso");
+  if (provider !== "meta") throw new Error("send failed: WHATSAPP_PROVIDER must be meta or kapso");
   if (!w.accessToken) throw new Error("send failed: access token not set");
   return { url: `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`, headers: { Authorization: `Bearer ${w.accessToken}` } };
 }
 
-/** @returns {Promise<{ id: string|null }>} Meta's message id when known. Throws Error("send failed <status>") — no body, no token. */
-export async function sendText(phoneNumberId, toE164, body) {
-  const to = String(toE164).replace(/\D/g, "");
-  if (config.isTest) {
-    if (failNext) { failNext = false; throw new Error("send failed (fake)"); }
-    sentInTests.push({ phoneNumberId, to: `+${to}`, body });
-    return { id: null };
+/**
+ * Buttons (decision KAP-2): the chat engine ends a reply with numbered choices ("1 Book\n2 My bookings").
+ * Turn them into WhatsApp interactive messages whose ids are those same numbers, so a tap = typing the number
+ * and the chat engine needs no change. 1–3 short choices -> reply buttons; up to 10 -> a list; else null (plain text).
+ */
+const clip = (s, n) => (s.length <= n ? s : s.slice(0, n - 1) + "…");
+export function toInteractive(text) {
+  const lines = String(text).split("\n").filter((l) => !/^\(Reply with a number\)$/.test(l.trim()));
+  const options = [];
+  while (lines.length) {
+    const m = /^(\d{1,2}) (.+)$/.exec(lines[lines.length - 1].trim());
+    if (!m) break;
+    options.unshift({ id: m[1], label: m[2].trim() });
+    lines.pop();
   }
-  const { url, headers } = route(phoneNumberId);
+  if (!options.length || options.length > 10 || options.some((o, i) => o.id !== String(i + 1))) return null;
+  const body = lines.join("\n").trim() || "Please choose:";
+  if (body.length > 1024) return null;
+  if (options.length <= 3 && options.every((o) => o.label.length <= 20)) {
+    return { type: "button", body: { text: body },
+      action: { buttons: options.map((o) => ({ type: "reply", reply: { id: o.id, title: o.label } })) } };
+  }
+  return { type: "list", body: { text: body },
+    action: { button: "Choose", sections: [{ title: "Options", rows: options.map((o) => ({ id: o.id, ...row(o.label) })) }] } };
+}
+// a list row: title max 24, description max 72. "09:00 · East · ST4 (12 MG Road)" -> title "09:00 · East · ST4", description the address
+function row(label) {
+  if (label.length <= 24) return { title: label };
+  const m = /^(.+?) \((.+)\)$/.exec(label);
+  if (m) return { title: clip(m[1], 24), description: clip(m[2], 72) };
+  return { title: clip(label, 24), description: clip(label, 72) };
+}
+
+async function post(phoneNumberId, provider, payload) {
+  const { url, headers } = route(phoneNumberId, provider);
   const res = await fetch(url, {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body, preview_url: false } }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`send failed ${res.status}`);
   const j = await res.json().catch(() => ({}));
   return { id: j?.messages?.[0]?.id ?? null };
+}
+
+/** @returns {Promise<{ id: string|null }>} Meta's message id when known. Throws Error("send failed <status>") — no body, no token. */
+export async function sendText(phoneNumberId, toE164, body, provider) {
+  const to = String(toE164).replace(/\D/g, "");
+  if (config.isTest) {
+    if (failNext) { failNext = false; throw new Error("send failed (fake)"); }
+    sentInTests.push({ phoneNumberId, to: `+${to}`, body, provider: provider ?? config.whatsapp.provider, interactive: toInteractive(body) });
+    return { id: null };
+  }
+  const text = { messaging_product: "whatsapp", to, type: "text", text: { body, preview_url: false } };
+  const interactive = toInteractive(body);
+  if (interactive) {
+    try { return await post(phoneNumberId, provider, { messaging_product: "whatsapp", to, type: "interactive", interactive }); }
+    catch (e) { console.warn(`[whatsapp] buttons refused, sending plain text: ${String(e.message).slice(0, 40)}`); }
+  }
+  return post(phoneNumberId, provider, text);
 }

@@ -1,6 +1,7 @@
 // The WhatsApp chat engine (PRD §22, states W-01 … W-91). No database, no network, no clock of its own:
 // everything it needs comes in through `d` (see whatsapp-db.js for the real one), so it can be tested without Meta.
-// Replies are short plain text; the customer answers with a number or a word.
+// Replies are short plain text; the customer answers with a number or a word. Numbered choices at the end of a reply
+// are sent as WhatsApp buttons or a list by whatsapp-sender.js (KAP-2), with the numbers as ids: keep them "N Label".
 export const IDLE_MS = 30 * 60 * 1000;          // PRD §22.1 (proposal): 30 minutes idle -> start again
 export const MAX_NAME_TRIES = 3;
 const NAME_RE = /^\p{L}[\p{L}\p{M} .'’-]{0,79}$/u;
@@ -69,7 +70,7 @@ export async function handleMessage(d, sender, rawText) {
   const help = async () => {
     const c = await d.contact(cid);
     await d.saveSession(sender, "menu", {});
-    return out([say("chat", `I can book an appointment or show your bookings. Send BOOK to start, or call ${c.name} on ${c.phone} to talk to us.\n${menu}`)]);
+    return out([say("chat", `I can book an appointment or show your bookings. Tap Book to start, or call ${c.name} on ${c.phone} to talk to us.\n${menu}`)]);
   };
   const change = async () => {
     const c = await d.contact(cid);

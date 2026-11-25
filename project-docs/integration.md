@@ -59,7 +59,9 @@ Mermaid (jsDelivr) is used to draw diagrams when building the Day 4 PDF — not 
 | Settings | `KAPSO_API_KEY` (secret, `.env` only), `KAPSO_PHONE_NUMBER_ID` |
 | Number | Kapso's shared **Sandbox WhatsApp** (+56 9 2040 3095, phone number id 597907523413541), project "salon proj". Not a salon-owned number |
 | Sandbox rules (Kapso docs) | Each recipient joins by sending a 6-character code from their own phone (expires after 15 min). Text and interactive yes; templates no. One active session today: the developer's number |
-| Inbound | **Not connected.** No Kapso webhook; incoming messages still arrive from Meta. Do not switch the live app to Kapso until inbound is wired, or replies would go out from the wrong number |
+| Inbound | **Connected 2026-11-25 (KAP-1b).** Kapso webhook id `40291918-90f8-4fd9-a16b-d9d0e3943c4d`: kind `kapso`, payload v2, event `whatsapp.message.received`, URL = tunnel + `/api/whatsapp/kapso-webhook`, signed with `KAPSO_WEBHOOK_SECRET` (plain hex HMAC-SHA256 in `X-Webhook-Signature`). Kapso refuses the `meta` kind for sandbox numbers. Replies leave through Kapso from the Kapso number. Demo salon linked with `node src/db/link-whatsapp.js demo --kapso` |
+| Tunnel | Cloudflare quick tunnel (`tools/cloudflared.exe`): the address changes on every restart, then update the webhook URL with `kapso whatsapp webhooks update`. Laptop, server and tunnel must all run for the bot to answer |
+| Buttons | KAP-2: numbered choices are sent as WhatsApp reply buttons (≤3) or a list (≤10); taps arrive as `interactive` with the number as id |
 | Test send | `WHATSAPP_PROVIDER=kapso` for one run, then `node src/db/send-test-whatsapp.js +91…` (refuses numbers not in `WHATSAPP_ALLOWED_SENDERS`) |
 | First message | 2026-11-25 10:25 PM to the developer's own number: Kapso status "delivered"; arrival seen in the developer's WhatsApp screenshot |
 | Tools | `@kapso/cli` 0.21.2 (global npm); Kapso agent skills in `.claude/skills` (`skills-lock.json`), the installer's own check rated 3 of 4 "Med Risk" (Snyk); review before using their scripts |

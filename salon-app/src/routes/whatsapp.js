@@ -76,7 +76,11 @@ function textOf(m) {
   return typeof t === "string" ? t.slice(0, 500) : "";
 }
 
-async function processMessage(org, m) {
+// door = where the message came in: { name, phoneNumberId, provider }. Replies leave through the same door.
+const metaDoor = () => ({ name: "meta", phoneNumberId: config.whatsapp.phoneNumberId, provider: "meta" });
+const kapsoDoor = () => ({ name: "kapso", phoneNumberId: config.whatsapp.kapsoPhoneNumberId, provider: "kapso" });
+
+async function processMessage(org, m, door) {
   const sender = digitsToE164(m?.from);
   if (typeof m?.id !== "string" || m.id.length > 200) return;
   if (!sender || !config.whatsapp.allowedSenders.includes(sender)) {
@@ -89,11 +93,11 @@ async function processMessage(org, m) {
      ON CONFLICT (org_id, wamid) WHERE direction = 'in' DO NOTHING`, [org.id, m.id, String(m.type ?? "").slice(0, 20)]);
   if (first.rowCount === 0) return;
 
-  const phoneNumberId = config.whatsapp.phoneNumberId;
+  const { phoneNumberId, provider } = door;
   try {
     const { replies, customerId } = await handleMessage(makeDeps(org), sender, textOf(m));
     for (const r of replies) {
-      try { await sendText(phoneNumberId, sender, r.text); }
+      try { await sendText(phoneNumberId, sender, r.text, provider); }
       catch (e) { console.error(`[whatsapp] send failed: ${String(e.message).slice(0, 60)}`); continue; }
       await pool.query("INSERT INTO whatsapp_messages (org_id, direction, kind, customer_id, body) VALUES ($1,'out',$2,$3,$4)",
         [org.id, r.kind, customerId ?? null, r.text]);
@@ -101,8 +105,27 @@ async function processMessage(org, m) {
   } catch (e) {
     // a bug or a database blip: log the kind only (a database message can contain a phone number), then a polite note
     console.error(`[whatsapp] handling failed: ${e?.name ?? "Error"} ${e?.code ?? ""}`);
-    await sendText(phoneNumberId, sender, "Sorry, something went wrong. Please try again in a moment.").catch(() => {});
+    await sendText(phoneNumberId, sender, "Sorry, something went wrong. Please try again in a moment.", provider).catch(() => {});
   }
+}
+
+/** Both doors receive Meta's payload shape (Kapso's "meta" webhook kind forwards it unchanged). Call only after the signature is valid. */
+async function handlePayload(req, res, door) {
+  let payload;
+  try { payload = JSON.parse(req.body.toString("utf8")); } catch { return res.status(400).json({ error: "VALIDATION_FAILED", message: "Please send valid JSON." }); }
+
+  for (const entry of Array.isArray(payload?.entry) ? payload.entry : []) {
+    for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
+      const v = change?.value;
+      if (!Array.isArray(v?.messages)) continue;                                    // status updates (sent/delivered/read) are ignored
+      // the salon comes from the door's own phone_number_id (only now that the signature is valid), never from a name or number in the text
+      if (!v.metadata || v.metadata.phone_number_id !== door.phoneNumberId) { console.warn(`[whatsapp:${door.name}] unknown phone_number_id`); continue; }
+      const org = await orgByPhoneNumberId(v.metadata.phone_number_id);
+      if (!org) { console.warn(`[whatsapp:${door.name}] no salon is linked to this phone_number_id`); continue; }
+      for (const m of v.messages) await processMessage(org, m, door);
+    }
+  }
+  res.sendStatus(200);                                                              // after the work: on serverless, work after the reply may never run
 }
 
 async function receive(req, res) {
@@ -111,21 +134,56 @@ async function receive(req, res) {
     noteBad(req.ip);
     return res.status(401).json({ error: "401", message: "Not allowed." });          // nothing parsed, nothing stored
   }
-  let payload;
-  try { payload = JSON.parse(req.body.toString("utf8")); } catch { return res.status(400).json({ error: "VALIDATION_FAILED", message: "Please send valid JSON." }); }
+  return handlePayload(req, res, metaDoor());
+}
 
-  for (const entry of Array.isArray(payload?.entry) ? payload.entry : []) {
-    for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
-      const v = change?.value;
-      if (!Array.isArray(v?.messages)) continue;                                    // status updates (sent/delivered/read) are ignored
-      // the salon comes from Meta's phone_number_id (only now that the signature is valid), never from a name or number in the text
-      if (!v.metadata || v.metadata.phone_number_id !== config.whatsapp.phoneNumberId) { console.warn("[whatsapp] unknown phone_number_id"); continue; }
-      const org = await orgByPhoneNumberId(v.metadata.phone_number_id);
-      if (!org) { console.warn("[whatsapp] no salon is linked to this phone_number_id"); continue; }
-      for (const m of v.messages) await processMessage(org, m);
-    }
+// ---- Kapso door (KAP-1): Kapso's own event webhook (kind "kapso", payload v2, event whatsapp.message.received).
+// The sandbox number refuses the "meta" kind (Kapso 422, 2026-11-25), so we read Kapso's event shape:
+//   { message: { id, type, text|interactive|button, ... }, conversation: { phone_number: "+91..." }, phone_number_id }
+// Signed by Kapso with the secret WE set on the webhook: X-Webhook-Signature = plain hex HMAC-SHA256(secret, raw body),
+// no "sha256=" prefix. Kapso sends no GET handshake. Other events (sent, delivered, read...) get 200 and are ignored.
+export function missingKapsoSettings() {
+  const w = config.whatsapp;
+  const need = { KAPSO_WEBHOOK_SECRET: w.kapsoWebhookSecret, KAPSO_PHONE_NUMBER_ID: w.kapsoPhoneNumberId };
+  if (!config.isTest) need.KAPSO_API_KEY = w.kapsoApiKey;
+  return Object.keys(need).filter((k) => !need[k]);
+}
+let warnedKapso = false;
+const refuseWhenKapsoUnset = (req, res, next) => {
+  const missing = missingKapsoSettings();
+  if (!missing.length) return next();
+  if (!warnedKapso) { warnedKapso = true; console.error(`[whatsapp:kapso] door is OFF: missing setting(s) ${missing.join(", ")}`); }
+  res.status(503).json({ error: "503", message: "WhatsApp is not set up on this server." });
+};
+
+function kapsoSignatureOk(raw, header) {
+  const h = String(header ?? "");
+  if (!/^[0-9a-f]{64}$/i.test(h) || !Buffer.isBuffer(raw)) return false;
+  const expected = createHmac("sha256", config.whatsapp.kapsoWebhookSecret).update(raw).digest();
+  return timingSafeEqual(Buffer.from(h, "hex"), expected);
+}
+
+async function receiveKapso(req, res) {
+  if (tooMany(req.ip)) return res.status(429).json({ error: "429", message: "Too many requests." });
+  if (!kapsoSignatureOk(req.body, req.get("X-Webhook-Signature"))) {
+    noteBad(req.ip);
+    return res.status(401).json({ error: "401", message: "Not allowed." });
   }
-  res.sendStatus(200);                                                              // after the work: on serverless, work after the reply may never run
+  let ev;
+  try { ev = JSON.parse(req.body.toString("utf8")); } catch { return res.status(400).json({ error: "VALIDATION_FAILED", message: "Please send valid JSON." }); }
+  const event = req.get("X-Webhook-Event");
+  if (event && event !== "whatsapp.message.received") return res.sendStatus(200);   // status updates: nothing to do
+  const door = kapsoDoor();
+  // only now that the signature is valid: the salon comes from Kapso's phone_number_id, never from the text
+  const pnid = ev?.phone_number_id ?? ev?.conversation?.phone_number_id;
+  if (pnid !== door.phoneNumberId) { console.warn("[whatsapp:kapso] unknown phone_number_id"); return res.sendStatus(200); }
+  const m = ev?.message;
+  if (!m || typeof m !== "object" || m?.kapso?.direction === "outbound") return res.sendStatus(200);
+  const from = String(m.from ?? ev?.conversation?.phone_number ?? "").replace(/\D/g, "");
+  const org = await orgByPhoneNumberId(pnid);
+  if (!org) { console.warn("[whatsapp:kapso] no salon is linked to this phone_number_id"); return res.sendStatus(200); }
+  await processMessage(org, { ...m, from }, door);
+  res.sendStatus(200);
 }
 
 /** The ONE wiring point. Call it in app.js right after the noStore line, before the Origin check and express.json. */
@@ -133,6 +191,7 @@ export function mountWhatsappDoor(app) {
   const router = express.Router();
   router.get("/webhook", refuseWhenUnset, verify);
   router.post("/webhook", refuseWhenUnset, express.raw({ type: "application/json", limit: "100kb" }), (req, res, next) => receive(req, res).catch(next));
+  router.post("/kapso-webhook", refuseWhenKapsoUnset, express.raw({ type: "application/json", limit: "100kb" }), (req, res, next) => receiveKapso(req, res).catch(next));
   // body too large / unreadable: a clear 4xx, not a logged 500
   // eslint-disable-next-line no-unused-vars
   router.use((err, req, res, next) => res.status(err?.status >= 400 && err.status < 500 ? err.status : 500).json({ error: String(err?.status ?? 500), message: "Request not accepted." }));

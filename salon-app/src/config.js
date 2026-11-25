@@ -24,6 +24,8 @@ export const config = {
       // Who carries outgoing messages: "meta" (default, Graph API) or "kapso" (Kapso's Meta-compatible API, same body).
       provider: (e.WHATSAPP_PROVIDER || "meta").trim().toLowerCase(),
       kapsoApiKey: e.KAPSO_API_KEY || "", kapsoPhoneNumberId: e.KAPSO_PHONE_NUMBER_ID || "",
+      // the secret WE choose when creating the Kapso webhook; Kapso signs every delivery with it (X-Webhook-Signature)
+      kapsoWebhookSecret: e.KAPSO_WEBHOOK_SECRET || "",
       allowedSenders: (e.WHATSAPP_ALLOWED_SENDERS || "").split(",").map((x) => x.replace(/[\s-]/g, "")).filter((x) => /^\+[1-9][0-9]{7,14}$/.test(x)),
     };
   },
