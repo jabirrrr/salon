@@ -20,12 +20,15 @@ const everyDay = (open, close) => Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((
 const monSat = (open, close) => Object.fromEntries([1, 2, 3, 4, 5, 6].map((d) => [d, { open, close }]));
 
 export const BRANCHES = [
-  { id: "north", phone: "+919000000101", org: "demo", name: "North", area: "Northtown", address: "1 Example Street, Northtown", areas: ["Anna Nagar", "Kilpauk", "Perambur"], hours: tueSun("10:00", "20:00") },
-  { id: "central", phone: "+919000000102", org: "demo", name: "Central", area: "Midtown", address: "2 Sample Road, Midtown", areas: ["T. Nagar", "Mylapore", "Nungambakkam"], hours: tueSun("10:00", "20:00") },
-  { id: "south", phone: "+919000000103", org: "demo", name: "South", area: "Southside", address: "3 Demo Lane, Southside", areas: ["Tambaram", "Chrompet", "Pallavaram"], hours: everyDay("11:00", "21:00") },
+  // 2026-11-27 (decision BR-NAMES): branches named after their localities. The ids stay north/central/south/east/west
+  // so bookings, logins (bm.central@…) and tests keep working; only what people see changed. Street addresses are invented.
+  // `areas` = what a customer may type on WhatsApp to find this branch (the branch's own name first, then nearby places).
+  { id: "north", phone: "+919000000101", org: "demo", name: "Anna Nagar", area: "Chennai", address: "1 Example Street, Anna Nagar", areas: ["Anna Nagar", "Kilpauk", "Mogappair", "Aminjikarai", "Perambur"], hours: tueSun("10:00", "20:00") },
+  { id: "central", phone: "+919000000102", org: "demo", name: "Chrompet", area: "Chennai", address: "2 Sample Road, Chrompet", areas: ["Chrompet", "Chromepet", "Hasthinapuram", "Radha Nagar", "Nemilichery"], hours: tueSun("10:00", "20:00") },
+  { id: "south", phone: "+919000000103", org: "demo", name: "Tambaram", area: "Chennai", address: "3 Demo Lane, Tambaram", areas: ["Tambaram", "East Tambaram", "West Tambaram", "Selaiyur", "Camp Road"], hours: everyDay("11:00", "21:00") },
   // Added 2026-11-20 (decision S-1): five demo branches. Not in PRD §30 yet.
-  { id: "east", phone: "+919000000104", org: "demo", name: "East", area: "Eastville", address: "4 Model Street, Eastville", areas: ["Velachery", "Adyar", "Thiruvanmiyur"], hours: monSat("09:00", "19:00") },
-  { id: "west", phone: "+919000000105", org: "demo", name: "West", area: "Westend", address: "5 Mock Road, Westend", areas: ["Porur", "Vadapalani", "K.K. Nagar"], hours: tueSun("10:00", "20:00") },
+  { id: "east", phone: "+919000000104", org: "demo", name: "Pallavaram", area: "Chennai", address: "4 Model Street, Pallavaram", areas: ["Pallavaram", "Pammal", "Anakaputhur", "Pozhichalur", "Zamin Pallavaram"], hours: monSat("09:00", "19:00") },
+  { id: "west", phone: "+919000000105", org: "demo", name: "Vandalur", area: "Chennai", address: "5 Mock Road, Vandalur", areas: ["Vandalur", "Perungalathur", "Urapakkam", "Mannivakkam", "Kolapakkam"], hours: tueSun("10:00", "20:00") },
   { id: "xmain", phone: "+919000000106", org: "other", name: "X-Main", area: "Midtown", address: "9 Test Avenue, Midtown", areas: [], hours: everyDay("10:00", "20:00") },
 ];
 
@@ -64,8 +67,8 @@ export const SERVICES = [
 ];
 
 export const CUSTOMERS = [
-  { id: "C1", org: "demo", name: "Asha", phone: "+919000000001", createdVia: "Front desk (North)", photoConsent: false, note: null },
-  { id: "C2", org: "demo", name: "Ravi", phone: "+919000000002", createdVia: "Front desk (Central)", photoConsent: false, note: null },
+  { id: "C1", org: "demo", name: "Asha", phone: "+919000000001", createdVia: "Front desk (Anna Nagar)", photoConsent: false, note: null },
+  { id: "C2", org: "demo", name: "Ravi", phone: "+919000000002", createdVia: "Front desk (Chrompet)", photoConsent: false, note: null },
   {
     id: "C3", org: "demo", name: "Karthik", phone: "+919000000003", createdVia: "WhatsApp",
     photoConsent: true, photoConsentNote: "Granted 2026-11-20, recorded by R-Central",

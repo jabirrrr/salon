@@ -76,7 +76,7 @@ function BranchAreas({ branch }) {
   const add = () => {
     const v = draft.trim().replace(/\s+/g, " ");
     if (!v) return;
-    if (v.length < 2 || v.length > 40 || !AREA_RE.test(v)) return setError({ message: "Use 2–40 letters, digits, spaces, dots or hyphens (for example T. Nagar)." });
+    if (v.length < 2 || v.length > 40 || !AREA_RE.test(v)) return setError({ message: "Use 2–40 letters, digits, spaces, dots or hyphens (for example East Tambaram)." });
     if (list.some((a) => a.toLowerCase() === v.toLowerCase())) return setError({ message: `${v} is already in the list.` });
     if (list.length >= 30) return setError({ message: "Up to 30 areas per branch." });
     setList([...list, v]); setDraft(""); setError(null);
@@ -110,7 +110,7 @@ function BranchAreas({ branch }) {
       </div>
       {isOwner && (
         <div className="mt-3 flex flex-wrap items-start gap-2">
-          <input className={`${inputCls} min-w-0 flex-1`} value={draft} maxLength={40} placeholder="Add an area, for example Adyar"
+          <input className={`${inputCls} min-w-0 flex-1`} value={draft} maxLength={40} placeholder="Add an area, for example Selaiyur"
             aria-label={`Add an area for ${branch.name}`} onChange={(e) => { setDraft(e.target.value); setError(null); }}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
           <Button size="sm" variant="soft" icon={Plus} onClick={add} disabled={!draft.trim()}>Add</Button>

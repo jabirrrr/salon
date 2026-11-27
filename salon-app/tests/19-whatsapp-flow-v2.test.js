@@ -79,22 +79,22 @@ test("area matching: case, spaces, dots and hyphens ignored; one typo for 4–6 
 test("new customer: name → gender → area → nearest branch → service → times → summary → Confirm → booked at that branch", async () => {
   assert.match(await say(MEERA, "Hello"), /What's your name\?/);
   assert.equal(await say(MEERA, "Meera Iyer"), "Thanks, Meera Iyer! Which services should I show you?\n1 Men\n2 Women\n3 Show all");
-  assert.equal(await say(MEERA, "2"), "Which area are you in? (for example Tambaram, Chrompet or Pallavaram)");
+  assert.equal(await say(MEERA, "2"), "Which area are you in? (for example Tambaram, Chrompet, Pallavaram, Vandalur or Anna Nagar)");
   assert.equal((await customer(MEERA)).gender, "women");
-  const services = await say(MEERA, "chrompet");
-  assert.match(services, /^Your nearest branch is South \(3 Demo Lane, Southside\)\.\nWhich service would you like\?\n/);
+  const services = await say(MEERA, "selaiyur");
+  assert.match(services, /^Your nearest branch is Tambaram \(3 Demo Lane, Tambaram\)\.\nWhich service would you like\?\n/);
   const times = await say(MEERA, lineNo(services, "Haircut"));
-  assert.match(times, /^Here are the next free times for Haircut at South:\n/);
+  assert.match(times, /^Here are the next free times for Haircut at Tambaram:\n/);
   const list = choices(times);
   assert.ok(list.length >= 5 && list.length <= 10, `between 5 and 10 times (${list.length})`);
   for (const l of list) assert.match(l, /^\d+ \w{3} \d{1,2} \w{3} · \d{1,2}:\d\d [AP]M · ST3$/);
   assert.ok(new Set(list.map((l) => l.split(" · ")[0].replace(/^\d+ /, ""))).size >= 2, "the list spans more than one day (no day step)");
   const summary = await say(MEERA, "2");
   const pickedDay = list[1].replace(/^2 /, "").split(" · ");
-  assert.equal(summary, `Haircut (45 min) at South, 3 Demo Lane, Southside — ${pickedDay[0]}, ${pickedDay[1]} with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Cancel`);
+  assert.equal(summary, `Haircut (45 min) at Tambaram, 3 Demo Lane, Tambaram — ${pickedDay[0]}, ${pickedDay[1]} with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Cancel`);
   const c = await customer(MEERA);
   assert.equal((await bookingsOf(c.id)).length, 0, "nothing booked before Confirm");
-  assert.match(await say(MEERA, "1"), /^You're booked! ✅ Haircut, .+ at South with ST3\.\n📍 3 Demo Lane, Southside .+\nTo change or cancel, please call South on \+919000000103\.\n1 Book another\n2 My bookings$/);
+  assert.match(await say(MEERA, "1"), /^You're booked! ✅ Haircut, .+ at Tambaram with ST3\.\n📍 3 Demo Lane, Tambaram .+\nTo change or cancel, please call Tambaram on \+919000000103\.\n1 Book another\n2 My bookings$/);
   const mine = await bookingsOf(c.id);
   assert.equal(mine.length, 1);
   assert.equal(mine[0].branch_id, "south"); assert.equal(mine[0].staff_id, "ST3"); assert.equal(mine[0].source, "whatsapp"); assert.equal(mine[0].service_id, "haircut");
@@ -107,13 +107,13 @@ test("gender is asked once only: the next booking goes straight to the area", as
 });
 
 test("area with a typo still finds the branch; the typed area is never stored anywhere", async () => {
-  const services = await say(MEERA, "Velacheri");
-  assert.match(services, /^Your nearest branch is East \(4 Model Street, Eastville\)\./);
+  const services = await say(MEERA, "Anakaputur");
+  assert.match(services, /^Your nearest branch is Pallavaram \(4 Model Street, Pallavaram\)\./);
   // the typed text appears in no table: not in the session, the customer, or the message log
   for (const [sql, what] of [
-    ["SELECT count(*)::int n FROM whatsapp_sessions WHERE context::text ILIKE '%velacheri%'", "session"],
-    ["SELECT count(*)::int n FROM customers c WHERE row_to_json(c)::text ILIKE '%velacher%'", "customer"],
-    ["SELECT count(*)::int n FROM whatsapp_messages WHERE body ILIKE '%velacheri%'", "message log"],
+    ["SELECT count(*)::int n FROM whatsapp_sessions WHERE context::text ILIKE '%anakaputur%'", "session"],
+    ["SELECT count(*)::int n FROM customers c WHERE row_to_json(c)::text ILIKE '%anakaputu%'", "customer"],
+    ["SELECT count(*)::int n FROM whatsapp_messages WHERE body ILIKE '%anakaputur%'", "message log"],
   ]) assert.equal((await pool.query(sql)).rows[0].n, 0, `area text found in the ${what}`);
   const cols = (await pool.query("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('customers','whatsapp_sessions') AND column_name ILIKE '%area%'")).rows;
   assert.deepEqual(cols, [], "no area column on customers or sessions");
@@ -124,14 +124,15 @@ test("unknown area → told so, then every active branch of the salon with its a
   assert.match(await say(ARJUN, "1"), /^Which area are you in\?/);              // men
   const r = await say(ARJUN, "Mars Colony");
   assert.equal(r, "Sorry, I couldn't find a branch for that area. Please choose a branch:\n" +
-    "1 Central (T. Nagar, Mylapore, Nungambakkam)\n2 East (Velachery, Adyar, Thiruvanmiyur)\n3 North (Anna Nagar, Kilpauk, Perambur)\n" +
-    "4 South (Tambaram, Chrompet, Pallavaram)\n5 West (Porur, Vadapalani, K.K. Nagar)");
+    "1 Anna Nagar (Anna Nagar, Kilpauk, Mogappair, Aminjikarai, Perambur)\n2 Chrompet (Chrompet, Chromepet, Hasthinapuram, Radha Nagar, Nemilichery)\n" +
+    "3 Pallavaram (Pallavaram, Pammal, Anakaputhur, Pozhichalur, Zamin Pallavaram)\n4 Tambaram (Tambaram, East Tambaram, West Tambaram, Selaiyur, Camp Road)\n" +
+    "5 Vandalur (Vandalur, Perungalathur, Urapakkam, Mannivakkam, Kolapakkam)");
   assert.doesNotMatch(r, /X-Main/, "never another salon's branch");
-  assert.match(await say(ARJUN, "9"), /^Please reply with the number of a branch:\n1 Central/);
+  assert.match(await say(ARJUN, "9"), /^Please reply with the number of a branch:\n1 Anna Nagar/);
   const services = await say(ARJUN, "5");
-  assert.match(services, /^Your branch: West \(5 Mock Road, Westend\)\.\nWhich service/);
+  assert.match(services, /^Your branch: Vandalur \(5 Mock Road, Vandalur\)\.\nWhich service/);
   const times = await say(ARJUN, lineNo(services, "Haircut"));
-  assert.match(times, /at West:/);
+  assert.match(times, /at Vandalur:/);
   for (const l of choices(times)) assert.match(l, / · ST5$/);
   const { context } = (await pool.query("SELECT context FROM whatsapp_sessions WHERE sender_e164=$1", [ARJUN])).rows[0];
   assert.ok(context.slots.every((s) => s.branch_id === "west"));
@@ -139,14 +140,14 @@ test("unknown area → told so, then every active branch of the salon with its a
 
 test("an area two branches serve → those two to choose from", async () => {
   const owner = (await signIn(EMAIL.O1)).agent;
-  assert.equal((await put(owner, "/api/branches/east/areas", { areas: ["Velachery", "Adyar", "Thiruvanmiyur", "Tambaram"] })).status, 200);
+  assert.equal((await put(owner, "/api/branches/east/areas", { areas: ["Pallavaram", "Pammal", "Anakaputhur", "Pozhichalur", "Zamin Pallavaram", "Tambaram"] })).status, 200);
   try {
     await say(ARJUN, "hi"); await say(ARJUN, "1");
     const r = await say(ARJUN, "tambaram");
-    assert.equal(r, "These branches serve that area. Which one would you like?\n1 East (4 Model Street, Eastville)\n2 South (3 Demo Lane, Southside)");
-    assert.match(await say(ARJUN, "2"), /^Your branch: South/);
+    assert.equal(r, "These branches serve that area. Which one would you like?\n1 Pallavaram (4 Model Street, Pallavaram)\n2 Tambaram (3 Demo Lane, Tambaram)");
+    assert.match(await say(ARJUN, "2"), /^Your branch: Tambaram/);
   } finally {
-    await put(owner, "/api/branches/east/areas", { areas: ["Velachery", "Adyar", "Thiruvanmiyur"] });
+    await put(owner, "/api/branches/east/areas", { areas: ["Pallavaram", "Pammal", "Anakaputhur", "Pozhichalur", "Zamin Pallavaram"] });
   }
 });
 
@@ -171,24 +172,24 @@ test("audience: women see women's + everyone's services, men see men's + everyon
 
 test("summary: 2 Other times → a fresh list; 3 Cancel (or the word cancel) → menu, nothing booked", async () => {
   await say(VIKRAM, "Hi"); await say(VIKRAM, "Vikram S"); await say(VIKRAM, "1");
-  const services = await say(VIKRAM, "Pallavaram");
+  const services = await say(VIKRAM, "Selaiyur");
   const first = await say(VIKRAM, lineNo(services, "Hair colour"));
-  assert.match(first, /free times for Hair colour at South/);
-  assert.match(await say(VIKRAM, "1"), /^Hair colour \(120 min\) at South, 3 Demo Lane, Southside — .+ Shall I book it\?/);
+  assert.match(first, /free times for Hair colour at Tambaram/);
+  assert.match(await say(VIKRAM, "1"), /^Hair colour \(120 min\) at Tambaram, 3 Demo Lane, Tambaram — .+ Shall I book it\?/);
   const again = await say(VIKRAM, "2");
-  assert.match(again, /^Here are the next free times for Hair colour at South:/);
+  assert.match(again, /^Here are the next free times for Hair colour at Tambaram:/);
   assert.deepEqual(choices(again), choices(first), "nothing changed in between, so the same times");
-  assert.match(await say(VIKRAM, "3"), /^Hair colour \(120 min\) at South/);
+  assert.match(await say(VIKRAM, "3"), /^Hair colour \(120 min\) at Tambaram/);
   assert.equal(await say(VIKRAM, "3"), "OK, nothing is booked. What would you like to do?\n1 Book\n2 My bookings\n3 Help\n(Reply with a number)");
   const c = await customer(VIKRAM);
   assert.equal((await bookingsOf(c.id)).length, 0);
   // the word "cancel" on the summary cancels this booking-in-progress (not the "call the branch" reply)
-  await say(VIKRAM, "1"); await say(VIKRAM, "Pallavaram"); await say(VIKRAM, "1");
+  await say(VIKRAM, "1"); await say(VIKRAM, "Selaiyur"); await say(VIKRAM, "1");
   assert.match(await say(VIKRAM, "1"), /Shall I book it\?/);
   assert.match(await say(VIKRAM, "Cancel"), /^OK, nothing is booked\./);
   assert.equal((await bookingsOf(c.id)).length, 0);
   // and a reply that is none of the three asks again
-  await say(VIKRAM, "1"); await say(VIKRAM, "Pallavaram"); await say(VIKRAM, "1"); await say(VIKRAM, "1");
+  await say(VIKRAM, "1"); await say(VIKRAM, "Selaiyur"); await say(VIKRAM, "1"); await say(VIKRAM, "1");
   assert.match(await say(VIKRAM, "maybe"), /^Please reply 1 to book it, 2 for other times or 3 to cancel\.\n1 Confirm\n2 Other times\n3 Cancel$/);
 });
 
@@ -200,10 +201,10 @@ test("the time list skips times that overlap the customer's own booking at anoth
   await pool.query(
     `INSERT INTO appointments (org_id, branch_id, staff_id, customer_id, service_id, start_at, end_at, block_end_at, status, source, created_by, price_at_booking)
      VALUES ('demo','south','ST3',$1,'haircut','2026-12-02T05:30:00Z','2026-12-02T06:15:00Z','2026-12-02T06:15:00Z','booked','front_desk','m-O1',400)`, [c.id]);
-  const services = await say(TARA, "T Nagar");
-  assert.match(services, /^Your nearest branch is Central/);
+  const services = await say(TARA, "radha nagar");
+  assert.match(services, /^Your nearest branch is Chrompet/);
   const wed = choices(await say(TARA, lineNo(services, "Haircut"))).filter((l) => l.includes("Wed 2 Dec")).map((l) => l.replace(/^\d+ /, ""));
-  // Central is closed Mon–Tue and has no time left on Sunday evening, so Wednesday comes first: ST1 from 10:00
+  // Chrompet (id central) is closed Mon–Tue and has no time left on Sunday evening, so Wednesday comes first: ST1 from 10:00
   assert.ok(wed.includes("Wed 2 Dec · 10:00 AM · ST1"), wed.join(" | "));
   assert.ok(!wed.includes("Wed 2 Dec · 10:45 AM · ST1") && !wed.includes("Wed 2 Dec · 11:30 AM · ST1"), "10:45 and 11:30 overlap her 11:00 booking");
   assert.ok(wed.includes("Wed 2 Dec · 12:15 PM · ST1"), wed.join(" | "));
@@ -219,20 +220,20 @@ test("PUT /api/branches/:id/areas: owner only (403 others), 404 other salon, 400
   assert.equal((await put(owner, "/api/branches/central/areas", { areas: ["x"] })).status, 400);
   assert.equal((await put(owner, "/api/branches/central/areas", { areas: ["<script>"] })).status, 400);
   assert.equal((await put(owner, "/api/branches/central/areas", { areas: "Egmore" })).status, 400);
-  const ok = await put(owner, "/api/branches/central/areas", { areas: ["T. Nagar", "Mylapore", "Nungambakkam", "Egmore", " egmore "] });
+  const ok = await put(owner, "/api/branches/central/areas", { areas: ["Chrompet", "Hasthinapuram", "Radha Nagar", "Egmore", " egmore "] });
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
-  assert.deepEqual(ok.body.areas, ["T. Nagar", "Mylapore", "Nungambakkam", "Egmore"], "trimmed, a repeat dropped");
+  assert.deepEqual(ok.body.areas, ["Chrompet", "Hasthinapuram", "Radha Nagar", "Egmore"], "trimmed, a repeat dropped");
   const trail = (await pool.query("SELECT field, old_value, new_value FROM admin_changes WHERE entity='branch' AND entity_id='central' ORDER BY id")).rows.at(-1);
   assert.equal(trail.field, "areas"); assert.deepEqual(trail.new_value, ok.body.areas);
   const boot = (await owner.get("/api/bootstrap")).body;
   assert.deepEqual(boot.branches.find((b) => b.id === "central").areas, ok.body.areas);
-  assert.deepEqual(boot.branches.find((b) => b.id === "south").areas, ["Tambaram", "Chrompet", "Pallavaram"]);
+  assert.deepEqual(boot.branches.find((b) => b.id === "south").areas, ["Tambaram", "East Tambaram", "West Tambaram", "Selaiyur", "Camp Road"]);
   assert.equal(boot.customers.find((c) => c.phone === MEERA).gender, "women");
   assert.equal(boot.customers.find((c) => c.id === "C2").gender, null);
   assert.equal(boot.services.find((s) => s.id === "bridal").audience, "women");
   // the chat uses the new list at once
   await say(NILA, "hi"); await say(NILA, "1");
-  assert.match(await say(NILA, "Egmor"), /^Your nearest branch is Central/);
+  assert.match(await say(NILA, "Egmor"), /^Your nearest branch is Chrompet/);
 });
 
 test("service audience: owner sets it on create and edit (change trail); bad value 400; manager 403", async () => {

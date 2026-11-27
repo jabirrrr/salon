@@ -73,7 +73,7 @@ const FRESH_OTHERS = new Set(["STAFF_CONFLICT", "STAFF_ON_BREAK", "STAFF_ABSENT"
 const menu = "1 Book\n2 My bookings\n3 Help\n(Reply with a number)";
 const GENDER_Q = "Which services should I show you?\n1 Men\n2 Women\n3 Show all";
 const GENDER_WORDS = { 1: "men", men: "men", man: "men", male: "men", 2: "women", women: "women", woman: "women", female: "women", ladies: "women", 3: "all", all: "all", "show all": "all" };
-const AREA_Q = "Which area are you in? (for example Tambaram, Chrompet or Pallavaram)";
+const AREA_Q = "Which area are you in? (for example Tambaram, Chrompet, Pallavaram, Vandalur or Anna Nagar)";
 const CONFIRM_CHOICES = "1 Confirm\n2 Other times\n3 Cancel";
 // D13 rating list (also sent by whatsapp-feedback.js): row 1 = 5 stars … row 5 = 1 star
 export const RATING_LABELS = ["★★★★★ Excellent", "★★★★ Good", "★★★ OK", "★★ Poor", "★ Bad"];

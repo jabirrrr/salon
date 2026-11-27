@@ -11,9 +11,9 @@ import { USERS } from "../data/seed.js";
 // access-test accounts R-Empty and X-Owner) still exist: type their email to sign in as them.
 const DEMO = [
   { id: "O1", title: "Owner", note: "All branches" },
-  { id: "BM-Central", title: "Branch manager", note: "Central" },
-  { id: "R-Central", title: "Receptionist", note: "Central desk" },
-  { id: "ST1", title: "Stylist", note: "Central" },
+  { id: "BM-Central", title: "Branch manager", note: "Chrompet" },
+  { id: "R-Central", title: "Receptionist", note: "Chrompet desk" },
+  { id: "ST1", title: "Stylist", note: "Chrompet" },
 ];
 
 export default function SignIn() {
@@ -120,8 +120,8 @@ export default function SignIn() {
                 <div>
                   <div className="font-medium">ST2</div>
                   <div className="flex gap-3 text-xs text-muted">
-                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#4f5bd5]" /> North</span>
-                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#e07b39]" /> Central</span>
+                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#4f5bd5]" /> Anna Nagar</span>
+                    <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#e07b39]" /> Chrompet</span>
                   </div>
                 </div>
               </div>
@@ -137,7 +137,7 @@ export default function SignIn() {
 
             <div className="card relative z-10 -mt-6 ml-auto w-64 p-4">
               <div className="flex items-center gap-2 text-sm font-medium"><BellRing size={16} className="text-danger" /> Needs action</div>
-              <p className="mt-1 text-xs text-muted">2 bookings on Tue 1 Dec — Central closed (Diwali, test label)</p>
+              <p className="mt-1 text-xs text-muted">2 bookings on Tue 1 Dec — Chrompet closed (Diwali, test label)</p>
             </div>
             <div className="card mt-4 flex w-60 items-center gap-3 p-3">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-accent-soft text-accent"><CalendarCheck2 size={16} /></span>

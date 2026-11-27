@@ -132,8 +132,8 @@ test("a full booking chat through the Kapso door: name → gender → area → b
   else r = await say("1");
   if (/Which services should I show you/.test(r)) r = await say("1");
   assert.match(r, /Which area are you in/);
-  r = await say("Velachery"); assert.match(r, /Your nearest branch is East/); assert.match(r, /Which service/);
-  r = await say("1"); assert.match(r, /free times for .+ at East/i);
+  r = await say("Pammal"); assert.match(r, /Your nearest branch is Pallavaram/); assert.match(r, /Which service/);
+  r = await say("1"); assert.match(r, /free times for .+ at Pallavaram/i);
   r = await say("1"); assert.match(r, /Shall I book it\?/);
   r = await say("1");
   assert.match(r, /You're booked!/);
@@ -147,7 +147,7 @@ test("a tapped button (interactive button_reply) works exactly like typing its n
   fakeOutbox.clear(); assert.equal((await kapso(payload(ME, "Hi"))).status, 200);
   fakeOutbox.clear(); assert.equal((await kapso(tap("1"))).status, 200);   // "Book": gender is saved, so the area question
   assert.match(fakeOutbox.all().map((m) => m.body).join("\n"), /Which area are you in/);
-  fakeOutbox.clear(); assert.equal((await kapso(payload(ME, "Adyar"))).status, 200);
+  fakeOutbox.clear(); assert.equal((await kapso(payload(ME, "Pammal"))).status, 200);
   const r = fakeOutbox.all().map((m) => m.body).join("\n");
   assert.match(r, /Which service/);
   assert.ok(fakeOutbox.all().every((m) => m.interactive), "the service question is sent with buttons or a list");
