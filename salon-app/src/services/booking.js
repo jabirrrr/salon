@@ -71,19 +71,22 @@ export async function checkBooking(c, ctx, req, input, { excludeId = null, withC
        clash.start_at AS clash_start, clash.end_at AS clash_end,
        ($12::text IS NOT NULL AND EXISTS (SELECT 1 FROM appointments WHERE org_id=$1 AND customer_id=$12
            AND status IN ('booked','completed') AND id IS DISTINCT FROM $11
-           AND tstzrange(start_at, end_at, '[)') && tstzrange($8, $10, '[)'))) AS customer_clash
+           AND tstzrange(start_at, end_at, '[)') && tstzrange($8, $10, '[)'))) AS customer_clash,
+       (NOT EXISTS (SELECT 1 FROM staff_services WHERE org_id=$1 AND staff_id=$5)
+         OR EXISTS (SELECT 1 FROM staff_services WHERE org_id=$1 AND staff_id=$5 AND service_id=$13)) AS can_do
      FROM (SELECT 1) AS one
      LEFT JOIN LATERAL (SELECT start_at, end_at FROM appointments WHERE org_id=$1 AND staff_id=$5
            AND status IN ('booked','completed') AND id IS DISTINCT FROM $11
            AND tstzrange(start_at, block_end_at, '[)') && tstzrange($8, $9, '[)') LIMIT 1) AS clash ON true`,
     [ctx.orgId, branch.id, day.date, day.weekday, stylist.id, input.local_time, toHHMM(Math.min(e, 24 * 60)),
-     start, block, end, excludeId, withCustomer ? customer.id : null])).rows[0];
+     start, block, end, excludeId, withCustomer ? customer.id : null, svc.id])).rows[0];
 
   if (f.closure) throw fail("BRANCH_CLOSED", { closure: f.closure });                        // check 3
   if (!f.open_time) throw fail("BRANCH_CLOSED");
   if (s < minutesOf(hhmm(f.open_time)) || e > minutesOf(hhmm(f.close_time))) throw fail("OUTSIDE_BRANCH_HOURS"); // check 4
   if (f.absent) throw fail("STAFF_ABSENT");                                                  // check 5
   if (!f.on_shift || e > 24 * 60) throw fail("STAFF_NOT_ON_SHIFT_AT_BRANCH");               // check 6
+  if (!f.can_do) throw fail("STYLIST_CANNOT_DO_SERVICE");                                   // SWAP-1: not one of their services
   if (f.on_break) throw fail("STAFF_ON_BREAK");                                              // BRK-1: [start, end) meets an active break
   if (f.clash_start) throw fail("STAFF_CONFLICT", { clash_local: `${toLocal(f.clash_start, branch.timezone).time}–${toLocal(f.clash_end, branch.timezone).time}` }); // check 7
   if (f.customer_clash) throw fail("CUSTOMER_CONFLICT");                                     // OQ-19

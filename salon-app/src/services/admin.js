@@ -94,6 +94,8 @@ const editStaffSchema = z.object({
   active: z.boolean().optional(),
   branch_ids: z.array(z.string().min(1).max(64)).min(1).max(50).optional(),
   shifts: z.array(shiftSchema).max(100).optional(),
+  // SWAP-1: the services this stylist can do; [] = every service
+  service_ids: z.array(z.string().min(1).max(64)).max(100).optional(),
 }).strict().refine((b) => Object.keys(b).length > 0, "send at least one field");
 
 const sortShifts = (list) => [...list].sort((x, y) => x.weekday - y.weekday || x.start.localeCompare(y.start) || x.branch_id.localeCompare(y.branch_id));
@@ -199,6 +201,19 @@ export async function editStaff(ctx, req, id, body) {
         await c.query("INSERT INTO shifts (org_id, staff_id, branch_id, weekday, start_time, end_time) VALUES ($1,$2,$3,$4,$5,$6)",
           [ctx.orgId, p.staff_id, s.branch_id, s.weekday, s.start, s.end]);
       await audit(c, ctx, "staff", who, "shifts", oldShifts, shifts);
+    }
+
+    if (b.service_ids !== undefined) {
+      if (!p.staff_id) throw fail("VALIDATION_FAILED", { fields: ["service_ids"], rule: "only stylists do services" });
+      const wanted = [...new Set(b.service_ids)].sort();
+      const known = (await c.query("SELECT id FROM services WHERE org_id=$1 AND id = ANY($2)", [ctx.orgId, wanted])).rows;
+      if (known.length !== wanted.length) throw fail("VALIDATION_FAILED", { fields: ["service_ids"], rule: "unknown service" });
+      const before = (await c.query("SELECT service_id FROM staff_services WHERE org_id=$1 AND staff_id=$2 ORDER BY service_id", [ctx.orgId, p.staff_id])).rows.map((r) => r.service_id);
+      if (before.join() !== wanted.join()) {
+        await c.query("DELETE FROM staff_services WHERE org_id=$1 AND staff_id=$2", [ctx.orgId, p.staff_id]);
+        for (const sid of wanted) await c.query("INSERT INTO staff_services (org_id, staff_id, service_id) VALUES ($1,$2,$3)", [ctx.orgId, p.staff_id, sid]);
+        await audit(c, ctx, "staff", who, "service_ids", before, wanted);
+      }
     }
 
     const affected = p.staff_id ? await outsideShifts(c, ctx.orgId, p.staff_id) : [];

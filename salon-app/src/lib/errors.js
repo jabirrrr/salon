@@ -25,6 +25,7 @@ export const MESSAGES = {
   STAFF_NOT_ASSIGNED_TO_BRANCH: "That stylist doesn't work at this branch.",
   DUPLICATE_PHONE: "A customer with this phone number already exists.",
   STAFF_ON_BREAK: "The stylist is on a break at that time.",
+  STYLIST_CANNOT_DO_SERVICE: "That stylist doesn't do this service.",
   BREAK_OVERLAP: "You already have a break at that time.",
   PHOTO_CONSENT_REQUIRED: "Ask the client first. Consent is not recorded.",
   PHOTO_LIMIT_REACHED: "This booking already has 5 photos.",
@@ -45,7 +46,7 @@ export const MESSAGES = {
 
 const STATUS = {
   VALIDATION_FAILED: 400, STAFF_CONFLICT: 409, CUSTOMER_CONFLICT: 409, INVALID_STATE_TRANSITION: 409, DUPLICATE_PHONE: 409,
-  STAFF_ON_BREAK: 409, BREAK_OVERLAP: 409, PHOTO_CONSENT_REQUIRED: 403, SERVICE_NAME_TAKEN: 409, UNKNOWN_BRANCH: 400, SHIFT_OVERLAP: 400,
+  STAFF_ON_BREAK: 409, STYLIST_CANNOT_DO_SERVICE: 422, BREAK_OVERLAP: 409, PHOTO_CONSENT_REQUIRED: 403, SERVICE_NAME_TAKEN: 409, UNKNOWN_BRANCH: 400, SHIFT_OVERLAP: 400,
   PASSWORD_CHANGE_REQUIRED: 403, WRONG_PASSWORD: 400, PASSWORD_TOO_WEAK: 400, SAME_PASSWORD: 400, EMAIL_TAKEN: 409, STAFF_NAME_TAKEN: 409,
 };
 export const fail = (name, details) => new ApiError(STATUS[name] ?? 422, name, MESSAGES[name] ?? name, details);

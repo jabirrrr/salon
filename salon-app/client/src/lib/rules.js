@@ -26,6 +26,8 @@ export const ERRORS = {
   DUPLICATE_PHONE: { http: 409, staff: "A customer with this phone number already exists." },
   // BRK-1 (stylist breaks)
   STAFF_ON_BREAK: { http: 409, staff: "The stylist is on a break at that time." },
+  // SWAP-1 (which services a stylist does)
+  STYLIST_CANNOT_DO_SERVICE: { http: 422, staff: "That stylist doesn't do this service." },
   BREAK_OVERLAP: { http: 409, staff: "You already have a break at that time." },
 };
 
@@ -74,6 +76,12 @@ export const canAccess = (user, branchId) => user.branches === "all" || user.bra
  * The ordered checks of PRD §9.2 (first failure wins, nothing is saved).
  * req: { org, branch, stylist, service, date, start, customer, door: "desk"|"whatsapp", excludeId }
  */
+/** SWAP-1: a stylist with no list can do every service; with a list, only those. Same rule as the server. */
+export const canDo = (db, stylist, service) => {
+  const mine = (db.staffServices ?? []).filter((x) => x.stylist === stylist);
+  return !mine.length || mine.some((x) => x.service === service);
+};
+
 export function checkBooking(db, user, req) {
   const b = branch(db, req.branch);
   const svc = service(db, req.service);
@@ -107,6 +115,7 @@ export function checkBooking(db, user, req) {
   // 6. whole appointment inside the stylist's shift at THIS branch
   const sh = shiftOn(db, req.stylist, req.branch, req.date);
   if (!sh || s < toMin(sh.start) || e > toMin(sh.end)) return { ok: false, code: "STAFF_NOT_ON_SHIFT_AT_BRANCH" };
+  if (!canDo(db, req.stylist, req.service)) return { ok: false, code: "STYLIST_CANNOT_DO_SERVICE" };
   // 6a. not on a break (BRK-1; same position as the server: after shift, before stylist overlap)
   if (breakOverlapping(db, req.stylist, req.date, s, be)) return { ok: false, code: "STAFF_ON_BREAK" };
   // 7. no overlapping active booking for this stylist at ANY branch

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { X, Star, Clock3, MapPin, Scissors, History, CalendarClock, Ban, UserX, CheckCheck, StickyNote, AlertTriangle } from "lucide-react";
+import { X, Star, Clock3, MapPin, Scissors, History, CalendarClock, Ban, UserX, CheckCheck, StickyNote, AlertTriangle, Repeat2 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { apptMinutes, endOf, isLate, hoursOn, stylistsAt, ERRORS, checkBooking, canTransition } from "../lib/rules.js";
 import { fmtDate, fmtDateLong, fmtIso, fmtPhone, rupees, stamp, toHHMM, toMin } from "../lib/time.js";
@@ -7,10 +7,18 @@ import { Avatar, Button, ErrorNote, Field, inputCls, SourceTag, StatePill } from
 import Select from "./Select.jsx";
 
 // W8 Appointment detail + cancel, and W9 Reschedule (same branch only, reason required).
+// SWAP-1: "Swap stylist" = a move to the SAME time with another stylist who is on shift, free and does this service.
+const SWAP_REASONS = [
+  { value: "absent", label: "Stylist is absent or unwell", who: "salon_initiated" },
+  { value: "late", label: "Stylist is running late", who: "salon_initiated" },
+  { value: "customer", label: "Customer asked for another stylist", who: "customer" },
+  { value: "other", label: "Other (write a note)", who: "salon_initiated" },
+];
 export default function AppointmentPanel({ apptId, onClose, onOpen }) {
   const { db, user, api, t, tBoth, nowStamp } = useStore();
   const appt = db.appointments.find((x) => x.id === apptId);
-  const [mode, setMode] = useState(null); // "cancel" | "move"
+  const [mode, setMode] = useState(null); // "cancel" | "move" | "swap"
+  const [swap, setSwap] = useState({ stylist: "", reason: "", note: "" });
   const [result, setResult] = useState(null);
   const [cancelBy, setCancelBy] = useState("customer");
   const [busy, setBusy] = useState(false);
@@ -64,6 +72,26 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
       api.notify(`Moved to ${fmtDate(move.date)} ${t(move.start)}`);
       onOpen?.(r.id);
     }
+  };
+  // Stylists at this branch for the same time: who can take it, and why the others can't
+  const swapOptions = mode === "swap"
+    ? stylistsAt(db, appt.branch).filter((s) => s !== appt.stylist).map((s) => {
+        const r = checkBooking(db, user, { org: appt.org, branch: appt.branch, service: appt.service, customer: appt.customer, door: "desk", excludeId: appt.id, date: appt.date, start: appt.start, stylist: s });
+        return { value: s, label: r.ok ? s : `${s} · ${ERRORS[r.code]?.staff ?? r.code}`, disabled: !r.ok };
+      })
+    : [];
+  const doSwap = async () => {
+    if (busy) return;
+    const why = SWAP_REASONS.find((x) => x.value === swap.reason);
+    if (!swap.stylist) return setResult({ ok: false, code: "VALIDATION_FAILED", message: "Choose the new stylist." });
+    if (!why) return setResult({ ok: false, code: "VALIDATION_FAILED", message: "Choose why the stylist is changing." });
+    if (swap.reason === "other" && !swap.note.trim()) return setResult({ ok: false, code: "VALIDATION_FAILED", message: "Write a short note for \"Other\"." });
+    setBusy(true);
+    const note = `Stylist swap ${appt.stylist} → ${swap.stylist}: ${why.label}${swap.note.trim() ? ` · ${swap.note.trim()}` : ""}`.slice(0, 200);
+    const r = await api.move(appt.id, { date: appt.date, start: appt.start, stylist: swap.stylist }, why.who, note);
+    setBusy(false);
+    setResult(r);
+    if (r.ok) { api.notify(`Stylist changed to ${swap.stylist}`); onOpen?.(r.id); }
   };
   const moveCheck = mode === "move" ? checkBooking(db, user, { org: appt.org, branch: appt.branch, service: appt.service, customer: appt.customer, door: "desk", excludeId: appt.id, ...move }) : null;
 
@@ -150,9 +178,10 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
               <>
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="soft" icon={CalendarClock} disabled={!allowed.move.ok} title={why("move")} onClick={() => { setMode("move"); setResult(null); }}>Move</Button>
-                  <Button variant="danger" icon={Ban} disabled={!allowed.cancel.ok} title={why("cancel")} onClick={() => { setMode("cancel"); setResult(null); }}>Cancel</Button>
+                  <Button variant="soft" icon={Repeat2} disabled={!allowed.move.ok} title={why("move") ?? "Same time, another stylist"} onClick={() => { setMode("swap"); setSwap({ stylist: "", reason: "", note: "" }); setResult(null); }}>Swap stylist</Button>
                   <Button variant="soft" icon={UserX} disabled={busy || !allowed.no_show.ok} title={why("no_show")} onClick={() => act("no_show")}>No-show</Button>
                   <Button variant="soft" icon={CheckCheck} disabled={busy || !allowed.complete.ok} title={why("complete")} onClick={() => act("complete")}>Completed</Button>
+                  <Button variant="danger" icon={Ban} className="col-span-2" disabled={!allowed.cancel.ok} title={why("cancel")} onClick={() => { setMode("cancel"); setResult(null); }}>Cancel</Button>
                 </div>
                 <p className="mt-2 text-xs text-muted">
                   {!started
@@ -205,6 +234,26 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                 <div className="flex justify-end gap-2">
                   <Button variant="soft" onClick={() => setMode(null)}>Back</Button>
                   <Button disabled={busy} onClick={doMove}>Move booking</Button>
+                </div>
+              </div>
+            )}
+            {mode === "swap" && (
+              <div className="space-y-3">
+                <div className="text-sm font-medium">Swap stylist <span className="font-normal text-muted">· same time ({fmtDate(appt.date)}, {t(appt.start)}), same branch</span></div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="New stylist">
+                    <Select value={swap.stylist} onChange={(v) => setSwap({ ...swap, stylist: v })} placeholder={swapOptions.some((o) => !o.disabled) ? "Choose…" : "Nobody free"}
+                      disabled={!swapOptions.some((o) => !o.disabled)} options={swapOptions} />
+                  </Field>
+                  <Field label="Why? (required)">
+                    <Select value={swap.reason} onChange={(v) => setSwap({ ...swap, reason: v })} placeholder="Choose…" options={SWAP_REASONS.map(({ value, label }) => ({ value, label }))} />
+                  </Field>
+                </div>
+                <Field label={swap.reason === "other" ? "Note (required)" : "Note (optional)"}><input value={swap.note} maxLength={120} onChange={(e) => setSwap({ ...swap, note: e.target.value })} className={inputCls} /></Field>
+                <p className="text-xs text-muted">Only stylists who work here at that time, are free, and do {svc.name} can be chosen. The change is kept in the history as a move.</p>
+                <div className="flex justify-end gap-2">
+                  <Button variant="soft" onClick={() => setMode(null)}>Back</Button>
+                  <Button disabled={busy || !swap.stylist} onClick={doSwap}>Swap stylist</Button>
                 </div>
               </div>
             )}

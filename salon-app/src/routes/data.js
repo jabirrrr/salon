@@ -38,6 +38,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
        LEFT JOIN branch_access a ON a.membership_id = m.id
       WHERE m.org_id = $1 GROUP BY u.id, m.id, s.id ORDER BY u.display_name`, [ctx.orgId]);
   const shifts = await q("SELECT * FROM shifts WHERE org_id=$1", [ctx.orgId]);
+  const staffServices = await q("SELECT staff_id, service_id FROM staff_services WHERE org_id=$1", [ctx.orgId]);   // SWAP-1
   const services = await q("SELECT * FROM services WHERE org_id=$1 ORDER BY duration_minutes", [ctx.orgId]);
   const closures = await q("SELECT * FROM branch_closures WHERE org_id=$1 AND withdrawn_at IS NULL", [ctx.orgId]);
   // F3: stylists see only their own absences
@@ -83,6 +84,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
         branches: p.role === "owner" ? "all" : p.branch_ids, active: p.active, email: isStylist ? undefined : p.email,
       })),
     shifts: shifts.map((s) => ({ stylist: s.staff_id, branch: s.branch_id, day: s.weekday, start: hhmm(s.start_time), end: hhmm(s.end_time) })),
+    staffServices: staffServices.map((r) => ({ stylist: r.staff_id, service: r.service_id })),   // SWAP-1: none for a stylist = every service
     services: services.map((s) => ({ id: s.id, org: s.org_id, name: s.name, minutes: s.duration_minutes, buffer: s.buffer_minutes,
       price: isStylist ? undefined : s.price, whatsapp: s.bookable_on_whatsapp, active: s.active })),
     customers: customers.map((c) => ({ id: c.id, org: c.org_id, name: c.display_name, phone: c.phone_e164 ?? null, createdVia: c.created_via,
