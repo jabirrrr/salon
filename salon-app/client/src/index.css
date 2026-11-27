@@ -19,8 +19,8 @@
   --color-ink: #16162e;         /* headings, text, navy buttons */
   --color-muted: #5d6080;       /* labels, hints (6.0:1 on white, 5.0:1 on the page) */
   --color-subtle: #8487a6;      /* placeholders, disabled text (non-essential only) */
-  --color-sidebar: #e6e9f8;     /* the sidebar sits on the page colour */
-  --color-sidebar-hover: #ffffff;
+  --color-sidebar: #ffffff;     /* the sidebar has its own white background (2026-11-27) */
+  --color-sidebar-hover: #eef0fb;
   --color-sidebar-active: #16162e;
   --color-sidebar-text: #5d6080;
 

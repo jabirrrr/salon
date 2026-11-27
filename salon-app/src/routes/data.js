@@ -13,6 +13,7 @@ import { createBooking, changeState, reschedule, parse, bookingSchema } from "..
 import { searchSlots } from "../services/slots.js";
 import { requestFeedback } from "../services/whatsapp-feedback.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
+import { listNotifications, markNotificationsSeen } from "../services/notifications.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
 import { createService, editService, editStaff, addStaff, setReviewLink, changesFor } from "../services/admin.js";
 
@@ -188,6 +189,9 @@ r.get("/photos/:id", wrap(async (req, res) => {
     res.on("close", resolve);
   });
 }));
+// Notification bell (NTF-1): recent booking changes in my scope that I did not make myself
+r.get("/notifications", wrap(async (req, res) => res.json(await listNotifications(req.ctx))));
+r.post("/notifications/seen", wrap(async (req, res) => res.json(await markNotificationsSeen(req.ctx))));
 r.post("/photos/:id/withdraw", wrap(async (req, res) => res.json(await withdrawPhoto(req.ctx, req, req.params.id))));
 
 // Customers (one per phone per salon, AC-09)

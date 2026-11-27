@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Plus, CalendarDays, Eye, EyeOff, Moon } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import BookingModal from "../components/BookingModal.jsx";
@@ -13,7 +14,10 @@ const PX = 1.3; // pixels per minute
 // W6 Branch calendar (day view): one column per stylist on shift at this branch.
 export default function DayView() {
   const { db, branchId, now, nowStamp, api, t } = useStore();
-  const [date, setDate] = useState(now.date);
+  const loc = useLocation();
+  const [date, setDate] = useState(loc.state?.date ?? now.date);
+  // Opened from the notification bell with a date: show that day (also when the day view is already open)
+  useEffect(() => { if (loc.state?.date) setDate(loc.state.date); }, [loc.key]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [hide, setHide] = useState(true);
   const [booking, setBooking] = useState(null);
   const [open, setOpen] = useState(null);

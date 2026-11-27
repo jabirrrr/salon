@@ -93,6 +93,8 @@ export async function seed({ quiet = false, rounds = 10 } = {}) {
         await c.query(`INSERT INTO appointment_events (org_id, appointment_id, seq, from_status, to_status, note, at)
                        VALUES ($1,$2,2,'booked',$3,'seed',$4)`, [a.org, a.id, a.state, cancelledAt ?? end]);
     }
+    // the seed week's history counts as already seen on the notification bell (NTF-1)
+    await c.query("UPDATE memberships SET notifications_seen_event_id = (SELECT coalesce(max(id), 0) FROM appointment_events)");
   });
   if (!quiet) console.log("seed loaded: PRD §30 + S-1 (5 branches) + C-PHONE branch numbers. Demo password: see DEMO_PASSWORD in src/db/seed.js");
 }

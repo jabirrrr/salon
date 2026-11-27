@@ -9,6 +9,7 @@ import { needsAction } from "../lib/rules.js";
 import { fmtDate } from "../lib/time.js";
 import { Avatar, TimeFormatToggle } from "./ui.jsx";
 import Select from "./Select.jsx";
+import NotificationBell from "./NotificationBell.jsx";
 
 // The WhatsApp simulator is cut from today's MVP (decision SCH-1): it is not in the menu; its route shows
 // a short notice (App.jsx). pages/WhatsApp.jsx is kept for later.
@@ -42,7 +43,7 @@ const readCollapsed = () => {
 };
 
 export default function Shell({ title, subtitle, actions, children, showBranch = true }) {
-  const { user, org, db, myBranches, branchId, api, now, t } = useStore();
+  const { user, org, db, myBranches, branchId, api, now, t, timeFmt } = useStore();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef(null);
   const [more, setMore] = useState(false);
@@ -82,7 +83,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
     <div className="flex min-h-full">
       {/* Sidebar (tablet and desktop) */}
       <aside
-        className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col bg-sidebar text-sidebar-text transition-[width] duration-200 ease-out md:flex ${collapsed ? "w-[72px]" : "w-[248px]"}`}
+        className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-line bg-sidebar text-sidebar-text shadow-[1px_0_0_rgb(22_22_46/.03)] transition-[width] duration-200 ease-out md:flex ${collapsed ? "w-[72px]" : "w-[248px]"}`}
         aria-label="Sidebar"
       >
         <div className={`flex h-16 items-center ${collapsed ? "justify-center px-0" : "px-4"}`}>
@@ -113,7 +114,15 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-line-strong/60 p-3">
+        <div className="border-t border-line p-3">
+          {/* Time format sits with the account controls (moved from the top bar, 2026-11-27) */}
+          {collapsed ? (
+            <button onClick={() => api.setTimeFmt(timeFmt === "12h" ? "24h" : "12h")} title={`Times shown as ${timeFmt === "12h" ? "12-hour" : "24-hour"}; click to switch`}
+              aria-label={`Switch to ${timeFmt === "12h" ? "24-hour" : "12-hour"} times`}
+              className="focus-ring mb-1 grid h-10 w-full place-items-center rounded-full text-xs font-semibold transition-colors hover:bg-sidebar-hover hover:text-ink">{timeFmt === "12h" ? "12h" : "24h"}</button>
+          ) : (
+            <div className="mb-2 flex items-center justify-between gap-2 px-1"><span className="text-xs">Time</span><TimeFormatToggle /></div>
+          )}
           <button
             onClick={() => setCollapsed((c) => !c)}
             className={`focus-ring mb-1 flex h-10 w-full items-center gap-3 rounded-full text-sm transition-colors hover:bg-sidebar-hover hover:text-ink ${collapsed ? "justify-center" : "px-3"}`}
@@ -156,9 +165,9 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar, 64px: where you are working (branch), how times show, and the demo clock */}
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 bg-canvas/90 px-4 backdrop-blur md:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface/95 px-4 shadow-[0_1px_0_rgb(22_22_46/.03)] backdrop-blur md:px-6 lg:px-8">
           <div className="md:hidden"><Logo /></div>
-          <span className="hidden h-9 min-w-0 items-center gap-2 truncate rounded-full bg-white/70 px-3 text-xs text-muted lg:inline-flex" title="The prototype uses a fixed clock (PRD §31.4)">
+          <span className="hidden h-9 min-w-0 items-center gap-2 truncate rounded-full bg-panel px-3 text-xs text-muted lg:inline-flex" title="The prototype uses a fixed clock (PRD §31.4)">
             <FlaskConical size={14} className="shrink-0" aria-hidden="true" /> Prototype · fictional data · {fmtDate(now.date)}, {t(now.time)}
           </span>
           <div className="ml-auto flex min-w-0 items-center gap-2">
@@ -166,7 +175,8 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
               <Select variant="pill" aria-label="Branch" value={branchId ?? ""} onChange={(v) => api.setBranch(v)} className="max-w-[46vw] md:max-w-none"
                 options={myBranches.map((b) => ({ value: b.id, label: `${b.name} · ${b.area}` }))} />
             )}
-            <TimeFormatToggle />
+            <NotificationBell />
+            <TimeFormatToggle className="md:hidden" />
             <button onClick={api.logout} className="focus-ring grid h-11 w-11 place-items-center rounded-full md:hidden" aria-label="Sign out">
               <Avatar name={user.id} size="sm" />
             </button>
