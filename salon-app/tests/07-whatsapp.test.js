@@ -199,7 +199,7 @@ test("Regular customer books: gender once → area → nearest branch → servic
   const seeded = (await pool.query("SELECT id FROM appointments WHERE customer_id='C1' AND source='whatsapp' AND status='booked'")).rows.map((r) => r.id);
   assert.match((await say(ASHA, "Hi"))[0], /^Hi Asha/);
   assert.match((await say(ASHA, "1"))[0], /^Which services should I show you\?\n1 Men\n2 Women\n3 Show all$/);   // no gender saved yet
-  assert.match((await say(ASHA, "3"))[0], /^Which area are you in\? \(for example Tambaram, Chrompet, Pallavaram, Vandalur or Anna Nagar\)$/);
+  assert.match((await say(ASHA, "3"))[0], /^Which area are you in\? Choose your branch, or type your area \(for example Selaiyur or Pammal\)\.\n1 Anna Nagar\n/);
   assert.equal((await pool.query("SELECT gender FROM customers WHERE id='C1'")).rows[0].gender, "all");
   const services = (await say(ASHA, "Tambaram"))[0];
   assert.match(services, /^Your nearest branch is Tambaram \(3 Demo Lane, Tambaram\)\.\nWhich service would you like\?/);

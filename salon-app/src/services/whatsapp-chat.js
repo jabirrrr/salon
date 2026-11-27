@@ -73,7 +73,8 @@ const FRESH_OTHERS = new Set(["STAFF_CONFLICT", "STAFF_ON_BREAK", "STAFF_ABSENT"
 const menu = "1 Book\n2 My bookings\n3 Help\n(Reply with a number)";
 const GENDER_Q = "Which services should I show you?\n1 Men\n2 Women\n3 Show all";
 const GENDER_WORDS = { 1: "men", men: "men", man: "men", male: "men", 2: "women", women: "women", woman: "women", female: "women", ladies: "women", 3: "all", all: "all", "show all": "all" };
-const AREA_Q = "Which area are you in? (for example Tambaram, Chrompet, Pallavaram, Vandalur or Anna Nagar)";
+// 2026-11-28 (developer): the branches come as a tap-to-choose list under this question; typing an area still works.
+const AREA_Q = "Which area are you in? Choose your branch, or type your area (for example Selaiyur or Pammal).";
 const CONFIRM_CHOICES = "1 Confirm\n2 Other times\n3 Cancel";
 // D13 rating list (also sent by whatsapp-feedback.js): row 1 = 5 stars … row 5 = 1 star
 export const RATING_LABELS = ["★★★★★ Excellent", "★★★★ Good", "★★★ OK", "★★ Poor", "★ Bad"];
@@ -109,8 +110,10 @@ export async function handleMessage(d, sender, rawText) {
     return out([say("chat", `${prefix}${GENDER_Q}`)]);
   };
   const askArea = async (prefix = "") => {
-    await d.saveSession(sender, "area", {});
-    return out([say("chat", `${prefix}${AREA_Q}`)]);
+    // The branches as numbered choices (WhatsApp shows them as a list button: one tap, no typing). At most 10 rows.
+    const branches = (await d.listBranches()).slice(0, 10);
+    await d.saveSession(sender, "area", { branches: branches.map((b) => ({ ...branchOf(b), areas: b.areas ?? [] })) });
+    return out([say("chat", `${prefix}${AREA_Q}` + (branches.length ? "\n" + branches.map((b, i) => `${i + 1} ${b.name}`).join("\n") : ""))]);
   };
   const startBooking = (prefix = "") => (customer.gender ? askArea(prefix) : askGender(prefix));
   const showServices = async (branch, prefix = "") => {
@@ -215,8 +218,12 @@ export async function handleMessage(d, sender, rawText) {
       customer = { ...customer, gender: g };
       return askArea();
     }
-    case "area":
+    case "area": {
+      const list = ctx.branches ?? [];
+      const i = pick(t, list.length);                                        // tapped (or typed) a branch number
+      if (i >= 0) return showServices(list[i], `Your branch: ${list[i].name} (${list[i].address}).\n`);
       return fromArea(rawText);                                              // the typed area is matched, never stored
+    }
     case "branch": {
       const list = ctx.branches ?? [];
       const i = pick(t, list.length);

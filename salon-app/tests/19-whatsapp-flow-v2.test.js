@@ -7,10 +7,10 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 
 const SECRET = "test-app-secret-GGGG7777", PNID = "109876543210019";
-const MEERA = "+919000000190", ARJUN = "+919000000191", NILA = "+919000000192", VIKRAM = "+919000000193", TARA = "+919000000194";
+const MEERA = "+919000000190", ARJUN = "+919000000191", NILA = "+919000000192", VIKRAM = "+919000000193", TARA = "+919000000194", RIYA = "+919000000195";
 process.env.META_VERIFY_TOKEN = "test-verify-token-GGGG"; process.env.META_APP_SECRET = SECRET;
 process.env.META_ACCESS_TOKEN = "test-access-token-GGGG"; process.env.META_PHONE_NUMBER_ID = PNID;
-process.env.WHATSAPP_ALLOWED_SENDERS = [MEERA, ARJUN, NILA, VIKRAM, TARA].join(", ");
+process.env.WHATSAPP_ALLOWED_SENDERS = [MEERA, ARJUN, NILA, VIKRAM, TARA, RIYA].join(", ");
 delete process.env.WHATSAPP_OPEN_TO_ALL; delete process.env.WHATSAPP_PROVIDER;
 
 const { freshDb, pool, request, signIn, put, post: apiPost, EMAIL } = await import("./helpers.js");
@@ -79,7 +79,8 @@ test("area matching: case, spaces, dots and hyphens ignored; one typo for 4–6 
 test("new customer: name → gender → area → nearest branch → service → times → summary → Confirm → booked at that branch", async () => {
   assert.match(await say(MEERA, "Hello"), /What's your name\?/);
   assert.equal(await say(MEERA, "Meera Iyer"), "Thanks, Meera Iyer! Which services should I show you?\n1 Men\n2 Women\n3 Show all");
-  assert.equal(await say(MEERA, "2"), "Which area are you in? (for example Tambaram, Chrompet, Pallavaram, Vandalur or Anna Nagar)");
+  assert.equal(await say(MEERA, "2"), "Which area are you in? Choose your branch, or type your area (for example Selaiyur or Pammal).\n" +
+    "1 Anna Nagar\n2 Chrompet\n3 Pallavaram\n4 Tambaram\n5 Vandalur");
   assert.equal((await customer(MEERA)).gender, "women");
   const services = await say(MEERA, "selaiyur");
   assert.match(services, /^Your nearest branch is Tambaram \(3 Demo Lane, Tambaram\)\.\nWhich service would you like\?\n/);
@@ -98,6 +99,19 @@ test("new customer: name → gender → area → nearest branch → service → 
   const mine = await bookingsOf(c.id);
   assert.equal(mine.length, 1);
   assert.equal(mine[0].branch_id, "south"); assert.equal(mine[0].staff_id, "ST3"); assert.equal(mine[0].source, "whatsapp"); assert.equal(mine[0].service_id, "haircut");
+});
+
+test("area question: the branches come as a WhatsApp list; tapping one goes straight to its services (no typing)", async () => {
+  await say(RIYA, "Hi"); await say(RIYA, "Riya P");
+  fakeOutbox.clear();
+  await say(RIYA, "2");                                                        // women -> the area question
+  const sent = fakeOutbox.all().filter((m) => m.to === RIYA).at(-1);
+  assert.equal(sent.interactive?.type, "list", "sent with a Choose list button");
+  assert.deepEqual(sent.interactive.action.sections[0].rows.map((r) => [r.id, r.title]),
+    [["1", "Anna Nagar"], ["2", "Chrompet"], ["3", "Pallavaram"], ["4", "Tambaram"], ["5", "Vandalur"]]);
+  assert.match(sent.interactive.body.text, /or type your area/);
+  const services = await say(RIYA, "4");                                       // a tap sends the row id, like typing 4
+  assert.match(services, /^Your branch: Tambaram \(3 Demo Lane, Tambaram\)\.\nWhich service would you like\?/);
 });
 
 test("gender is asked once only: the next booking goes straight to the area", async () => {
