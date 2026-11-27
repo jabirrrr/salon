@@ -122,8 +122,8 @@ test("BM-2: for a stylist who works only at their branch, a manager changes shif
   // the edit button: the manager's bootstrap gives editId for Central's stylists and receptionists only
   const users = (await bm.get("/api/bootstrap")).body.users;
   const editable = users.filter((u) => u.editId).map((u) => u.id).sort();
-  assert.ok(["ST1", "ST2", "R-Central"].every((id) => editable.includes(id)), editable.join());
-  assert.ok(!editable.includes("ST3") && !editable.includes("BM-North") && !editable.includes("O1"), editable.join());
+  assert.ok(["ST1", "ST2", "R-Chrompet"].every((id) => editable.includes(id)), editable.join());
+  assert.ok(!editable.includes("ST3") && !editable.includes("BM-Anna Nagar") && !editable.includes("O1"), editable.join());
 });
 
 test("BM-2: a shared stylist — the manager changes only their own branch's part; the rest is the owner's", async () => {

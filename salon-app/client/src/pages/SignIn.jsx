@@ -93,7 +93,7 @@ export default function SignIn() {
                   title={`Fill in ${u.email} (${d.id}), then type the password`}
                   className="focus-ring flex flex-col items-center gap-1 rounded-2xl bg-panel px-2 py-3 text-center transition-colors hover:bg-panel-hover"
                 >
-                  <Avatar name={d.id} size="sm" />
+                  <Avatar name={u.name ?? d.id} size="sm" />
                   <span className="text-xs font-medium leading-tight">{d.title}</span>
                   <span className="text-xs leading-tight text-muted">{d.note}</span>
                 </button>

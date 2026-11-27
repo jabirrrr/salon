@@ -92,6 +92,37 @@ export function checkStaffForm({ branchIds, rows = [], withShifts = true }) {
 }
 
 /**
+ * One-click shift suggestions (developer, 2026-11-28). Each returns the new list of editable rows; nothing is saved.
+ * branch: { id, hours: { [isoWeekday]: { open, close } } } — the branch the suggestion is for.
+ *  - "branchHours": one shift per open day, opening to closing time (replaces the rows at that branch)
+ *  - "sameTime":   the first row's start/end on every open day (replaces the rows at that branch)
+ *  - "missingDays": keeps the rows, adds the open days that have no shift yet, with the last row's times
+ * Rows at other branches are kept as they are. Times are clipped to the branch hours of each day.
+ */
+export function suggestShifts(kind, branch, rows = []) {
+  const openDays = WEEKDAYS.filter((d) => branch.hours?.[d]);
+  const others = rows.filter((r) => r.branch !== branch.id);
+  const here = rows.filter((r) => r.branch === branch.id);
+  const clip = (d, start, end) => {
+    const h = branch.hours[d];
+    const s = toMin(start) < toMin(h.open) ? h.open : start;
+    const e = toMin(end) > toMin(h.close) ? h.close : end;
+    return toMin(e) > toMin(s) ? { weekday: d, branch: branch.id, start: s, end: e } : null;
+  };
+  let next;
+  if (kind === "branchHours") next = openDays.map((d) => ({ weekday: d, branch: branch.id, start: branch.hours[d].open, end: branch.hours[d].close }));
+  else if (kind === "sameTime") {
+    const first = here[0] ?? rows[0];
+    next = first ? openDays.map((d) => clip(d, first.start, first.end)).filter(Boolean) : [];
+  } else if (kind === "missingDays") {
+    const last = here[here.length - 1] ?? rows[rows.length - 1];
+    const taken = new Set(rows.map((r) => r.weekday));   // a person can't be at two branches on the same day by this button
+    next = [...here, ...(last ? openDays.filter((d) => !taken.has(d)).map((d) => clip(d, last.start, last.end)).filter(Boolean) : [])];
+  } else next = here;
+  return [...others, ...next].sort((a, b) => a.weekday - b.weekday || toMin(a.start) - toMin(b.start));
+}
+
+/**
  * SWAP-1 "Services they do": [] means every service. Returns the new list to send, or undefined when nothing changed.
  * all: true = every service; picked: the ticked service ids (when all is false).
  */

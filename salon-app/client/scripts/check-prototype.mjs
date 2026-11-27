@@ -262,6 +262,17 @@ check("No 'revenue' in the seed", !words.includes("revenue"));
     offeredAt(db2, own, "central") && !offeredAt(db2, own, "north") && !offeredAt(db2, hair, "north") && offeredAt(db2, hair, "central"));
   check("BM-2: booking a service not offered at the branch -> SERVICE_NOT_AT_BRANCH",
     checkBooking(db2, user("O1"), { org: "demo", branch: "north", stylist: "ST2", service: "colour", date: "2026-12-02", start: "11:00", door: "desk" }).code === "SERVICE_NOT_AT_BRANCH");
+  {
+    const central = seed.BRANCHES.find((b) => b.id === "central");   // Tue–Sun 10:00–20:00
+    const full = SU2.suggestShifts("branchHours", central, []);
+    const same = SU2.suggestShifts("sameTime", central, [{ weekday: 4, branch: "central", start: "11:00", end: "21:00" }]);
+    const miss = SU2.suggestShifts("missingDays", central, [{ weekday: 2, branch: "north", start: "10:00", end: "19:00" }, { weekday: 5, branch: "central", start: "12:00", end: "18:00" }]);
+    check("Shift suggestions: branch hours, same time (clipped to closing), missing days (keeps other branches)",
+      full.length === 6 && full.every((r) => r.start === "10:00" && r.end === "20:00") && !full.some((r) => r.weekday === 1)
+      && same.length === 6 && same.every((r) => r.start === "11:00" && r.end === "20:00")
+      && miss.length === 6 && miss.some((r) => r.branch === "north" && r.weekday === 2) && !miss.some((r) => r.branch === "central" && r.weekday === 2)
+      && miss.filter((r) => r.branch === "central").every((r) => r.start === "12:00" && r.end === "18:00"));
+  }
   check("SWAP-1: services list change — unchanged is undefined, 'every service' is []",
     SU2.serviceIdsChange([], { all: true, picked: [] }) === undefined
     && SU2.serviceIdsChange(["haircut"], { all: true, picked: ["haircut"] }).length === 0

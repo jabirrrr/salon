@@ -35,15 +35,17 @@ export const BRANCHES = [
 // Staff (PRD §30.3). Staff are known by their seed codes; the PRD gives them no personal names.
 export const USERS = [
   { id: "O1", org: "demo", role: "owner", label: "Owner", branches: "all", email: "owner@demo-salon.example" },
-  { id: "BM-North", org: "demo", role: "manager", label: "Branch manager", branches: ["north"], email: "bm.north@demo-salon.example" },
-  { id: "BM-Central", org: "demo", role: "manager", label: "Branch manager", branches: ["central"], email: "bm.central@demo-salon.example" },
-  { id: "R-Central", org: "demo", role: "receptionist", label: "Receptionist", branches: ["central"], email: "desk.central@demo-salon.example" },
+  // `name` = the display name people see (2026-11-28, branches renamed BR-NAMES). The `id` stays the internal code
+  // (membership m-BM-Central, emails) so logins and links keep working.
+  { id: "BM-North", name: "BM-Anna Nagar", org: "demo", role: "manager", label: "Branch manager", branches: ["north"], email: "bm.north@demo-salon.example" },
+  { id: "BM-Central", name: "BM-Chrompet", org: "demo", role: "manager", label: "Branch manager", branches: ["central"], email: "bm.central@demo-salon.example" },
+  { id: "R-Central", name: "R-Chrompet", org: "demo", role: "receptionist", label: "Receptionist", branches: ["central"], email: "desk.central@demo-salon.example" },
   { id: "R-Empty", org: "demo", role: "receptionist", label: "Receptionist (no branch)", branches: [], email: "desk.empty@demo-salon.example" },
   { id: "ST1", org: "demo", role: "stylist", label: "Stylist", branches: ["central"], email: "st1@demo-salon.example", active: true },
   { id: "ST2", org: "demo", role: "stylist", label: "Stylist", branches: ["north", "central"], email: "st2@demo-salon.example", active: true },
   { id: "ST3", org: "demo", role: "stylist", label: "Stylist", branches: ["south"], email: "st3@demo-salon.example", active: true },
-  { id: "BM-East", org: "demo", role: "manager", label: "Branch manager", branches: ["east"], email: "bm.east@demo-salon.example" },
-  { id: "BM-West", org: "demo", role: "manager", label: "Branch manager", branches: ["west"], email: "bm.west@demo-salon.example" },
+  { id: "BM-East", name: "BM-Pallavaram", org: "demo", role: "manager", label: "Branch manager", branches: ["east"], email: "bm.east@demo-salon.example" },
+  { id: "BM-West", name: "BM-Vandalur", org: "demo", role: "manager", label: "Branch manager", branches: ["west"], email: "bm.west@demo-salon.example" },
   { id: "ST4", org: "demo", role: "stylist", label: "Stylist", branches: ["east"], email: "st4@demo-salon.example", active: true },
   { id: "ST5", org: "demo", role: "stylist", label: "Stylist", branches: ["west"], email: "st5@demo-salon.example", active: true },
   { id: "X-Owner", org: "other", role: "owner", label: "Owner", branches: "all", email: "owner@other-salon.example" },

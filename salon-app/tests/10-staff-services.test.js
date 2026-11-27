@@ -317,7 +317,7 @@ test("ADMIN: bootstrap gives the owner what the screen needs; the change trail h
   const boot = (await (await owner()).get("/api/bootstrap")).body;
   const svc = boot.services.find((s) => s.id === "colour");
   for (const k of ["id", "name", "minutes", "buffer", "price", "whatsapp", "active"]) assert.ok(k in svc, k);
-  const st1 = boot.users.find((u) => u.id === "ST1"), bm = boot.users.find((u) => u.id === "BM-Central");
+  const st1 = boot.users.find((u) => u.id === "ST1"), bm = boot.users.find((u) => u.id === "BM-Chrompet");   // display name (BR-NAMES)
   assert.deepEqual([st1.active, st1.branches, st1.editId], [true, ["central"], "ST1"]);
   assert.deepEqual([bm.active, bm.branches, bm.editId], [true, ["central"], "m-BM-Central"]);
   assert.ok(boot.shifts.some((s) => s.stylist === "ST1" && s.branch === "central" && s.day === 2 && s.start === "10:00" && s.end === "19:00"));

@@ -1,13 +1,13 @@
 import { useState } from "react";
 import Shell from "../components/Shell.jsx";
-import { Users, Scissors, MessageCircle, Plus, Pencil, Trash2, Power, AlertTriangle, UserPlus, Copy, KeyRound } from "lucide-react";
+import { Users, Scissors, MessageCircle, Plus, Pencil, Trash2, Power, AlertTriangle, UserPlus, Copy, KeyRound, Wand2 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { rupees, dayName, stamp } from "../lib/time.js";
 import { Avatar, Button, Field, Modal, ErrorNote, inputCls } from "../components/ui.jsx";
 import Select from "../components/Select.jsx";
 import {
   AUDIENCES, BUFFER_CHOICES, WEEKDAYS, timeChoices, checkServiceForm, serviceChanges, checkStaffForm,
-  affectedCount, affectedText, setupErrorMessage, serviceIdsChange,
+  affectedCount, affectedText, setupErrorMessage, serviceIdsChange, suggestShifts,
 } from "../lib/setup.js";
 
 // W4 Staff and services.
@@ -421,6 +421,14 @@ function StaffModal({ person, onClose }) {
   const times = timeChoices(rows.flatMap((r) => [r.start, r.end])).map((v) => ({ value: v, label: t(v) }));
   const branchName = (id) => db.branches.find((b) => b.id === id)?.name ?? "Another branch";   // a manager sees only their own
 
+  // One-click shift suggestions: fill the editable rows (nothing is saved until Save). Other branches' rows stay as they are.
+  const quickBranches = branches.filter((b) => branchIds.includes(b.id) && own(b.id));
+  const branchOf = (r) => quickBranches.find((b) => b.id === r.branch) ?? quickBranches[0];
+  const quickFill = (kind, b) => {
+    if (!b) return;
+    setRows(suggestShifts(kind, b, [...rows, ...fixedRows]).filter((r) => own(r.branch)));
+    setCheck(null); setResult(null);
+  };
   const toggleBranch = (id) => { if (own(id)) setBranchIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])); };
   const setRow = (i, k, v) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const addRow = () => setRows((rs) => {
@@ -521,6 +529,23 @@ function StaffModal({ person, onClose }) {
       {isStylist && (
         <fieldset className="mt-5">
           <legend className="label mb-2 font-medium">Weekly shifts</legend>
+          {quickBranches.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Quick fill">
+              <span className="flex items-center gap-1 text-xs text-muted"><Wand2 size={14} aria-hidden="true" /> Quick fill:</span>
+              {quickBranches.map((b) => (
+                <Button key={b.id} variant="soft" size="sm" onClick={() => quickFill("branchHours", b)}
+                  title={`One shift per day ${b.name} is open, from opening to closing time`}>{b.name} hours, every open day</Button>
+              ))}
+              {rows.length > 0 && (
+                <Button variant="soft" size="sm" onClick={() => quickFill("sameTime", branchOf(rows[0]))}
+                  title={`${t(rows[0].start)}–${t(rows[0].end)} on every day ${branchName(rows[0].branch)} is open`}>Same time every open day</Button>
+              )}
+              {rows.length > 0 && (
+                <Button variant="soft" size="sm" onClick={() => quickFill("missingDays", branchOf(rows[rows.length - 1]))}
+                  title="Adds the open days that have no shift yet, with the last row's times">Add missing days</Button>
+              )}
+            </div>
+          )}
           {rows.length > 0 && (
             <div className="hidden grid-cols-[1fr_1.3fr_1fr_1fr_2.25rem] gap-2 px-1 pb-1 text-xs text-muted sm:grid" aria-hidden="true">
               <span>Day</span><span>Branch</span><span>Start</span><span>End</span><span />
