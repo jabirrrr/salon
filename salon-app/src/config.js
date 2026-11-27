@@ -18,6 +18,9 @@ export const config = {
   // Style photos are files in salon-app/uploads (PHO-1). Vercel has no lasting disk, so online: PHOTO_STORAGE=off
   // (uploads answer 503 with a plain sentence) until object storage replaces the folder.
   photosEnabled: (process.env.PHOTO_STORAGE || "").trim().toLowerCase() !== "off",
+  // PHOTO_STORAGE=db (decision PHO-4, online demo): the photo bytes live in the table style_photo_files (sample images
+  // only) instead of the laptop folder. Empty = the folder (laptop); off = uploads refused.
+  photosInDb: (process.env.PHOTO_STORAGE || "").trim().toLowerCase() === "db",
   // WhatsApp door (decision WA-1). Read lazily; the values are never printed or logged.
   get whatsapp() {
     const e = process.env;
