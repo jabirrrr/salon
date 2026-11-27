@@ -10,6 +10,7 @@ import { botContext, bookViaWhatsapp } from "./whatsapp-booking.js";
 
 const FAKE_REQ = { method: "POST", originalUrl: "/api/whatsapp/webhook" };
 const dayLabel = (date, zone) => DateTime.fromISO(date, { zone }).toFormat("ccc d LLL");
+export const MAX_TIMES = 10, TIMES_PER_DAY = 4;   // v2 time list: WhatsApp list limit; spread over a few days
 const mapUrl = (address) => `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}`;
 
 /** APP-15: only the allow-list, unless the W-LIVE switch (WHATSAPP_OPEN_TO_ALL=yes) is on. */
@@ -23,7 +24,6 @@ export async function orgByPhoneNumberId(phoneNumberId) {
 
 export function makeDeps(org) {
   const orgId = org.id;
-  const zoneOf = async () => (await botContext(orgId)).branches[0]?.timezone ?? TZ;
   return {
     org,
     realNow,
@@ -55,56 +55,75 @@ export function makeDeps(org) {
     },
 
     async findCustomer(sender) {
-      return (await pool.query("SELECT id, display_name FROM customers WHERE org_id=$1 AND phone_e164=$2", [orgId, sender])).rows[0] ?? null;
+      return (await pool.query("SELECT id, display_name, gender FROM customers WHERE org_id=$1 AND phone_e164=$2", [orgId, sender])).rows[0] ?? null;
     },
     /** ON CONFLICT DO NOTHING then read back: two first messages at once still make ONE customer (architecture §7). */
     async createCustomer(sender, name) {
       await pool.query(
         `INSERT INTO customers (org_id, display_name, phone_e164, created_via) VALUES ($1,$2,$3,'whatsapp')
          ON CONFLICT (org_id, phone_e164) DO NOTHING`, [orgId, name, sender]);
-      return (await pool.query("SELECT id, display_name FROM customers WHERE org_id=$1 AND phone_e164=$2", [orgId, sender])).rows[0];
+      return (await pool.query("SELECT id, display_name, gender FROM customers WHERE org_id=$1 AND phone_e164=$2", [orgId, sender])).rows[0];
+    },
+    /** v2 (011): asked once, used only to filter the service list. */
+    async saveGender(customerId, gender) {
+      if (!["men", "women", "all"].includes(gender)) throw new Error("bad gender value");
+      await pool.query("UPDATE customers SET gender=$3 WHERE id=$1 AND org_id=$2", [customerId, orgId, gender]);
     },
 
-    /** Only WhatsApp-bookable, active services (PRD W-05, max 10). */
-    async listServices() {
+    /** v2: every active branch of this salon with the areas it serves (branch_areas), for the nearest-branch question. */
+    async listBranches() {
       return (await pool.query(
-        "SELECT id, name, duration_minutes AS minutes FROM services WHERE org_id=$1 AND active AND bookable_on_whatsapp ORDER BY name LIMIT 10", [orgId])).rows;
+        `SELECT b.id, b.name, b.address, b.phone,
+                coalesce(array_agg(a.area ORDER BY a.id) FILTER (WHERE a.area IS NOT NULL), '{}') AS areas
+           FROM branches b LEFT JOIN branch_areas a ON a.org_id = b.org_id AND a.branch_id = b.id
+          WHERE b.org_id=$1 AND b.archived_at IS NULL
+          GROUP BY b.id, b.name, b.address, b.phone ORDER BY b.name`, [orgId])).rows;
     },
 
-    /** Today and the next four days, never beyond the booking horizon. */
-    async dayOptions() {
-      const zone = await zoneOf();
-      const today = toLocal(now(), zone).date;
-      const out = [];
-      for (let i = 0; i < 5 && i <= org.booking_horizon_days; i++) {
-        const date = addDays(today, i);
-        out.push({ date, label: i === 0 ? `Today (${dayLabel(date, zone)})` : i === 1 ? `Tomorrow (${dayLabel(date, zone)})` : dayLabel(date, zone) });
-      }
-      return out;
+    /** Only WhatsApp-bookable, active services for this audience (PRD W-05, max 10): 'all' always, men/women by the saved choice. */
+    async listServices(gender = "all") {
+      return (await pool.query(
+        `SELECT id, name, duration_minutes AS minutes FROM services
+          WHERE org_id=$1 AND active AND bookable_on_whatsapp AND (audience='all' OR $2='all' OR audience=$2)
+          ORDER BY name LIMIT 10`, [orgId, gender])).rows;
     },
 
-    /** The shared desk search, then the WhatsApp rules: notice, horizon, at most 2 per stylist and 5 in all (PRD §9.5). */
-    async findSlots(serviceId, date) {
+    /**
+     * v2: the next free times at ONE branch, over the coming days (today .. the booking horizon), at most 10 in all
+     * (WhatsApp list limit) and at most 4 a day so several days show. The shared desk search (branch hours, closures,
+     * absences, breaks, shifts, existing bookings, checkBooking) plus the WhatsApp rules: minimum notice, horizon,
+     * and none that overlaps the customer's own bookings (the same customer rule checkBooking applies at booking).
+     */
+    async findTimes(serviceId, branchId, customerId) {
       const ctx = await botContext(orgId);
-      const zone = ctx.branches[0]?.timezone ?? TZ;
-      const lastDay = addDays(toLocal(now(), zone).date, org.booking_horizon_days);
-      if (date > lastDay) return [];
-      const svc = (await pool.query("SELECT 1 FROM services WHERE id=$1 AND org_id=$2 AND active AND bookable_on_whatsapp", [serviceId, orgId])).rows[0];
+      const branch = ctx.branches.find((b) => b.id === branchId);
+      if (!branch) return [];
+      const zone = branch.timezone ?? TZ;
+      const svc = (await pool.query("SELECT duration_minutes FROM services WHERE id=$1 AND org_id=$2 AND active AND bookable_on_whatsapp", [serviceId, orgId])).rows[0];
       if (!svc) return [];
-      let found;
-      try { found = await searchSlots(ctx, FAKE_REQ, { service_id: serviceId, date }); } catch (e) { if (e.name === "404") return []; throw e; }
+      const today = toLocal(now(), zone).date;
       const earliest = addMinutes(now(), org.min_notice_minutes);
-      const perStylist = new Map();
+      const mine = customerId ? (await pool.query(
+        `SELECT start_at, end_at FROM appointments WHERE org_id=$1 AND customer_id=$2 AND status IN ('booked','completed') AND end_at > $3`,
+        [orgId, customerId, now()])).rows : [];
       const picks = [];
-      for (const k of found) {
-        const branch = ctx.branches.find((b) => b.id === k.branch.id);
-        const [dd, tt] = k.start.split("T");
-        if (localToDate(dd, tt, branch.timezone) < earliest) continue;
-        const n = perStylist.get(k.stylist.id) ?? 0;
-        if (n >= 2) continue;
-        perStylist.set(k.stylist.id, n + 1);
-        picks.push({ branch_id: k.branch.id, stylist_id: k.stylist.id, date: dd, time: tt, label: `${tt} · ${k.branch.name} · ${k.stylist.label} (${k.address})` });
-        if (picks.length === 5) break;
+      for (let i = 0; i <= org.booking_horizon_days && picks.length < MAX_TIMES; i++) {
+        const date = addDays(today, i);
+        let found;
+        try { found = await searchSlots(ctx, FAKE_REQ, { service_id: serviceId, branch_id: branchId, date }, { notBefore: earliest }); }
+        catch (e) { if (["404", "SERVICE_INACTIVE"].includes(e.name)) return picks; throw e; }
+        let perDay = 0;
+        for (const k of found) {
+          const [dd, tt] = k.start.split("T");
+          const start = localToDate(dd, tt, zone);
+          if (start < earliest) continue;
+          const end = addMinutes(start, svc.duration_minutes);
+          if (mine.some((a) => a.start_at < end && start < a.end_at)) continue;
+          const day = dayLabel(dd, zone), time12 = DateTime.fromFormat(tt, "HH:mm").toFormat("h:mm a");
+          picks.push({ branch_id: k.branch.id, stylist_id: k.stylist.id, stylist: k.stylist.label, date: dd, time: tt, day, time12,
+            label: `${day} · ${time12} · ${k.stylist.label}` });
+          if (++perDay >= TIMES_PER_DAY || picks.length >= MAX_TIMES) break;
+        }
       }
       return picks;
     },

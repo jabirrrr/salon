@@ -21,6 +21,15 @@ test("SWAP-1: with no list a stylist does every service; the owner can limit ST1
   assert.equal(boot.staffServices.some((x) => x.stylist === "ST2"), false);
 });
 
+test("SWAP-1: the free-times search (desk and WhatsApp) skips a stylist who doesn't do the service", async () => {
+  const desk = (await signIn(EMAIL.RC)).agent;
+  const colour = (await desk.get("/api/slots?service_id=colour&branch_id=central&date=2026-12-04")).body;
+  assert.ok(colour.length > 0, "some colour times exist");
+  assert.equal(colour.some((s) => s.stylist.id === "ST1"), false, JSON.stringify(colour.map((s) => s.stylist)));
+  const cut = (await desk.get("/api/slots?service_id=haircut&branch_id=central&date=2026-12-04")).body;
+  assert.ok(cut.some((s) => s.stylist.id === "ST1"), "ST1 still offered for haircuts");
+});
+
 test("SWAP-1: a booking for a service the stylist doesn't do is refused with STYLIST_CANNOT_DO_SERVICE (422)", async () => {
   const desk = (await signIn(EMAIL.RC)).agent;
   const r = await book(desk, "ST1", "C1", "colour", "11:00");

@@ -20,13 +20,13 @@ const everyDay = (open, close) => Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((
 const monSat = (open, close) => Object.fromEntries([1, 2, 3, 4, 5, 6].map((d) => [d, { open, close }]));
 
 export const BRANCHES = [
-  { id: "north", phone: "+919000000101", org: "demo", name: "North", area: "Northtown", address: "1 Example Street, Northtown", hours: tueSun("10:00", "20:00") },
-  { id: "central", phone: "+919000000102", org: "demo", name: "Central", area: "Midtown", address: "2 Sample Road, Midtown", hours: tueSun("10:00", "20:00") },
-  { id: "south", phone: "+919000000103", org: "demo", name: "South", area: "Southside", address: "3 Demo Lane, Southside", hours: everyDay("11:00", "21:00") },
+  { id: "north", phone: "+919000000101", org: "demo", name: "North", area: "Northtown", address: "1 Example Street, Northtown", areas: ["Anna Nagar", "Kilpauk", "Perambur"], hours: tueSun("10:00", "20:00") },
+  { id: "central", phone: "+919000000102", org: "demo", name: "Central", area: "Midtown", address: "2 Sample Road, Midtown", areas: ["T. Nagar", "Mylapore", "Nungambakkam"], hours: tueSun("10:00", "20:00") },
+  { id: "south", phone: "+919000000103", org: "demo", name: "South", area: "Southside", address: "3 Demo Lane, Southside", areas: ["Tambaram", "Chrompet", "Pallavaram"], hours: everyDay("11:00", "21:00") },
   // Added 2026-11-20 (decision S-1): five demo branches. Not in PRD §30 yet.
-  { id: "east", phone: "+919000000104", org: "demo", name: "East", area: "Eastville", address: "4 Model Street, Eastville", hours: monSat("09:00", "19:00") },
-  { id: "west", phone: "+919000000105", org: "demo", name: "West", area: "Westend", address: "5 Mock Road, Westend", hours: tueSun("10:00", "20:00") },
-  { id: "xmain", phone: "+919000000106", org: "other", name: "X-Main", area: "Midtown", address: "9 Test Avenue, Midtown", hours: everyDay("10:00", "20:00") },
+  { id: "east", phone: "+919000000104", org: "demo", name: "East", area: "Eastville", address: "4 Model Street, Eastville", areas: ["Velachery", "Adyar", "Thiruvanmiyur"], hours: monSat("09:00", "19:00") },
+  { id: "west", phone: "+919000000105", org: "demo", name: "West", area: "Westend", address: "5 Mock Road, Westend", areas: ["Porur", "Vadapalani", "K.K. Nagar"], hours: tueSun("10:00", "20:00") },
+  { id: "xmain", phone: "+919000000106", org: "other", name: "X-Main", area: "Midtown", address: "9 Test Avenue, Midtown", areas: [], hours: everyDay("10:00", "20:00") },
 ];
 
 // Staff (PRD §30.3). Staff are known by their seed codes; the PRD gives them no personal names.
@@ -57,10 +57,10 @@ export const SHIFTS = [
 ];
 
 export const SERVICES = [
-  { id: "haircut", org: "demo", name: "Haircut", minutes: 45, buffer: 0, price: 400, whatsapp: true, active: true },
-  { id: "colour", org: "demo", name: "Hair colour", minutes: 120, buffer: 0, price: 1800, whatsapp: true, active: true },
-  { id: "bridal", org: "demo", name: "Bridal makeup", minutes: 180, buffer: 0, price: 6000, whatsapp: false, active: true },
-  { id: "x-haircut", org: "other", name: "Haircut", minutes: 45, buffer: 0, price: 400, whatsapp: true, active: true },
+  { id: "haircut", org: "demo", name: "Haircut", minutes: 45, buffer: 0, price: 400, whatsapp: true, active: true, audience: "all" },
+  { id: "colour", org: "demo", name: "Hair colour", minutes: 120, buffer: 0, price: 1800, whatsapp: true, active: true, audience: "all" },
+  { id: "bridal", org: "demo", name: "Bridal makeup", minutes: 180, buffer: 0, price: 6000, whatsapp: false, active: true, audience: "women" },
+  { id: "x-haircut", org: "other", name: "Haircut", minutes: 45, buffer: 0, price: 400, whatsapp: true, active: true, audience: "all" },
 ];
 
 export const CUSTOMERS = [

@@ -91,7 +91,7 @@ test("ADMIN: editing a service never changes existing bookings (they keep their 
   const before = (await pool.query("SELECT start_at, end_at, block_end_at, price_at_booking FROM appointments WHERE id='B01'")).rows[0];
   const r = await put(o, "/api/services/haircut", { duration_minutes: 60, buffer_minutes: 15, price: 500, name: "Haircut & style" });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.service, { id: "haircut", name: "Haircut & style", duration_minutes: 60, buffer_minutes: 15, price: 500, bookable_on_whatsapp: true, active: true });
+  assert.deepEqual(r.body.service, { id: "haircut", name: "Haircut & style", duration_minutes: 60, buffer_minutes: 15, price: 500, bookable_on_whatsapp: true, active: true, audience: "all" });
   assert.deepEqual((await pool.query("SELECT start_at, end_at, block_end_at, price_at_booking FROM appointments WHERE id='B01'")).rows[0], before);
   const b01 = (await o.get("/api/bootstrap")).body.appointments.find((a) => a.id === "B01");
   assert.deepEqual([b01.start, b01.end, b01.price], ["11:00", "11:45", 400]);                    // the booking's own end and price

@@ -32,6 +32,24 @@ test("time labels: time · branch · stylist as the title, address as the descri
   for (const x of i.action.sections[0].rows) { assert.ok(x.title.length <= 24); assert.ok((x.description ?? "").length <= 72); }
 });
 
+test("flow v2: gender and summary → 3 buttons; time list → list rows titled day · time, the stylist as the description", () => {
+  const g = toInteractive("Thanks, Priya! Which services should I show you?\n1 Men\n2 Women\n3 Show all");
+  assert.equal(g.type, "button");
+  assert.deepEqual(g.action.buttons.map((b) => [b.reply.id, b.reply.title]), [["1", "Men"], ["2", "Women"], ["3", "Show all"]]);
+  const s = toInteractive("Haircut (45 min) at South, 3 Demo Lane, Southside — Sun 29 Nov, 6:30 PM with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Cancel");
+  assert.equal(s.type, "button"); assert.match(s.body.text, /Shall I book it\?$/);
+  assert.deepEqual(s.action.buttons.map((b) => b.reply.title), ["Confirm", "Other times", "Cancel"]);
+  const lines = Array.from({ length: 10 }, (_, k) => `${k + 1} Mon 30 Nov · ${k + 1}:00 PM · ST3`);
+  const t = toInteractive("Here are the next free times for Haircut at South:\n" + lines.join("\n"));
+  assert.equal(t.type, "list");
+  const rows = t.action.sections[0].rows;
+  assert.equal(rows.length, 10);
+  assert.deepEqual([rows[9].title, rows[9].description], ["Mon 30 Nov · 10:00 PM", "ST3"]);
+  for (const x of rows) assert.ok(x.title.length <= 24);
+  const b = toInteractive("Sorry, I couldn't find a branch for that area. Please choose a branch:\n1 Central (T. Nagar, Mylapore, Nungambakkam)\n2 East (Velachery, Adyar, Thiruvanmiyur)");
+  assert.deepEqual([b.action.sections[0].rows[0].title, b.action.sections[0].rows[0].description], ["Central", "T. Nagar, Mylapore, Nungambakkam"]);
+});
+
 test("booking confirmation keeps all its text in the body and offers 2 buttons", () => {
   const i = toInteractive("You're booked! ✅ Haircut, Mon 30 Nov, 09:00 at East with ST4.\n📍 14 East Street https://maps.example\nTo change or cancel, please call East on +91 90000 00001.\n1 Book another\n2 My bookings");
   assert.equal(i.type, "button");

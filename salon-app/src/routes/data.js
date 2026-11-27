@@ -15,7 +15,7 @@ import { requestFeedback } from "../services/whatsapp-feedback.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { listNotifications, markNotificationsSeen } from "../services/notifications.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
-import { createService, editService, editStaff, addStaff, setReviewLink, changesFor } from "../services/admin.js";
+import { createService, editService, editStaff, addStaff, setReviewLink, setBranchAreas, changesFor } from "../services/admin.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -31,6 +31,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const org = (await q("SELECT * FROM orgs WHERE id=$1", [ctx.orgId]))[0];
   const branches = await q("SELECT * FROM branches WHERE org_id=$1 AND archived_at IS NULL AND id = ANY($2) ORDER BY name", [ctx.orgId, branchIds]);
   const hours = await q("SELECT * FROM branch_hours WHERE org_id=$1", [ctx.orgId]);
+  const areas = await q("SELECT branch_id, area FROM branch_areas WHERE org_id=$1 ORDER BY id", [ctx.orgId]);   // 011
   const people = await q(
     `SELECT u.id AS user_id, u.display_name, u.email, m.id AS membership_id, m.role, m.active, s.id AS staff_id,
             coalesce(array_agg(a.branch_id) FILTER (WHERE a.branch_id IS NOT NULL), '{}') AS branch_ids
@@ -53,7 +54,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
   // at their branches (others are found with POST /api/customers/lookup, rate-limited); a stylist only their own
   // customers, never phones (PRD §13)
   const customers = isStylist
-    ? await q("SELECT id, org_id, display_name, created_via, photo_consent, photo_consent_at, photo_consent_by, photo_consent_via, style_note, style_note_by FROM customers WHERE org_id=$1 AND id = ANY($2)", [ctx.orgId, customerIds])
+    ? await q("SELECT id, org_id, display_name, created_via, gender, photo_consent, photo_consent_at, photo_consent_by, photo_consent_via, style_note, style_note_by FROM customers WHERE org_id=$1 AND id = ANY($2)", [ctx.orgId, customerIds])
     : ctx.role === "owner"
       ? await q("SELECT * FROM customers WHERE org_id=$1 ORDER BY display_name", [ctx.orgId])
       : await q(`SELECT * FROM customers WHERE org_id=$1 AND (id = ANY($2) OR created_branch_id = ANY($3)) ORDER BY display_name`,
@@ -74,6 +75,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
     branches: branches.map((b) => ({
       id: b.id, org: b.org_id, name: b.name, area: b.area, address: b.address, phone: b.phone,
       googleReviewUrl: isStylist ? undefined : b.google_review_url ?? null,   // D13-G
+      areas: areas.filter((a) => a.branch_id === b.id).map((a) => a.area),   // 011: areas this branch serves (WhatsApp)
       hours: Object.fromEntries(hours.filter((h) => h.branch_id === b.id).map((h) => [h.weekday, { open: hhmm(h.open_time), close: hhmm(h.close_time) }])),
     })),
     users: people
@@ -86,8 +88,9 @@ r.get("/bootstrap", wrap(async (req, res) => {
     shifts: shifts.map((s) => ({ stylist: s.staff_id, branch: s.branch_id, day: s.weekday, start: hhmm(s.start_time), end: hhmm(s.end_time) })),
     staffServices: staffServices.map((r) => ({ stylist: r.staff_id, service: r.service_id })),   // SWAP-1: none for a stylist = every service
     services: services.map((s) => ({ id: s.id, org: s.org_id, name: s.name, minutes: s.duration_minutes, buffer: s.buffer_minutes,
-      price: isStylist ? undefined : s.price, whatsapp: s.bookable_on_whatsapp, active: s.active })),
+      price: isStylist ? undefined : s.price, whatsapp: s.bookable_on_whatsapp, active: s.active, audience: s.audience })),
     customers: customers.map((c) => ({ id: c.id, org: c.org_id, name: c.display_name, phone: c.phone_e164 ?? null, createdVia: c.created_via,
+      gender: c.gender ?? null,   // 011: men | women | all, chosen once on WhatsApp
       photoConsent: c.photo_consent,
       photoConsentGranted: c.photo_consent_at ? { date: toLocal(c.photo_consent_at).date, by: memberStaff[c.photo_consent_by] ?? null, via: c.photo_consent_via } : null,
       note: c.style_note ? { text: c.style_note, by: c.style_note_by } : null })),
@@ -315,6 +318,7 @@ r.put("/services/:id", wrap(async (req, res) => res.json(await editService(req.c
 r.put("/staff/:id", wrap(async (req, res) => res.json(await editStaff(req.ctx, req, req.params.id, req.body))));
 r.post("/staff", wrap(async (req, res) => res.status(201).json(await addStaff(req.ctx, req, req.body))));
 r.put("/branches/:id/review-link", wrap(async (req, res) => res.json(await setReviewLink(req.ctx, req, req.params.id, req.body))));
+r.put("/branches/:id/areas", wrap(async (req, res) => res.json(await setBranchAreas(req.ctx, req, req.params.id, req.body))));
 r.get("/changes", wrap(async (req, res) => res.json(await changesFor(req.ctx, req, req.query))));
 
 // Weekly summary from the database (PRD §14, §30.8). Owner: all; BM: own branches; others 403.

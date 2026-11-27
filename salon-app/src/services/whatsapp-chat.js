@@ -2,6 +2,10 @@
 // everything it needs comes in through `d` (see whatsapp-db.js for the real one), so it can be tested without Meta.
 // Replies are short plain text; the customer answers with a number or a word. Numbered choices at the end of a reply
 // are sent as WhatsApp buttons or a list by whatsapp-sender.js (KAP-2), with the numbers as ids: keep them "N Label".
+//
+// Booking flow v2 (developer decision 2026-11-27, migration 011): name (new customers) -> gender, asked once and saved
+// (only filters the service list) -> area (typed, matched to the branches' areas, never stored) -> nearest branch ->
+// service -> the next free times at that branch -> summary -> 1 Confirm / 2 Other times / 3 Cancel.
 export const IDLE_MS = 30 * 60 * 1000;          // PRD §22.1 (proposal): 30 minutes idle -> start again
 export const MAX_NAME_TRIES = 3;
 const NAME_RE = /^\p{L}[\p{L}\p{M} .'’-]{0,79}$/u;
@@ -15,6 +19,39 @@ export const privacyNotice = (salon) =>
 
 export const cleanName =(t) => { const s = String(t ?? "").trim().replace(/\s+/g, " "); return NAME_RE.test(s) ? s : null; };
 const norm = (t) => String(t ?? "").trim().toLowerCase().replace(/[.!]+$/, "");
+
+// ---- area matching (pure, exported for tests) ----
+/** Case-insensitive, without spaces, dots, hyphens (and apostrophes/commas): "K.K. Nagar" -> "kknagar". */
+export const normArea = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[\s.\-'’,]+/g, "");
+export function editDistance(a, b) {
+  const prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0]; prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const keep = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = keep;
+    }
+  }
+  return prev[b.length];
+}
+/** A small typo is fine: up to 1 wrong letter for areas of 4–6 letters, up to 2 for 7 or more, none below 4. */
+const typoAllowance = (len) => (len >= 7 ? 2 : len >= 4 ? 1 : 0);
+/**
+ * The branches whose area list contains the typed area. Exact matches (after normArea) win; only if there is none,
+ * areas within the typo allowance count. branches: [{ id, name, address, areas: [text] }].
+ */
+export function matchBranches(input, branches) {
+  const q = normArea(input);
+  if (q.length < 2 || q.length > 40) return [];
+  const areasOf = (b) => (b.areas ?? []).map(normArea).filter(Boolean);
+  const exact = branches.filter((b) => areasOf(b).includes(q));
+  if (exact.length) return exact;
+  return branches.filter((b) => areasOf(b).some((a) => {
+    const k = typoAllowance(a.length);
+    return k > 0 && Math.abs(a.length - q.length) <= k && editDistance(a, q) <= k;
+  }));
+}
 
 // plain sentences for the booking refusals (PRD §27): never an error code
 const SENTENCE = {
@@ -34,24 +71,83 @@ const SENTENCE = {
 const FRESH_OTHERS = new Set(["STAFF_CONFLICT", "STAFF_ON_BREAK", "STAFF_ABSENT", "STAFF_NOT_ON_SHIFT_AT_BRANCH", "BRANCH_CLOSED", "OUTSIDE_BRANCH_HOURS", "START_IN_PAST", "OUTSIDE_BOOKING_WINDOW"]);
 
 const menu = "1 Book\n2 My bookings\n3 Help\n(Reply with a number)";
+const GENDER_Q = "Which services should I show you?\n1 Men\n2 Women\n3 Show all";
+const GENDER_WORDS = { 1: "men", men: "men", man: "men", male: "men", 2: "women", women: "women", woman: "women", female: "women", ladies: "women", 3: "all", all: "all", "show all": "all" };
+const AREA_Q = "Which area are you in? (for example Tambaram, Chrompet or Pallavaram)";
+const CONFIRM_CHOICES = "1 Confirm\n2 Other times\n3 Cancel";
 // D13 rating list (also sent by whatsapp-feedback.js): row 1 = 5 stars … row 5 = 1 star
 export const RATING_LABELS = ["★★★★★ Excellent", "★★★★ Good", "★★★ OK", "★★ Poor", "★ Bad"];
 const RATING_STARS = [5, 4, 3, 2, 1];
 const pick = (t, n) => { const m = /^\s*(\d{1,2})\s*$/.exec(t); const i = m ? Number(m[1]) : NaN; return i >= 1 && i <= n ? i - 1 : -1; };
+const branchOf = (b) => ({ id: b.id, name: b.name, address: b.address, phone: b.phone ?? "" });
 
 /**
  * One incoming message -> { customerId?, replies: [{ kind, text }] }. Saves the sender's state through d.saveSession.
  * d: { org:{name}, realNow(), loadSession(sender), saveSession(sender, state, context), clearSession(sender),
- *      findCustomer(sender), createCustomer(sender, name), listServices(), dayOptions(), findSlots(serviceId, date),
- *      book(customerId, slot, serviceId), myBookings(customerId), contact(customerId) }
+ *      findCustomer(sender) -> {id, display_name, gender}, createCustomer(sender, name), saveGender(customerId, gender),
+ *      listBranches() -> [{id, name, address, phone, areas}], listServices(gender),
+ *      findTimes(serviceId, branchId, customerId) -> [{branch_id, stylist_id, stylist, date, time, day, time12, label}],
+ *      book(customerId, slot, serviceId), myBookings(customerId), contact(customerId), saveRating, saveComment }
  */
 export async function handleMessage(d, sender, rawText) {
   const t = norm(rawText);
   const say = (kind, text) => ({ kind, text });
-  const customer = await d.findCustomer(sender);
+  let customer = await d.findCustomer(sender);
   let s = await d.loadSession(sender);
   // idle: start again (nothing booked is lost). Not for the after-visit rating: customers answer it hours later.
   if (s && !String(s.state).startsWith("feedback") && d.realNow() - new Date(s.updated_at) > IDLE_MS) s = null;
+
+  const out = (replies) => ({ customerId: customer?.id, replies });
+  const help = async () => {
+    const c = await d.contact(customer.id);
+    await d.saveSession(sender, "menu", {});
+    return out([say("chat", `I can book an appointment or show your bookings. Tap Book to start, or call ${c.name} on ${c.phone} to talk to us.\n${menu}`)]);
+  };
+  // ---- booking v2 steps ----
+  const askGender = async (prefix = "") => {
+    await d.saveSession(sender, "gender", {});
+    return out([say("chat", `${prefix}${GENDER_Q}`)]);
+  };
+  const askArea = async (prefix = "") => {
+    await d.saveSession(sender, "area", {});
+    return out([say("chat", `${prefix}${AREA_Q}`)]);
+  };
+  const startBooking = (prefix = "") => (customer.gender ? askArea(prefix) : askGender(prefix));
+  const showServices = async (branch, prefix = "") => {
+    const services = await d.listServices(customer.gender ?? "all");
+    if (!services.length) {
+      await d.saveSession(sender, "menu", {});
+      return out([say("chat", `${prefix}Sorry, there is nothing to book on WhatsApp right now. Please call ${branch.name} on ${branch.phone}.\n${menu}`)]);
+    }
+    await d.saveSession(sender, "service", { branch: branchOf(branch), services });
+    return out([say("chat", `${prefix}Which service would you like?\n` + services.map((x, i) => `${i + 1} ${x.name} · ${x.minutes} min`).join("\n"))]);
+  };
+  const branchChoice = (list, withAreas) => list.map((b, i) =>
+    `${i + 1} ${b.name}${withAreas ? (b.areas?.length ? ` (${b.areas.join(", ")})` : "") : ` (${b.address})`}`).join("\n");
+  const fromArea = async (text) => {
+    const branches = await d.listBranches();
+    if (!branches.length) return help();
+    const found = matchBranches(text, branches);
+    if (found.length === 1) return showServices(found[0], `Your nearest branch is ${found[0].name} (${found[0].address}).\n`);
+    const several = found.length > 1;
+    const list = several ? found : branches;
+    await d.saveSession(sender, "branch", { branches: list.map((b) => ({ ...branchOf(b), areas: b.areas ?? [] })), withAreas: !several });
+    return out([say("chat", (several ? "These branches serve that area. Which one would you like?\n"
+      : "Sorry, I couldn't find a branch for that area. Please choose a branch:\n") + branchChoice(list, !several))]);
+  };
+  const offerTimes = async (ctx, prefix = "") => {
+    const base = { branch: ctx.branch, serviceId: ctx.serviceId, serviceName: ctx.serviceName, minutes: ctx.minutes };
+    const slots = await d.findTimes(base.serviceId, base.branch.id, customer.id);
+    if (!slots.length) {
+      await d.saveSession(sender, "menu", {});
+      return out([say("slot_list", `${prefix}Sorry, ${base.branch.name} has no free times for ${base.serviceName} in the coming days. Please call ${base.branch.name} on ${base.branch.phone}.\n1 Book`)]);
+    }
+    await d.saveSession(sender, "slot", { ...base, slots });
+    const head = prefix ? `${prefix}Here are other free times:` : `Here are the next free times for ${base.serviceName} at ${base.branch.name}:`;
+    return out([say(prefix ? "slot_taken_suggestions" : "slot_list", `${head}\n${slots.map((x, i) => `${i + 1} ${x.label}`).join("\n")}`)]);
+  };
+  const summary = (ctx) =>
+    `${ctx.serviceName} (${ctx.minutes} min) at ${ctx.branch.name}, ${ctx.branch.address} — ${ctx.slot.day}, ${ctx.slot.time12} with ${ctx.slot.stylist}. Shall I book it?\n${CONFIRM_CHOICES}`;
 
   // ---- unknown sender: W-03 / W-04 ----
   if (!customer) {
@@ -62,9 +158,8 @@ export async function handleMessage(d, sender, rawText) {
     }
     const name = cleanName(rawText);
     if (name) {
-      const created = await d.createCustomer(sender, name);                 // exactly one customer, created_via whatsapp (AC-16)
-      await d.saveSession(sender, "menu", {});
-      return { customerId: created.id, replies: [say("greeting", `Thanks, ${created.display_name}! What would you like to do?\n${menu}`)] };
+      customer = await d.createCustomer(sender, name);                      // exactly one customer, created_via whatsapp (AC-16)
+      return startBooking(`Thanks, ${customer.display_name}! `);            // v2: straight into booking, no menu in between
     }
     const tries = (s.context?.tries ?? 0) + 1;
     if (tries >= MAX_NAME_TRIES) {                                           // three invalid replies -> W-91
@@ -77,13 +172,7 @@ export async function handleMessage(d, sender, rawText) {
 
   // ---- known sender ----
   const cid = customer.id;
-  const out = (replies) => ({ customerId: cid, replies });
   const greet = async () => { await d.saveSession(sender, "menu", {}); return out([say("greeting", `Hi ${customer.display_name}! 👋 What would you like to do?\n${menu}`)]); };
-  const help = async () => {
-    const c = await d.contact(cid);
-    await d.saveSession(sender, "menu", {});
-    return out([say("chat", `I can book an appointment or show your bookings. Tap Book to start, or call ${c.name} on ${c.phone} to talk to us.\n${menu}`)]);
-  };
   const change = async () => {
     const c = await d.contact(cid);
     await d.saveSession(sender, "menu", {});
@@ -94,29 +183,6 @@ export async function handleMessage(d, sender, rawText) {
     await d.saveSession(sender, "menu", {});
     return out([say("chat", (list.length ? `Your upcoming bookings:\n${list.join("\n")}` : "You have no upcoming bookings.") + "\n1 Book\n2 Change or cancel")]);
   };
-  const startBooking = async () => {
-    const services = await d.listServices();
-    if (!services.length) return help();
-    await d.saveSession(sender, "service", { services });
-    return out([say("chat", "Which service would you like?\n" + services.map((x, i) => `${i + 1} ${x.name} · ${x.minutes} min`).join("\n"))]);
-  };
-  const offerSlots = async (ctx, prefix = "") => {
-    let date = ctx.date;
-    let slots = await d.findSlots(ctx.serviceId, date);
-    let note = "";
-    if (!slots.length && ctx.canFallback && ctx.nextDate) {                  // W-09: nothing today -> tomorrow
-      date = ctx.nextDate; slots = await d.findSlots(ctx.serviceId, date);
-      note = "Sorry, we're fully booked today. Tomorrow's free times:";
-    }
-    if (!slots.length) {
-      const c = await d.contact(cid);
-      await d.saveSession(sender, "menu", {});
-      return out([say("slot_list", `${prefix}Sorry, we have no free times then. Please choose another day or call ${c.name} on ${c.phone}.\n1 Book`)]);
-    }
-    await d.saveSession(sender, "slot", { ...ctx, date, slots });
-    const head = prefix ? `${prefix}Here are other free times:` : note || `Here are the next free times for ${ctx.serviceName}:`;
-    return out([say(prefix ? "slot_taken_suggestions" : "slot_list", `${head}\n${slots.map((x, i) => `${i + 1} ${x.label}`).join("\n")}`)]);
-  };
 
   // W-41: while waiting for the optional comment, ANY text is the comment (it may well contain "change" or "hi")
   if (s?.state === "feedback_comment") {
@@ -126,8 +192,9 @@ export async function handleMessage(d, sender, rawText) {
     return out([say("thank_you", `Thanks, ${customer.display_name}! See you next time. 💇`)]);
   }
 
-  // words that work in any step
-  if (/\b(cancel|change|reschedule)\b/.test(t)) return change();
+  // words that work in any step ("cancel" on the summary means: don't book this one)
+  const cancelAtSummary = s?.state === "confirm" && t === "cancel";
+  if (!cancelAtSummary && /\b(cancel|change|reschedule)\b/.test(t)) return change();
   if (!s || ["hi", "hello", "hey", "hii", "start", "restart", "menu"].includes(t)) return greet();
   if (t === "help") return help();
   if (t === "book") return startBooking();
@@ -141,32 +208,44 @@ export async function handleMessage(d, sender, rawText) {
       if (t === "3") return help();
       return out([say("chat", `Sorry, I didn't get that.\n${menu}`)]);
     }
+    case "gender": {
+      const g = GENDER_WORDS[t];
+      if (!g) return out([say("chat", `Please reply with 1, 2 or 3.\n${GENDER_Q}`)]);
+      await d.saveGender(cid, g);                                            // asked once: saved on the customer
+      customer = { ...customer, gender: g };
+      return askArea();
+    }
+    case "area":
+      return fromArea(rawText);                                              // the typed area is matched, never stored
+    case "branch": {
+      const list = ctx.branches ?? [];
+      const i = pick(t, list.length);
+      if (i >= 0) return showServices(list[i], `Your branch: ${list[i].name} (${list[i].address}).\n`);
+      const again = matchBranches(rawText, await d.listBranches());          // they typed another area instead
+      if (again.length === 1) return showServices(again[0], `Your nearest branch is ${again[0].name} (${again[0].address}).\n`);
+      return out([say("chat", "Please reply with the number of a branch:\n" + branchChoice(list, ctx.withAreas))]);
+    }
     case "service": {
       const i = pick(t, ctx.services.length);
       if (i < 0) return out([say("chat", "Please reply with the number of a service:\n" + ctx.services.map((x, n) => `${n + 1} ${x.name}`).join("\n"))]);
-      const days = await d.dayOptions();
-      await d.saveSession(sender, "day", { serviceId: ctx.services[i].id, serviceName: ctx.services[i].name, days });
-      return out([say("chat", "Which day?\n" + days.map((x, n) => `${n + 1} ${x.label}`).join("\n"))]);
-    }
-    case "day": {
-      const i = pick(t, ctx.days.length);
-      if (i < 0) return out([say("chat", "Please reply with the number of a day:\n" + ctx.days.map((x, n) => `${n + 1} ${x.label}`).join("\n"))]);
-      return offerSlots({ serviceId: ctx.serviceId, serviceName: ctx.serviceName, date: ctx.days[i].date, canFallback: i === 0, nextDate: ctx.days[1]?.date });
-    }
-    // ---- after the visit, star rating (D13-W). No longer started since D13-G (Google link instead); kept so a rating
-    //      request already sent on 2026-11-26 can still be answered ----
-    case "feedback": {
-      const i = pick(t, RATING_STARS.length);
-      if (i < 0) return out([say("feedback_request", "Please choose a rating:\n" + RATING_LABELS.map((x, n) => `${n + 1} ${x}`).join("\n"))]);
-      const saved = await d.saveRating(cid, ctx.appointmentId, RATING_STARS[i]);
-      if (!saved) { await d.saveSession(sender, "menu", {}); return out([say("chat", `Thanks, ${customer.display_name}! This visit already has a rating.\n${menu}`)]); }
-      await d.saveSession(sender, "feedback_comment", { appointmentId: ctx.appointmentId });
-      return out([say("chat", "Thank you! Anything you'd like to add? (optional)\n1 No, that's all")]);
+      const svc = ctx.services[i];
+      return offerTimes({ branch: ctx.branch, serviceId: svc.id, serviceName: svc.name, minutes: svc.minutes });
     }
     case "slot": {
       const i = pick(t, ctx.slots.length);
       if (i < 0) return out([say("chat", "Please reply with the number of a time, or send HI to start again.")]);
-      const slot = ctx.slots[i];
+      const next = { branch: ctx.branch, serviceId: ctx.serviceId, serviceName: ctx.serviceName, minutes: ctx.minutes, slot: ctx.slots[i] };
+      await d.saveSession(sender, "confirm", next);
+      return out([say("summary", summary(next))]);
+    }
+    case "confirm": {
+      if (["2", "other times", "other"].includes(t)) return offerTimes(ctx);
+      if (["3", "cancel", "no"].includes(t)) {
+        await d.saveSession(sender, "menu", {});
+        return out([say("chat", `OK, nothing is booked. What would you like to do?\n${menu}`)]);
+      }
+      if (!["1", "confirm", "yes", "ok"].includes(t)) return out([say("chat", `Please reply 1 to book it, 2 for other times or 3 to cancel.\n${CONFIRM_CHOICES}`)]);
+      const slot = ctx.slot;
       try {
         const done = await d.book(cid, slot, ctx.serviceId);
         await d.saveSession(sender, "menu", {});
@@ -186,10 +265,20 @@ export async function handleMessage(d, sender, rawText) {
           await d.saveSession(sender, "menu", {});
           return out([say("chat", `${SENTENCE[e.name]}\n${menu}`)]);
         }
-        return offerSlots({ ...ctx, canFallback: false }, `${SENTENCE[e.name]} `);   // W-13: nothing saved, fresh list
+        return offerTimes(ctx, `${SENTENCE[e.name]} `);                       // W-13: nothing saved, fresh list
       }
     }
+    // ---- after the visit, star rating (D13-W). No longer started since D13-G (Google link instead); kept so a rating
+    //      request already sent on 2026-11-26 can still be answered ----
+    case "feedback": {
+      const i = pick(t, RATING_STARS.length);
+      if (i < 0) return out([say("feedback_request", "Please choose a rating:\n" + RATING_LABELS.map((x, n) => `${n + 1} ${x}`).join("\n"))]);
+      const saved = await d.saveRating(cid, ctx.appointmentId, RATING_STARS[i]);
+      if (!saved) { await d.saveSession(sender, "menu", {}); return out([say("chat", `Thanks, ${customer.display_name}! This visit already has a rating.\n${menu}`)]); }
+      await d.saveSession(sender, "feedback_comment", { appointmentId: ctx.appointmentId });
+      return out([say("chat", "Thank you! Anything you'd like to add? (optional)\n1 No, that's all")]);
+    }
     default:
-      return greet();
+      return greet();                                                        // includes sessions left in the old "day" step
   }
 }

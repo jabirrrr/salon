@@ -26,7 +26,7 @@ const mapUrl = (address) => `https://www.openstreetmap.org/search?query=${encode
  * Per stylist the list is back-to-back (§9.5 rule 1): the earliest free start, then the next free start at or after
  * the end of the previous one. No customer, phone or price is ever returned (free/busy only, D6, AC-08).
  */
-export async function searchSlots(ctx, req, query) {
+export async function searchSlots(ctx, req, query, { notBefore } = {}) {   // notBefore: the WhatsApp door's minimum notice
   if (!isDesk(ctx)) { await logDenied(ctx, req, 403); throw forbidden(); }
   const q = parse(slotQuerySchema, query);
 
@@ -52,8 +52,11 @@ export async function searchSlots(ctx, req, query) {
        JOIN staff st ON st.id = sh.staff_id AND st.org_id = sh.org_id
        JOIN memberships m ON m.id = st.membership_id AND m.org_id = st.org_id AND m.active
        JOIN branch_hours h ON h.branch_id = sh.branch_id AND h.org_id = sh.org_id AND h.weekday = sh.weekday
-      WHERE sh.org_id = $1 AND sh.weekday = $2 AND sh.branch_id = ANY($3) AND ($4::text IS NULL OR sh.staff_id = $4)`,
-    [ctx.orgId, weekday, branches.map((b) => b.id), q.stylist_id ?? null])).rows;
+      WHERE sh.org_id = $1 AND sh.weekday = $2 AND sh.branch_id = ANY($3) AND ($4::text IS NULL OR sh.staff_id = $4)
+        -- SWAP-1: skip stylists with a services list that leaves this service out (no list = every service)
+        AND (NOT EXISTS (SELECT 1 FROM staff_services ss WHERE ss.org_id = sh.org_id AND ss.staff_id = sh.staff_id)
+             OR EXISTS (SELECT 1 FROM staff_services ss WHERE ss.org_id = sh.org_id AND ss.staff_id = sh.staff_id AND ss.service_id = $5))`,
+    [ctx.orgId, weekday, branches.map((b) => b.id), q.stylist_id ?? null, svc.id])).rows;
   const byId = Object.fromEntries(branches.map((b) => [b.id, b]));
   const candidates = [];
   for (const sh of shifts) {
@@ -62,7 +65,7 @@ export async function searchSlots(ctx, req, query) {
     for (let m = Math.ceil(from / 15) * 15; m + svc.duration_minutes <= to; m += 15) {
       const b = byId[sh.branch_id];
       const start = localToDate(date, toHHMM(m), b.timezone);
-      if (!start || start < now()) continue;
+      if (!start || start < (notBefore && notBefore > now() ? notBefore : now())) continue;
       candidates.push({ b, staffId: sh.staff_id, label: sh.display_name, minute: m, start });
     }
   }

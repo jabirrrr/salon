@@ -42,13 +42,23 @@ export function checkServiceForm(form, existing = [], selfId = null) {
   if (!Number.isInteger(price)) errors.price = "Enter the price in whole rupees.";
   else if (price < 0 || price > L.maxPrice) errors.price = "Enter a price from ₹0 upwards.";
 
+  const audience = form.audience;
+  if (audience !== undefined && !AUDIENCES.some((a) => a.value === audience)) errors.audience = "Choose Everyone, Men or Women.";
+
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, body: { name, duration_minutes: minutes, buffer_minutes: buffer, price } };
+  return { ok: true, body: { name, duration_minutes: minutes, buffer_minutes: buffer, price, ...(audience !== undefined ? { audience } : {}) } };
 }
+
+/** Who a service is for (migration 011). WhatsApp shows it only to customers who chose that list (or "Show all"). */
+export const AUDIENCES = [
+  { value: "all", label: "Everyone" },
+  { value: "men", label: "Men" },
+  { value: "women", label: "Women" },
+];
 
 /** Only the fields that changed, for PUT /api/services/:id. */
 export function serviceChanges(service, body) {
-  const before = { name: service.name, duration_minutes: service.minutes, buffer_minutes: service.buffer ?? 0, price: service.price };
+  const before = { name: service.name, duration_minutes: service.minutes, buffer_minutes: service.buffer ?? 0, price: service.price, audience: service.audience ?? "all" };
   return Object.fromEntries(Object.entries(body).filter(([k, v]) => before[k] !== v));
 }
 

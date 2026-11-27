@@ -332,6 +332,10 @@ export function StoreProvider({ children }) {
       async setReviewLink(branchId, url) {
         return change("PUT", `/branches/${encodeURIComponent(branchId)}/review-link`, { url });
       },
+      // 011 (owner only): the areas a branch serves; WhatsApp matches the customer's area against them
+      async setBranchAreas(branchId, areas) {
+        return change("PUT", `/branches/${encodeURIComponent(branchId)}/areas`, { areas });
+      },
       // STF-2: returns { id, name, temporary_password } once; the screen shows it to the owner, never stores it
       async addStaff(body) {
         return change("POST", "/staff", body);
