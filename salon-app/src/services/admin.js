@@ -13,6 +13,14 @@ import { parse } from "./booking.js";
 
 async function ownerOnly(ctx, req) { if (ctx.role !== "owner") { await logDenied(ctx, req, 403); throw forbidden(); } }
 
+// BM-2 (2026-11-27): a branch manager does what the owner does, for their own branch(es) only. What reaches another
+// branch stays with the owner: salon-wide services, other branches' settings, and person-wide settings (switch off,
+// services) of someone who also works at another branch.
+const isManager = (ctx) => ctx.role === "branch_manager";
+const ownBranch = (ctx, branchId) => ctx.role === "owner" || (isManager(ctx) && ctx.branchIds.has(branchId));
+async function ownerOrManager(ctx, req) { if (ctx.role !== "owner" && !isManager(ctx)) { await logDenied(ctx, req, 403); throw forbidden(); } }
+async function deny(ctx, req) { await logDenied(ctx, req, 403); return forbidden(); }
+
 async function audit(c, ctx, entity, entityId, field, oldValue, newValue) {
   await c.query(
     `INSERT INTO admin_changes (org_id, actor_membership_id, entity, entity_id, field, old_value, new_value, at)
@@ -30,6 +38,7 @@ const audience = z.enum(["all", "men", "women"]);   // 011: who the service is f
 const createServiceSchema = z.object({
   name, duration_minutes: minutes, buffer_minutes: buffer, price: money, bookable_on_whatsapp: z.boolean().optional(),
   audience: audience.optional(),
+  branch_id: z.string().min(1).max(64).nullable().optional(),   // BM-2: null/absent = every branch (owner); a branch = that branch only
 }).strict();
 const editServiceSchema = z.object({
   name: name.optional(), duration_minutes: minutes.optional(), buffer_minutes: buffer.optional(), price: money.optional(),
@@ -46,23 +55,31 @@ async function nameTaken(c, orgId, svcName, exceptId = null) {
 }
 
 export const serviceOut = (s) => ({ id: s.id, name: s.name, duration_minutes: s.duration_minutes, buffer_minutes: s.buffer_minutes,
-  price: s.price, bookable_on_whatsapp: s.bookable_on_whatsapp, active: s.active, audience: s.audience });
+  price: s.price, bookable_on_whatsapp: s.bookable_on_whatsapp, active: s.active, audience: s.audience, branch_id: s.branch_id ?? null });
 
-/** POST /api/services -> 201 { id } */
+/** POST /api/services -> 201 { id } — owner (any branch or salon-wide); branch manager: a service for their own branch only. */
 export async function createService(ctx, req, body) {
-  await ownerOnly(ctx, req);
+  await ownerOrManager(ctx, req);
   const b = parse(createServiceSchema, body);
+  let branchId = b.branch_id ?? null;
+  if (isManager(ctx)) {
+    if (branchId === null && ctx.branchIds.size === 1) branchId = [...ctx.branchIds][0];   // their one branch
+    if (branchId === null) throw fail("VALIDATION_FAILED", { fields: ["branch_id"], rule: "choose one of your branches" });
+    if (!ownBranch(ctx, branchId)) throw await deny(ctx, req);
+  }
   try {
     return await tx(async (c) => {
+      if (branchId !== null && !(await c.query("SELECT 1 FROM branches WHERE id=$1 AND org_id=$2 AND archived_at IS NULL", [branchId, ctx.orgId])).rows.length)
+        throw fail("UNKNOWN_BRANCH", { fields: ["branch_id"] });
       if (await nameTaken(c, ctx.orgId, b.name)) throw fail("SERVICE_NAME_TAKEN");
       const wa = b.bookable_on_whatsapp ?? true;
       const aud = b.audience ?? "all";
       const { rows: [{ id }] } = await c.query(
-        `INSERT INTO services (org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active, audience)
-         VALUES ($1,$2,$3,$4,$5,$6,true,$7) RETURNING id`,
-        [ctx.orgId, b.name, b.duration_minutes, b.buffer_minutes, b.price, wa, aud]);
+        `INSERT INTO services (org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active, audience, branch_id)
+         VALUES ($1,$2,$3,$4,$5,$6,true,$7,$8) RETURNING id`,
+        [ctx.orgId, b.name, b.duration_minutes, b.buffer_minutes, b.price, wa, aud, branchId]);
       await audit(c, ctx, "service", id, "created", null,
-        { name: b.name, duration_minutes: b.duration_minutes, buffer_minutes: b.buffer_minutes, price: b.price, bookable_on_whatsapp: wa, active: true, audience: aud });
+        { name: b.name, duration_minutes: b.duration_minutes, buffer_minutes: b.buffer_minutes, price: b.price, bookable_on_whatsapp: wa, active: true, audience: aud, branch_id: branchId });
       return { id };
     });
   } catch (e) { if (dupName(e)) throw fail("SERVICE_NAME_TAKEN"); throw e; }
@@ -70,12 +87,14 @@ export async function createService(ctx, req, body) {
 
 /** PUT /api/services/:id -> 200 { ok: true, service } — any of the fields; existing bookings never change. */
 export async function editService(ctx, req, id, body) {
-  await ownerOnly(ctx, req);
+  await ownerOrManager(ctx, req);
   const b = parse(editServiceSchema, body);
   try {
     return await tx(async (c) => {
       const old = (await c.query("SELECT * FROM services WHERE id=$1 AND org_id=$2 FOR UPDATE", [id, ctx.orgId])).rows[0];
       if (!old) { await logDenied(ctx, req, 404); throw notFound(); }
+      // BM-2: a manager edits only their own branch's services; salon-wide ones are switched per branch instead
+      if (isManager(ctx) && !(old.branch_id && ownBranch(ctx, old.branch_id))) throw await deny(ctx, req);
       if (b.name !== undefined && await nameTaken(c, ctx.orgId, b.name, id)) throw fail("SERVICE_NAME_TAKEN");
       const changed = SERVICE_COLUMNS.filter((k) => b[k] !== undefined && b[k] !== old[k]);
       if (changed.length) {
@@ -87,6 +106,31 @@ export async function editService(ctx, req, id, body) {
       return { ok: true, service: serviceOut(s) };
     });
   } catch (e) { if (dupName(e)) throw fail("SERVICE_NAME_TAKEN"); throw e; }
+}
+
+/**
+ * PUT /api/branches/:id/services/:serviceId { offered } — BM-2: a salon-wide service offered or not at one branch.
+ * Owner, or that branch's manager. Existing bookings stay; new ones at that branch are refused (SERVICE_NOT_AT_BRANCH).
+ * A branch's own service is switched with its own "active" instead.
+ */
+export async function setServiceOffered(ctx, req, branchId, serviceId, body) {
+  await ownerOrManager(ctx, req);
+  const b = parse(z.object({ offered: z.boolean() }).strict(), body);
+  return tx(async (c) => {
+    const br = (await c.query("SELECT id FROM branches WHERE id=$1 AND org_id=$2 AND archived_at IS NULL", [branchId, ctx.orgId])).rows[0];
+    const svc = (await c.query("SELECT id, branch_id FROM services WHERE id=$1 AND org_id=$2", [serviceId, ctx.orgId])).rows[0];
+    if (!br || !svc) { await logDenied(ctx, req, 404); throw notFound(); }
+    if (!ownBranch(ctx, branchId)) throw await deny(ctx, req);
+    if (svc.branch_id) throw fail("VALIDATION_FAILED", { fields: ["offered"], rule: "a branch's own service is switched off with Edit, not per branch" });
+    const wasOff = (await c.query("SELECT 1 FROM branch_services_off WHERE org_id=$1 AND branch_id=$2 AND service_id=$3 FOR UPDATE",
+      [ctx.orgId, branchId, serviceId])).rows.length > 0;
+    if (wasOff === b.offered) {
+      if (b.offered) await c.query("DELETE FROM branch_services_off WHERE org_id=$1 AND branch_id=$2 AND service_id=$3", [ctx.orgId, branchId, serviceId]);
+      else await c.query("INSERT INTO branch_services_off (org_id, branch_id, service_id) VALUES ($1,$2,$3)", [ctx.orgId, branchId, serviceId]);
+      await audit(c, ctx, "service", serviceId, `offered_at:${branchId}`, !wasOff, b.offered);
+    }
+    return { ok: true, branch_id: branchId, service_id: serviceId, offered: b.offered };
+  });
 }
 
 // ---------- Staff ----------
@@ -131,7 +175,7 @@ async function outsideShifts(c, orgId, staffId) {
  * after the change (they show in Needs action as "not on shift"). Nothing is ever cancelled.
  */
 export async function editStaff(ctx, req, id, body) {
-  await ownerOnly(ctx, req);
+  await ownerOrManager(ctx, req);
   const b = parse(editStaffSchema, body);
   return tx(async (c) => {
     // Switching someone off: lock every owner row FIRST, always in the same order, so two owners switching each other
@@ -147,6 +191,14 @@ export async function editStaff(ctx, req, id, body) {
     const oldBranches = (await c.query("SELECT branch_id FROM branch_access WHERE org_id=$1 AND membership_id=$2 ORDER BY branch_id",
       [ctx.orgId, p.membership_id])).rows.map((r) => r.branch_id);
     const oldShifts = p.staff_id ? await shiftsOf(c, ctx.orgId, p.staff_id) : [];
+
+    // --- BM-2: a manager edits stylists and receptionists who work at one of their branches
+    const managerLimits = isManager(ctx);
+    const shared = managerLimits && oldBranches.some((br) => !ctx.branchIds.has(br));   // also works at another branch
+    if (managerLimits) {
+      if (!["stylist", "receptionist"].includes(p.role) || !oldBranches.some((br) => ctx.branchIds.has(br))) throw await deny(ctx, req);
+      if (shared && (b.active !== undefined || b.service_ids !== undefined)) throw fail("SHARED_STAFF_OWNER_ONLY");
+    }
 
     // --- active
     if (b.active === false && p.active) {
@@ -184,6 +236,13 @@ export async function editStaff(ctx, req, id, body) {
       });
     } else if (b.branch_ids !== undefined && shifts.some((s) => !branches.includes(s.branch_id))) {
       throw fail("VALIDATION_FAILED", { fields: ["shifts"], rule: "some shifts are at a removed branch: send the new shifts too" });
+    }
+
+    // --- BM-2: everything at branches that are not the manager's must stay exactly as it was
+    if (managerLimits) {
+      const others = (list) => list.filter((x) => !ctx.branchIds.has(typeof x === "string" ? x : x.branch_id));
+      if (others(branches).join() !== others(oldBranches).join()
+        || JSON.stringify(sortShifts(others(shifts))) !== JSON.stringify(sortShifts(others(oldShifts)))) throw fail("OTHER_BRANCH_OWNER_ONLY");
     }
 
     // --- write (one transaction: any error leaves everything as it was)
@@ -251,9 +310,14 @@ export function temporaryPassword() {
  * ONCE, never stored in plain text, never logged. Stylists get their shifts afterwards with PUT /api/staff/:id.
  */
 export async function addStaff(ctx, req, body) {
-  await ownerOnly(ctx, req);
+  await ownerOrManager(ctx, req);
   const b = parse(addStaffSchema, body);
   const wanted = [...new Set(b.branch_ids)].sort();
+  // BM-2: a manager adds stylists and receptionists to their own branch(es) only
+  if (isManager(ctx)) {
+    if (b.role === "branch_manager") throw await deny(ctx, req);
+    if (wanted.some((br) => !ctx.branchIds.has(br))) throw fail("OTHER_BRANCH_OWNER_ONLY");
+  }
   const temp = temporaryPassword();
   const hash = await bcrypt.hash(temp, 12);
   try {
@@ -299,14 +363,15 @@ export function cleanReviewUrl(raw) {
   return s;
 }
 
-/** PUT /api/branches/:id/review-link { url | null } — owner only (branch settings, decision R-1). */
+/** PUT /api/branches/:id/review-link { url | null } — owner, or that branch's manager (BM-2; was owner only, R-1). */
 export async function setReviewLink(ctx, req, branchId, body) {
-  await ownerOnly(ctx, req);
+  await ownerOrManager(ctx, req);
   const b = parse(z.object({ url: z.string().max(400).nullable() }).strict(), body);
   const url = cleanReviewUrl(b.url);
   return tx(async (c) => {
     const old = (await c.query("SELECT google_review_url FROM branches WHERE id=$1 AND org_id=$2 FOR UPDATE", [branchId, ctx.orgId])).rows[0];
     if (!old) { await logDenied(ctx, req, 404); throw notFound(); }
+    if (!ownBranch(ctx, branchId)) throw await deny(ctx, req);
     if (old.google_review_url !== url) {
       await c.query("UPDATE branches SET google_review_url=$3 WHERE id=$1 AND org_id=$2", [branchId, ctx.orgId, url]);
       await audit(c, ctx, "branch", branchId, "google_review_url", old.google_review_url, url);
@@ -321,15 +386,16 @@ const areaSchema = z.object({
   areas: z.array(z.string().trim().min(2).max(40).regex(/^[\p{L}\p{N}][\p{L}\p{N} .'’-]*$/u, "letters, digits, spaces, dots, hyphens")).max(30),
 }).strict();
 
-/** PUT /api/branches/:id/areas { areas: [text] } — owner only (branch setting, like the review link). Replaces the list. */
+/** PUT /api/branches/:id/areas { areas: [text] } — owner, or that branch's manager (BM-2). Replaces the list. */
 export async function setBranchAreas(ctx, req, branchId, body) {
-  await ownerOnly(ctx, req);
+  await ownerOrManager(ctx, req);
   const b = parse(areaSchema, body);
   const areas = [];
   for (const a of b.areas.map((x) => x.replace(/\s+/g, " "))) if (!areas.some((x) => x.toLowerCase() === a.toLowerCase())) areas.push(a);
   return tx(async (c) => {
     const br = (await c.query("SELECT id FROM branches WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE", [branchId, ctx.orgId])).rows[0];
     if (!br) { await logDenied(ctx, req, 404); throw notFound(); }
+    if (!ownBranch(ctx, branchId)) throw await deny(ctx, req);
     const old = (await c.query("SELECT area FROM branch_areas WHERE org_id=$1 AND branch_id=$2 ORDER BY id", [ctx.orgId, branchId])).rows.map((r) => r.area);
     if (JSON.stringify(old) !== JSON.stringify(areas)) {
       await c.query("DELETE FROM branch_areas WHERE org_id=$1 AND branch_id=$2", [ctx.orgId, branchId]);
@@ -340,10 +406,19 @@ export async function setBranchAreas(ctx, req, branchId, body) {
   });
 }
 
-/** GET /api/changes?entity=service|staff&id=… — owner only: the change trail of one service or person, newest first. */
+/** GET /api/changes?entity=service|staff&id=… — the change trail of one service or person, newest first.
+ *  Owner: any. Branch manager (BM-2): their branch's own services, and people who work at one of their branches. */
 export async function changesFor(ctx, req, query) {
-  await ownerOnly(ctx, req);
+  await ownerOrManager(ctx, req);
   const q = parse(z.object({ entity: z.enum(["service", "staff"]), id: z.string().min(1).max(64) }).strict(), query);
+  if (isManager(ctx)) {
+    const branches = q.entity === "service"
+      ? (await pool.query("SELECT branch_id FROM services WHERE id=$1 AND org_id=$2", [q.id, ctx.orgId])).rows.map((r) => r.branch_id)
+      : (await pool.query(
+        `SELECT a.branch_id FROM memberships m LEFT JOIN staff s ON s.membership_id = m.id AND s.org_id = m.org_id
+           JOIN branch_access a ON a.membership_id = m.id WHERE m.org_id=$1 AND (s.id = $2 OR m.id = $2)`, [ctx.orgId, q.id])).rows.map((r) => r.branch_id);
+    if (!branches.some((br) => br && ctx.branchIds.has(br))) throw await deny(ctx, req);
+  }
   const { rows } = await pool.query(
     `SELECT c.field, c.old_value, c.new_value, c.at, coalesce(s.id, m.id) AS by
        FROM admin_changes c JOIN memberships m ON m.id = c.actor_membership_id AND m.org_id = c.org_id

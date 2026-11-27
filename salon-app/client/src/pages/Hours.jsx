@@ -12,7 +12,7 @@ import Select from "../components/Select.jsx";
 const GOOGLE_HOSTS = ["g.page", "maps.app.goo.gl", "goo.gl", "search.google.com", "www.google.com", "google.com", "maps.google.com", "g.co"];
 function ReviewLink({ branch }) {
   const { api, user } = useStore();
-  const isOwner = user.role === "owner";
+  const isOwner = user.role === "owner" || user.role === "manager";   // BM-2: a manager edits their own branch (the only ones they see)
   const saved = branch.googleReviewUrl ?? "";
   const [value, setValue] = useState(saved);
   const [error, setError] = useState(null);
@@ -50,7 +50,7 @@ function ReviewLink({ branch }) {
           {saved && <Button size="sm" variant="ghost" onClick={() => save("")} disabled={busy}>Remove</Button>}
         </div>
       ) : (
-        <p className="text-sm">{saved ? <a className="inline-flex items-center gap-1 text-accent underline" href={saved} target="_blank" rel="noreferrer noopener">{saved} <ExternalLink size={12} /></a> : "No link yet. Only the owner can add it."}</p>
+        <p className="text-sm">{saved ? <a className="inline-flex items-center gap-1 text-accent underline" href={saved} target="_blank" rel="noreferrer noopener">{saved} <ExternalLink size={12} /></a> : "No link yet. The owner or the branch manager can add it."}</p>
       )}
       {isOwner && <p className="mt-2 text-xs text-muted">Where to find it: Google Business Profile → "Ask for reviews" → copy the link. Leave empty to send the thank-you without a link.</p>}
       <ErrorNote result={error && { ok: false, ...error }} />
@@ -63,7 +63,7 @@ function ReviewLink({ branch }) {
 const AREA_RE = /^[\p{L}\p{N}][\p{L}\p{N} .'’-]*$/u;
 function BranchAreas({ branch }) {
   const { api, user } = useStore();
-  const isOwner = user.role === "owner";
+  const isOwner = user.role === "owner" || user.role === "manager";   // BM-2: a manager edits their own branch (the only ones they see)
   const saved = branch.areas ?? [];
   const [list, setList] = useState(saved);
   const [draft, setDraft] = useState("");
@@ -106,7 +106,7 @@ function BranchAreas({ branch }) {
             ) : <span className="w-2" />}
           </span>
         ))}
-        {!list.length && <span className="text-sm text-muted">No areas yet.{isOwner ? "" : " Only the owner can add them."}</span>}
+        {!list.length && <span className="text-sm text-muted">No areas yet.{isOwner ? "" : " The owner or the branch manager can add them."}</span>}
       </div>
       {isOwner && (
         <div className="mt-3 flex flex-wrap items-start gap-2">

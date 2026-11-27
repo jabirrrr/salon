@@ -73,14 +73,17 @@ export async function checkBooking(c, ctx, req, input, { excludeId = null, withC
            AND status IN ('booked','completed') AND id IS DISTINCT FROM $11
            AND tstzrange(start_at, end_at, '[)') && tstzrange($8, $10, '[)'))) AS customer_clash,
        (NOT EXISTS (SELECT 1 FROM staff_services WHERE org_id=$1 AND staff_id=$5)
-         OR EXISTS (SELECT 1 FROM staff_services WHERE org_id=$1 AND staff_id=$5 AND service_id=$13)) AS can_do
+         OR EXISTS (SELECT 1 FROM staff_services WHERE org_id=$1 AND staff_id=$5 AND service_id=$13)) AS can_do,
+       (($14::text IS NULL OR $14::text = $2)
+         AND NOT EXISTS (SELECT 1 FROM branch_services_off WHERE org_id=$1 AND branch_id=$2 AND service_id=$13)) AS svc_here
      FROM (SELECT 1) AS one
      LEFT JOIN LATERAL (SELECT start_at, end_at FROM appointments WHERE org_id=$1 AND staff_id=$5
            AND status IN ('booked','completed') AND id IS DISTINCT FROM $11
            AND tstzrange(start_at, block_end_at, '[)') && tstzrange($8, $9, '[)') LIMIT 1) AS clash ON true`,
     [ctx.orgId, branch.id, day.date, day.weekday, stylist.id, input.local_time, toHHMM(Math.min(e, 24 * 60)),
-     start, block, end, excludeId, withCustomer ? customer.id : null, svc.id])).rows[0];
+     start, block, end, excludeId, withCustomer ? customer.id : null, svc.id, svc.branch_id ?? null])).rows[0];
 
+  if (!f.svc_here && !keepService) throw fail("SERVICE_NOT_AT_BRANCH");                    // BM-2: not offered at this branch
   if (f.closure) throw fail("BRANCH_CLOSED", { closure: f.closure });                        // check 3
   if (!f.open_time) throw fail("BRANCH_CLOSED");
   if (s < minutesOf(hhmm(f.open_time)) || e > minutesOf(hhmm(f.close_time))) throw fail("OUTSIDE_BRANCH_HOURS"); // check 4

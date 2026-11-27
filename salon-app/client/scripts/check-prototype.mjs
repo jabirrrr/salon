@@ -251,5 +251,23 @@ check("Every phone is in the fake range", seed.CUSTOMERS.every((x) => isFakePhon
 const words = JSON.stringify(seed).toLowerCase();
 check("No 'revenue' in the seed", !words.includes("revenue"));
 
+// BM-2: a branch's own service, and a salon-wide service switched off at one branch
+{
+  const { offeredAt } = await import("../src/lib/rules.js");
+  const SU2 = await import("../src/lib/setup.js");
+  const own = { id: "kids", org: "demo", name: "Kids cut", minutes: 30, buffer: 0, price: 250, whatsapp: true, active: true, branch: "central" };
+  const db2 = { ...db, services: [...db.services, own], servicesOff: [{ branch: "north", service: "colour" }] };
+  const hair = db2.services.find((s) => s.id === "colour");
+  check("BM-2: own service only at its branch; salon-wide off at North only",
+    offeredAt(db2, own, "central") && !offeredAt(db2, own, "north") && !offeredAt(db2, hair, "north") && offeredAt(db2, hair, "central"));
+  check("BM-2: booking a service not offered at the branch -> SERVICE_NOT_AT_BRANCH",
+    checkBooking(db2, user("O1"), { org: "demo", branch: "north", stylist: "ST2", service: "colour", date: "2026-12-02", start: "11:00", door: "desk" }).code === "SERVICE_NOT_AT_BRANCH");
+  check("SWAP-1: services list change — unchanged is undefined, 'every service' is []",
+    SU2.serviceIdsChange([], { all: true, picked: [] }) === undefined
+    && SU2.serviceIdsChange(["haircut"], { all: true, picked: ["haircut"] }).length === 0
+    && SU2.serviceIdsChange([], { all: false, picked: ["colour", "haircut", "colour"] }).join() === "colour,haircut"
+    && SU2.serviceIdsChange(["haircut", "colour"], { all: false, picked: ["colour", "haircut"] }) === undefined);
+}
+
 console.log(`\n${pass}/${pass + fail} checks passed`);
 process.exit(fail ? 1 : 0);

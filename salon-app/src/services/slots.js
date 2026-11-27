@@ -38,6 +38,11 @@ export async function searchSlots(ctx, req, query, { notBefore } = {}) {   // no
   const svc = (await pool.query("SELECT * FROM services WHERE id=$1 AND org_id=$2", [q.service_id, ctx.orgId])).rows[0];
   if (!svc) { await logDenied(ctx, req, 404); throw notFound(); }
   if (!svc.active) throw fail("SERVICE_INACTIVE");
+  // BM-2: only branches that offer this service (a branch's own service, or salon-wide and not switched off there)
+  const offOrOther = new Set((await pool.query("SELECT branch_id FROM branch_services_off WHERE org_id=$1 AND service_id=$2",
+    [ctx.orgId, svc.id])).rows.map((r) => r.branch_id));
+  for (let i = branches.length - 1; i >= 0; i--)
+    if (offOrOther.has(branches[i].id) || (svc.branch_id && svc.branch_id !== branches[i].id)) branches.splice(i, 1);
   if (!branches.length) return [];
 
   const today = toLocal(now(), branches[0].timezone ?? TZ).date;

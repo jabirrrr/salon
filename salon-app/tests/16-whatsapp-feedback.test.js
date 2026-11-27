@@ -43,11 +43,11 @@ before(async () => {
 });
 after(async () => { await pool.end(); });
 
-test("owner saves a branch's Google review link; non-Google or http links are refused; manager can't change it", async () => {
+test("owner saves a branch's Google review link; non-Google or http links are refused; another branch's manager can't change it", async () => {
   assert.equal((await setLink(owner, "central", "https://evil.example/review")).status, 400);
   assert.equal((await setLink(owner, "central", "http://g.page/r/x/review")).status, 400);
   assert.equal((await setLink(owner, "central", "javascript:alert(1)")).status, 400);
-  const bm = (await signIn(EMAIL.BMC)).agent;
+  const bm = (await signIn(EMAIL.BMN)).agent;                       // BM-2: North's manager, not Central's
   assert.equal((await setLink(bm, "central", LINK)).status, 403);
   const ok = await setLink(owner, "central", LINK);
   assert.equal(ok.status, 200, JSON.stringify(ok.body));

@@ -13,7 +13,7 @@ const readTimeFmt = () => {
   try { return localStorage.getItem("salon.timeFmt") === "12h" ? "12h" : "24h"; } catch { return "24h"; }
 };
 
-const EMPTY_DB = { orgs: [], branches: [], users: [], shifts: [], services: [], customers: [], absences: [], closures: [], appointments: [], breaks: [], photos: [], staffServices: [] };
+const EMPTY_DB = { orgs: [], branches: [], users: [], shifts: [], services: [], customers: [], absences: [], closures: [], appointments: [], breaks: [], photos: [], staffServices: [], servicesOff: [] };
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
 const LABEL = { owner: "Owner", branch_manager: "Branch manager", receptionist: "Receptionist", stylist: "Stylist" };
 
@@ -327,6 +327,10 @@ export function StoreProvider({ children }) {
       },
       async updateStaff(id, body) {
         return change("PUT", `/staff/${encodeURIComponent(id)}`, body);
+      },
+      // BM-2: a salon-wide service offered or not at one branch (owner, or that branch's manager)
+      async setServiceOffered(branchId, serviceId, offered) {
+        return change("PUT", `/branches/${encodeURIComponent(branchId)}/services/${encodeURIComponent(serviceId)}`, { offered });
       },
       // D13-G (owner only): the branch's Google review link, sent in the after-visit WhatsApp thank-you; null clears it
       async setReviewLink(branchId, url) {

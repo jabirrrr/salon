@@ -15,7 +15,7 @@ import { requestFeedback } from "../services/whatsapp-feedback.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { listNotifications, markNotificationsSeen } from "../services/notifications.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
-import { createService, editService, editStaff, addStaff, setReviewLink, setBranchAreas, changesFor } from "../services/admin.js";
+import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchAreas, changesFor } from "../services/admin.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -41,6 +41,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const shifts = await q("SELECT * FROM shifts WHERE org_id=$1", [ctx.orgId]);
   const staffServices = await q("SELECT staff_id, service_id FROM staff_services WHERE org_id=$1", [ctx.orgId]);   // SWAP-1
   const services = await q("SELECT * FROM services WHERE org_id=$1 ORDER BY duration_minutes", [ctx.orgId]);
+  const servicesOff = await q("SELECT branch_id, service_id FROM branch_services_off WHERE org_id=$1", [ctx.orgId]);   // BM-2
   const closures = await q("SELECT * FROM branch_closures WHERE org_id=$1 AND withdrawn_at IS NULL", [ctx.orgId]);
   // F3: stylists see only their own absences
   const absences = isStylist
@@ -82,13 +83,17 @@ r.get("/bootstrap", wrap(async (req, res) => {
       .filter((p) => !isStylist || p.membership_id === ctx.membershipId || p.role === "stylist")
       .map((p) => ({
         id: p.staff_id ?? p.display_name, org: ctx.orgId, role: ROLE_UI[p.role], label: LABEL[p.role],
-        editId: ctx.role === "owner" ? p.staff_id ?? p.membership_id : undefined,   // STF-1: the id for PUT /api/staff/:id
+        // STF-1: the id for PUT /api/staff/:id. BM-2: a manager also gets it for stylists/receptionists at their branches.
+        editId: ctx.role === "owner" || (ctx.role === "branch_manager" && ["stylist", "receptionist"].includes(p.role)
+          && p.branch_ids.some((b) => ctx.branchIds.has(b))) ? p.staff_id ?? p.membership_id : undefined,
         branches: p.role === "owner" ? "all" : p.branch_ids, active: p.active, email: isStylist ? undefined : p.email,
       })),
     shifts: shifts.map((s) => ({ stylist: s.staff_id, branch: s.branch_id, day: s.weekday, start: hhmm(s.start_time), end: hhmm(s.end_time) })),
     staffServices: staffServices.map((r) => ({ stylist: r.staff_id, service: r.service_id })),   // SWAP-1: none for a stylist = every service
     services: services.map((s) => ({ id: s.id, org: s.org_id, name: s.name, minutes: s.duration_minutes, buffer: s.buffer_minutes,
-      price: isStylist ? undefined : s.price, whatsapp: s.bookable_on_whatsapp, active: s.active, audience: s.audience })),
+      price: isStylist ? undefined : s.price, whatsapp: s.bookable_on_whatsapp, active: s.active, audience: s.audience,
+      branch: s.branch_id ?? null })),   // BM-2: null = every branch, else that branch only
+    servicesOff: servicesOff.map((r) => ({ branch: r.branch_id, service: r.service_id })),   // BM-2: salon-wide service not offered there
     customers: customers.map((c) => ({ id: c.id, org: c.org_id, name: c.display_name, phone: c.phone_e164 ?? null, createdVia: c.created_via,
       gender: c.gender ?? null,   // 011: men | women | all, chosen once on WhatsApp
       photoConsent: c.photo_consent,
@@ -319,6 +324,7 @@ r.put("/staff/:id", wrap(async (req, res) => res.json(await editStaff(req.ctx, r
 r.post("/staff", wrap(async (req, res) => res.status(201).json(await addStaff(req.ctx, req, req.body))));
 r.put("/branches/:id/review-link", wrap(async (req, res) => res.json(await setReviewLink(req.ctx, req, req.params.id, req.body))));
 r.put("/branches/:id/areas", wrap(async (req, res) => res.json(await setBranchAreas(req.ctx, req, req.params.id, req.body))));
+r.put("/branches/:id/services/:serviceId", wrap(async (req, res) => res.json(await setServiceOffered(req.ctx, req, req.params.id, req.params.serviceId, req.body))));
 r.get("/changes", wrap(async (req, res) => res.json(await changesFor(req.ctx, req, req.query))));
 
 // Weekly summary from the database (PRD §14, §30.8). Owner: all; BM: own branches; others 403.

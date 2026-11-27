@@ -14,8 +14,8 @@ after(async () => { await pool.end(); });
 const add = (agent, body) => agent.post("/api/staff").set("Origin", ORIGIN).send(body);
 const body = { name: "ST6", role: "stylist", email: NEW_EMAIL, branch_ids: ["central"] };
 
-test("only the owner can add a person (branch manager and receptionist get 403)", async () => {
-  for (const who of [EMAIL.BMC, EMAIL.RC]) {
+test("a receptionist, and another branch's manager, can't add a person to Central (403)", async () => {
+  for (const who of [EMAIL.BMN, EMAIL.RC]) {   // BM-2: North's manager; Central's own manager may (tests/22)
     const { agent } = await signIn(who);
     assert.equal((await add(agent, { ...body, email: `x.${Math.random()}@demo-salon.example` })).status, 403);
   }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, Search, UserPlus, Zap } from "lucide-react";
 import { useStore } from "../store.jsx";
-import { checkBooking, ERRORS, findSlots, hoursOn, stylistsAt } from "../lib/rules.js";
+import { checkBooking, ERRORS, findSlots, hoursOn, offeredAt, stylistsAt } from "../lib/rules.js";
 import { fmtDate, fmtPhone, stamp, toHHMM, toMin, rupees } from "../lib/time.js";
 import { Avatar, Button, ErrorNote, Field, inputCls, Modal } from "./ui.jsx";
 import Select from "./Select.jsx";
@@ -12,9 +12,9 @@ import { useCustomerLookup } from "./useCustomerLookup.js";
 export default function BookingModal({ initial, onClose }) {
   const { db, user, api, branchId, now, t, tBoth, nowStamp } = useStore();
   const branch = initial?.branch ?? branchId;
-  const services = db.services.filter((s) => s.org === user.org && s.active);
+  const services = db.services.filter((s) => s.org === user.org && s.active && offeredAt(db, s, branch));   // BM-2: this branch's list
   const [form, setForm] = useState({
-    service: initial?.service ?? services[0].id,
+    service: initial?.service ?? services[0]?.id ?? "",
     stylist: initial?.stylist ?? stylistsAt(db, branch)[0] ?? "",
     date: initial?.date ?? now.date,
     start: initial?.start ?? "",

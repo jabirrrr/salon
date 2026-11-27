@@ -114,7 +114,7 @@ export async function handleMessage(d, sender, rawText) {
   };
   const startBooking = (prefix = "") => (customer.gender ? askArea(prefix) : askGender(prefix));
   const showServices = async (branch, prefix = "") => {
-    const services = await d.listServices(customer.gender ?? "all");
+    const services = await d.listServices(customer.gender ?? "all", branch.id);
     if (!services.length) {
       await d.saveSession(sender, "menu", {});
       return out([say("chat", `${prefix}Sorry, there is nothing to book on WhatsApp right now. Please call ${branch.name} on ${branch.phone}.\n${menu}`)]);

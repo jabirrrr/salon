@@ -91,6 +91,16 @@ export function checkStaffForm({ branchIds, rows = [], withShifts = true }) {
   return { ok: true, body };
 }
 
+/**
+ * SWAP-1 "Services they do": [] means every service. Returns the new list to send, or undefined when nothing changed.
+ * all: true = every service; picked: the ticked service ids (when all is false).
+ */
+export function serviceIdsChange(before, { all, picked }) {
+  const next = all ? [] : [...new Set(picked)].sort();
+  const prev = [...before].sort();
+  return next.join() === prev.join() ? undefined : next;
+}
+
 /** How many booked appointments a shift change or switch-off left outside working hours (server: affected_total). */
 export const affectedCount = (data) => {
   if (Number.isFinite(Number(data?.affected_total))) return Number(data.affected_total);
@@ -112,12 +122,16 @@ export function setupErrorMessage(r) {
     UNKNOWN_BRANCH: "One of the branches isn't part of your salon.",
     SHIFT_OVERLAP: "Two shifts on the same day overlap. Please fix them.",
     CANNOT_SWITCH_OFF_SELF: "You can't switch off your own account.",
+    // BM-2: a branch manager's limits
+    SHARED_STAFF_OWNER_ONLY: "This person also works at another branch, so only the owner can switch them off or change their services.",
+    OTHER_BRANCH_OWNER_ONLY: "Only the owner can change other branches.",
+    SERVICE_NOT_AT_BRANCH: "This service isn't offered at this branch.",
     NETWORK: "Can't reach the server. Check that it is running, then try again.",
   };
   if (byCode[r.code]) return byCode[r.code];
   if (r.code === "VALIDATION_FAILED") return r.message ? `Please check the form: ${r.message}` : "Please check the form and try again.";
   // No access and not found come back as plain HTTP codes ("403", "404").
-  if (r.status === 403 || r.code === "403") return "Only the owner can change staff and services.";
+  if (r.status === 403 || r.code === "403") return "You can't change this. Ask the owner.";
   if (r.status === 404 || r.code === "404") return "This person or service no longer exists. Close this window to see the latest list.";
   if (r.status === 409) return r.message ?? "Someone else changed this just now. Please try again.";
   return r.message ?? "Something went wrong. Please try again.";

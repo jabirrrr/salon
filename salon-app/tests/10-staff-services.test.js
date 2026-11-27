@@ -26,13 +26,23 @@ const book = (agent, over = {}) => post(agent, "/api/appointments", {
 });
 const ST1_WEEK = [2, 3, 4, 5, 6, 7].map((d) => ({ branch_id: "central", weekday: d, start: "10:00", end: "19:00" }));
 
-test("ADMIN: role matrix — owner ok; BM, receptionist, stylist 403 (logged); other salon 404; not signed in 401", async () => {
+test("ADMIN: role matrix — owner ok; BM at another branch, receptionist, stylist 403 (logged); other salon 404; not signed in 401", async () => {
   const o = await owner();
   assert.equal((await post(o, "/api/services", { name: "Beard trim", duration_minutes: 15, buffer_minutes: 0, price: 150 })).status, 201);
   assert.equal((await put(o, "/api/services/haircut", { bookable_on_whatsapp: true })).status, 200);
   assert.equal((await put(o, "/api/staff/ST3", { active: true })).status, 200);
   assert.equal((await o.get("/api/changes?entity=service&id=haircut")).status, 200);
-  for (const email of [EMAIL.BMC, EMAIL.RC, EMAIL.ST1]) {
+  // BM-2: a branch manager now has owner rights at their own branch (tests/22); at another branch they are refused
+  {
+    const { agent } = await signIn(EMAIL.BMN);   // North's manager, ST1 works only at Central
+    const before = await denied();
+    assert.equal((await post(agent, "/api/services", { name: "Nope", duration_minutes: 15, buffer_minutes: 0, price: 1, branch_id: "central" })).status, 403);
+    assert.equal((await put(agent, "/api/services/haircut", { price: 1 })).status, 403);   // salon-wide: owner only
+    assert.equal((await put(agent, "/api/staff/ST1", { active: false })).status, 403);
+    assert.equal((await agent.get("/api/changes?entity=staff&id=ST1")).status, 403);
+    assert.equal(await denied(), before + 4);
+  }
+  for (const email of [EMAIL.RC, EMAIL.ST1]) {
     const { agent } = await signIn(email);
     const before = await denied();
     assert.equal((await post(agent, "/api/services", { name: "Nope", duration_minutes: 15, buffer_minutes: 0, price: 1 })).status, 403, email);
@@ -91,7 +101,7 @@ test("ADMIN: editing a service never changes existing bookings (they keep their 
   const before = (await pool.query("SELECT start_at, end_at, block_end_at, price_at_booking FROM appointments WHERE id='B01'")).rows[0];
   const r = await put(o, "/api/services/haircut", { duration_minutes: 60, buffer_minutes: 15, price: 500, name: "Haircut & style" });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.service, { id: "haircut", name: "Haircut & style", duration_minutes: 60, buffer_minutes: 15, price: 500, bookable_on_whatsapp: true, active: true, audience: "all" });
+  assert.deepEqual(r.body.service, { id: "haircut", name: "Haircut & style", duration_minutes: 60, buffer_minutes: 15, price: 500, bookable_on_whatsapp: true, active: true, audience: "all", branch_id: null });
   assert.deepEqual((await pool.query("SELECT start_at, end_at, block_end_at, price_at_booking FROM appointments WHERE id='B01'")).rows[0], before);
   const b01 = (await o.get("/api/bootstrap")).body.appointments.find((a) => a.id === "B01");
   assert.deepEqual([b01.start, b01.end, b01.price], ["11:00", "11:45", 400]);                    // the booking's own end and price

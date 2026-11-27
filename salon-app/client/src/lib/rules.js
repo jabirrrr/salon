@@ -28,6 +28,8 @@ export const ERRORS = {
   STAFF_ON_BREAK: { http: 409, staff: "The stylist is on a break at that time." },
   // SWAP-1 (which services a stylist does)
   STYLIST_CANNOT_DO_SERVICE: { http: 422, staff: "That stylist doesn't do this service." },
+  // BM-2 (a branch's own services; salon-wide services switched off at one branch)
+  SERVICE_NOT_AT_BRANCH: { http: 422, staff: "This service isn't offered at this branch." },
   BREAK_OVERLAP: { http: 409, staff: "You already have a break at that time." },
 };
 
@@ -82,12 +84,17 @@ export const canDo = (db, stylist, service) => {
   return !mine.length || mine.some((x) => x.service === service);
 };
 
+/** BM-2: a service is offered at a branch if it is salon-wide (and not switched off there) or that branch's own. */
+export const offeredAt = (db, svc, branchId) =>
+  !!svc && (svc.branch ? svc.branch === branchId : !(db.servicesOff ?? []).some((x) => x.branch === branchId && x.service === svc.id));
+
 export function checkBooking(db, user, req) {
   const b = branch(db, req.branch);
   const svc = service(db, req.service);
   if (!b || b.org !== req.org || !svc || svc.org !== req.org) return { ok: false, code: "NOT_FOUND" };
   // SVC-1: a switched-off service takes no NEW bookings; moving an existing booking keeps its service (as the server).
   if (svc.active === false && !req.excludeId) return { ok: false, code: "SERVICE_INACTIVE" };
+  if (!offeredAt(db, svc, req.branch) && !req.excludeId) return { ok: false, code: "SERVICE_NOT_AT_BRANCH" };
   // 1. caller may book here
   if (user && !canAccess(user, req.branch)) return { ok: false, code: "FORBIDDEN" };
   // 2. not in the past; WhatsApp notice and horizon

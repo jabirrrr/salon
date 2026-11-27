@@ -213,7 +213,7 @@ test("the time list skips times that overlap the customer's own booking at anoth
 // ---------- owner settings ----------
 test("PUT /api/branches/:id/areas: owner only (403 others), 404 other salon, 400 bad input, change trail, shown in bootstrap", async () => {
   const owner = (await signIn(EMAIL.O1)).agent;
-  const bm = (await signIn(EMAIL.BMC)).agent;
+  const bm = (await signIn(EMAIL.BMN)).agent;   // BM-2: North's manager can't change Central (Central's own may)
   assert.equal((await put(bm, "/api/branches/central/areas", { areas: ["Egmore"] })).status, 403);
   assert.equal((await put(owner, "/api/branches/xmain/areas", { areas: ["Egmore"] })).status, 404);
   assert.equal((await put(owner, "/api/branches/nope/areas", { areas: ["Egmore"] })).status, 404);
