@@ -19,7 +19,7 @@ export async function seed({ quiet = false, rounds = 10 } = {}) {
   await tx(async (c) => {
     await assertAllowedDatabase(c, { demoConfirmed: process.argv.includes("--confirm-demo") });
     // start from empty tables (keeps the schema)
-    await c.query(`TRUNCATE appointment_events, appointments, customers, staff_absences, branch_closures, shifts,
+    await c.query(`TRUNCATE appointment_events, appointments, customers, staff_absences, branch_closures, shifts, branch_areas,
       services, staff, branch_access, branch_hours, branches, memberships, users, orgs, login_attempts,
       access_denied_log, session RESTART IDENTITY CASCADE`);
 
@@ -33,6 +33,8 @@ export async function seed({ quiet = false, rounds = 10 } = {}) {
       for (const [day, h] of Object.entries(b.hours))
         await c.query(`INSERT INTO branch_hours (org_id, branch_id, weekday, open_time, close_time) VALUES ($1,$2,$3,$4,$5)`,
           [b.org, b.id, Number(day), h.open, h.close]);
+      for (const area of b.areas ?? [])   // 011: the areas each branch serves (WhatsApp nearest-branch question)
+        await c.query(`INSERT INTO branch_areas (org_id, branch_id, area) VALUES ($1,$2,$3)`, [b.org, b.id, area]);
     }
 
     for (const u of S.USERS) {
@@ -51,8 +53,8 @@ export async function seed({ quiet = false, rounds = 10 } = {}) {
         [s.stylist, s.branch, s.day, s.start, s.end]);
 
     for (const s of S.SERVICES)
-      await c.query(`INSERT INTO services (id, org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [s.id, s.org, s.name, s.minutes, s.buffer, s.price, s.whatsapp, s.active]);
+      await c.query(`INSERT INTO services (id, org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active, audience)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [s.id, s.org, s.name, s.minutes, s.buffer, s.price, s.whatsapp, s.active, s.audience ?? "all"]);
 
     for (const x of S.CUSTOMERS)
       await c.query(`INSERT INTO customers (id, org_id, display_name, phone_e164, created_via, photo_consent, style_note, style_note_by)

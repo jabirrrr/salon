@@ -26,7 +26,7 @@ const mapUrl = (address) => `https://www.openstreetmap.org/search?query=${encode
  * Per stylist the list is back-to-back (§9.5 rule 1): the earliest free start, then the next free start at or after
  * the end of the previous one. No customer, phone or price is ever returned (free/busy only, D6, AC-08).
  */
-export async function searchSlots(ctx, req, query) {
+export async function searchSlots(ctx, req, query, { notBefore } = {}) {   // notBefore: the WhatsApp door's minimum notice
   if (!isDesk(ctx)) { await logDenied(ctx, req, 403); throw forbidden(); }
   const q = parse(slotQuerySchema, query);
 
@@ -62,7 +62,7 @@ export async function searchSlots(ctx, req, query) {
     for (let m = Math.ceil(from / 15) * 15; m + svc.duration_minutes <= to; m += 15) {
       const b = byId[sh.branch_id];
       const start = localToDate(date, toHHMM(m), b.timezone);
-      if (!start || start < now()) continue;
+      if (!start || start < (notBefore && notBefore > now() ? notBefore : now())) continue;
       candidates.push({ b, staffId: sh.staff_id, label: sh.display_name, minute: m, start });
     }
   }

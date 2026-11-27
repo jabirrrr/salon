@@ -74,6 +74,7 @@ export default function Customers() {
                   <div className="text-sm text-muted">{fmtPhone(c.phone)}</div>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-full bg-panel px-2 py-0.5">{c.createdVia}</span>
+                    {c.gender && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-accent-ink" title="Service list chosen on WhatsApp">{{ men: "Men", women: "Women", all: "All services" }[c.gender] ?? c.gender}</span>}
                     {c.photoConsent && <span className="flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-success"><Camera size={11} /> Photo consent</span>}
                   </div>
                 </div>

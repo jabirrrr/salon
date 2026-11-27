@@ -6,7 +6,7 @@ import { rupees, dayName, stamp } from "../lib/time.js";
 import { Avatar, Button, Field, Modal, ErrorNote, inputCls } from "../components/ui.jsx";
 import Select from "../components/Select.jsx";
 import {
-  BUFFER_CHOICES, WEEKDAYS, timeChoices, checkServiceForm, serviceChanges, checkStaffForm,
+  AUDIENCES, BUFFER_CHOICES, WEEKDAYS, timeChoices, checkServiceForm, serviceChanges, checkStaffForm,
   affectedCount, affectedText, setupErrorMessage,
 } from "../lib/setup.js";
 
@@ -112,6 +112,7 @@ function ServiceRow({ s, isOwner, onEdit }) {
           </div>
           <div className="label">
             {s.minutes} min{s.buffer ? ` + ${s.buffer} min buffer` : ""} · {s.price == null ? "price hidden" : rupees(s.price)}
+            {s.audience && s.audience !== "all" ? ` · for ${s.audience}` : ""}
           </div>
         </div>
         <label className={`flex items-center gap-2 text-xs ${isOwner && !off ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
@@ -144,6 +145,7 @@ function ServiceModal({ service, services, onClose }) {
   const isNew = !service;
   const [form, setForm] = useState({
     name: service?.name ?? "", minutes: String(service?.minutes ?? ""), buffer: service?.buffer ?? 0, price: String(service?.price ?? ""),
+    audience: service?.audience ?? "all",
   });
   const [errors, setErrors] = useState({});
   const [result, setResult] = useState(null);
@@ -190,6 +192,10 @@ function ServiceModal({ service, services, onClose }) {
         <Field label="Price (₹)" hint="Shown at booking; not money collected">
           <input className={inputCls} inputMode="numeric" value={form.price} onChange={(e) => set("price")(e.target.value.replace(/[^\d]/g, ""))} placeholder="400" />
           <FieldError text={errors.price} />
+        </Field>
+        <Field label="For" hint="WhatsApp shows it to customers who chose this list">
+          <Select value={form.audience} onChange={set("audience")} aria-label="For" options={AUDIENCES} />
+          <FieldError text={errors.audience} />
         </Field>
       </div>
       {!isNew && <p className="mt-3 text-xs text-muted">Changes apply to new bookings. Appointments already booked keep their time.</p>}

@@ -49,11 +49,16 @@ export function toInteractive(text) {
   return { type: "list", body: { text: body },
     action: { button: "Choose", sections: [{ title: "Options", rows: options.map((o) => ({ id: o.id, ...row(o.label) })) }] } };
 }
-// a list row: title max 24, description max 72. "09:00 · East · ST4 (12 MG Road)" -> title "09:00 · East · ST4", description the address
+// a list row: title max 24, description max 72. "Central (T. Nagar, Mylapore)" -> title "Central", description the areas
 function row(label) {
   if (label.length <= 24) return { title: label };
   const m = /^(.+?) \((.+)\)$/.exec(label);
   if (m) return { title: clip(m[1], 24), description: clip(m[2], 72) };
+  // "Sun 29 Nov · 6:30 PM · ST3" (v2 time list) -> title "Sun 29 Nov · 6:30 PM", description "ST3"
+  const parts = label.split(" · ");
+  let n = 0;
+  while (n < parts.length && parts.slice(0, n + 1).join(" · ").length <= 24) n++;
+  if (n > 0 && n < parts.length) return { title: parts.slice(0, n).join(" · "), description: clip(parts.slice(n).join(" · "), 72) };
   return { title: clip(label, 24), description: clip(label, 72) };
 }
 

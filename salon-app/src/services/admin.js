@@ -26,14 +26,16 @@ const money = z.number().finite().min(0).max(1000000)
 const name = z.string().trim().min(1).max(60);
 const minutes = z.number().int().min(5).max(600);
 const buffer = z.number().int().min(0).max(60);
+const audience = z.enum(["all", "men", "women"]);   // 011: who the service is for (filters the WhatsApp service list)
 const createServiceSchema = z.object({
   name, duration_minutes: minutes, buffer_minutes: buffer, price: money, bookable_on_whatsapp: z.boolean().optional(),
+  audience: audience.optional(),
 }).strict();
 const editServiceSchema = z.object({
   name: name.optional(), duration_minutes: minutes.optional(), buffer_minutes: buffer.optional(), price: money.optional(),
-  bookable_on_whatsapp: z.boolean().optional(), active: z.boolean().optional(),
+  bookable_on_whatsapp: z.boolean().optional(), active: z.boolean().optional(), audience: audience.optional(),
 }).strict().refine((b) => Object.keys(b).length > 0, "send at least one field");
-const SERVICE_COLUMNS = ["name", "duration_minutes", "buffer_minutes", "price", "bookable_on_whatsapp", "active"];
+const SERVICE_COLUMNS = ["name", "duration_minutes", "buffer_minutes", "price", "bookable_on_whatsapp", "active", "audience"];
 
 /** 23505 on either services name index -> SERVICE_NAME_TAKEN (our shape, no constraint names). */
 const dupName = (e) => e?.code === "23505" && ["services_org_id_name_key", "services_org_lower_name"].includes(e.constraint);
@@ -44,7 +46,7 @@ async function nameTaken(c, orgId, svcName, exceptId = null) {
 }
 
 export const serviceOut = (s) => ({ id: s.id, name: s.name, duration_minutes: s.duration_minutes, buffer_minutes: s.buffer_minutes,
-  price: s.price, bookable_on_whatsapp: s.bookable_on_whatsapp, active: s.active });
+  price: s.price, bookable_on_whatsapp: s.bookable_on_whatsapp, active: s.active, audience: s.audience });
 
 /** POST /api/services -> 201 { id } */
 export async function createService(ctx, req, body) {
@@ -54,12 +56,13 @@ export async function createService(ctx, req, body) {
     return await tx(async (c) => {
       if (await nameTaken(c, ctx.orgId, b.name)) throw fail("SERVICE_NAME_TAKEN");
       const wa = b.bookable_on_whatsapp ?? true;
+      const aud = b.audience ?? "all";
       const { rows: [{ id }] } = await c.query(
-        `INSERT INTO services (org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active)
-         VALUES ($1,$2,$3,$4,$5,$6,true) RETURNING id`,
-        [ctx.orgId, b.name, b.duration_minutes, b.buffer_minutes, b.price, wa]);
+        `INSERT INTO services (org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active, audience)
+         VALUES ($1,$2,$3,$4,$5,$6,true,$7) RETURNING id`,
+        [ctx.orgId, b.name, b.duration_minutes, b.buffer_minutes, b.price, wa, aud]);
       await audit(c, ctx, "service", id, "created", null,
-        { name: b.name, duration_minutes: b.duration_minutes, buffer_minutes: b.buffer_minutes, price: b.price, bookable_on_whatsapp: wa, active: true });
+        { name: b.name, duration_minutes: b.duration_minutes, buffer_minutes: b.buffer_minutes, price: b.price, bookable_on_whatsapp: wa, active: true, audience: aud });
       return { id };
     });
   } catch (e) { if (dupName(e)) throw fail("SERVICE_NAME_TAKEN"); throw e; }
@@ -294,6 +297,31 @@ export async function setReviewLink(ctx, req, branchId, body) {
       await audit(c, ctx, "branch", branchId, "google_review_url", old.google_review_url, url);
     }
     return { ok: true, url };
+  });
+}
+
+// ---------- Areas a branch serves (WhatsApp flow v2, migration 011) ----------
+// The customer types an area on WhatsApp; the chat matches it against these to find the nearest branch.
+const areaSchema = z.object({
+  areas: z.array(z.string().trim().min(2).max(40).regex(/^[\p{L}\p{N}][\p{L}\p{N} .'’-]*$/u, "letters, digits, spaces, dots, hyphens")).max(30),
+}).strict();
+
+/** PUT /api/branches/:id/areas { areas: [text] } — owner only (branch setting, like the review link). Replaces the list. */
+export async function setBranchAreas(ctx, req, branchId, body) {
+  await ownerOnly(ctx, req);
+  const b = parse(areaSchema, body);
+  const areas = [];
+  for (const a of b.areas.map((x) => x.replace(/\s+/g, " "))) if (!areas.some((x) => x.toLowerCase() === a.toLowerCase())) areas.push(a);
+  return tx(async (c) => {
+    const br = (await c.query("SELECT id FROM branches WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE", [branchId, ctx.orgId])).rows[0];
+    if (!br) { await logDenied(ctx, req, 404); throw notFound(); }
+    const old = (await c.query("SELECT area FROM branch_areas WHERE org_id=$1 AND branch_id=$2 ORDER BY id", [ctx.orgId, branchId])).rows.map((r) => r.area);
+    if (JSON.stringify(old) !== JSON.stringify(areas)) {
+      await c.query("DELETE FROM branch_areas WHERE org_id=$1 AND branch_id=$2", [ctx.orgId, branchId]);
+      for (const a of areas) await c.query("INSERT INTO branch_areas (org_id, branch_id, area) VALUES ($1,$2,$3)", [ctx.orgId, branchId, a]);
+      await audit(c, ctx, "branch", branchId, "areas", old, areas);
+    }
+    return { ok: true, areas };
   });
 }
 

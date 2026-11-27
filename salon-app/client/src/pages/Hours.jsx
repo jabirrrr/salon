@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2, Store, CalendarOff, UserMinus, Clock3, Star, ExternalLink } from "lucide-react";
+import { Plus, Trash2, Store, CalendarOff, UserMinus, Clock3, Star, ExternalLink, MapPin, X } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import { useStore } from "../store.jsx";
 import { shiftOn, stylistsAt } from "../lib/rules.js";
@@ -58,6 +58,70 @@ function ReviewLink({ branch }) {
   );
 }
 
+// WhatsApp flow v2: the areas this branch serves. A customer types their area on WhatsApp and is sent to the branch
+// whose list contains it (small typos are fine). The typed area is never stored. Owner edits; others see the list.
+const AREA_RE = /^[\p{L}\p{N}][\p{L}\p{N} .'’-]*$/u;
+function BranchAreas({ branch }) {
+  const { api, user } = useStore();
+  const isOwner = user.role === "owner";
+  const saved = branch.areas ?? [];
+  const [list, setList] = useState(saved);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [lastBranch, setLastBranch] = useState(branch.id);
+  if (lastBranch !== branch.id) { setLastBranch(branch.id); setList(saved); setDraft(""); setError(null); }   // branch switched
+  const dirty = JSON.stringify(list) !== JSON.stringify(saved);
+
+  const add = () => {
+    const v = draft.trim().replace(/\s+/g, " ");
+    if (!v) return;
+    if (v.length < 2 || v.length > 40 || !AREA_RE.test(v)) return setError({ message: "Use 2–40 letters, digits, spaces, dots or hyphens (for example T. Nagar)." });
+    if (list.some((a) => a.toLowerCase() === v.toLowerCase())) return setError({ message: `${v} is already in the list.` });
+    if (list.length >= 30) return setError({ message: "Up to 30 areas per branch." });
+    setList([...list, v]); setDraft(""); setError(null);
+  };
+  const save = async () => {
+    setBusy(true);
+    const r = await api.setBranchAreas(branch.id, list);
+    setBusy(false);
+    if (!r.ok) return setError({ ...r, message: r.code === "VALIDATION_FAILED" ? "One of the areas isn't valid. Use letters, digits, spaces, dots or hyphens." : r.message });
+    setList(r.data.areas ?? list);
+    api.notify(`${branch.name}: areas saved`);
+  };
+
+  return (
+    <section className="card card-pad lg:col-span-2">
+      <h2 className="mb-1 flex items-center gap-2 text-base font-medium"><MapPin size={16} /> Areas this branch serves</h2>
+      <p className="mb-3 text-xs text-muted">
+        On WhatsApp the customer types their area and is offered the branch that serves it. Their answer isn't saved.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {list.map((a) => (
+          <span key={a} className="inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft pl-3 pr-1 text-sm text-accent-ink">
+            {a}
+            {isOwner ? (
+              <button type="button" onClick={() => { setList(list.filter((x) => x !== a)); setError(null); }} aria-label={`Remove ${a}`}
+                className="grid h-6 w-6 place-items-center rounded-full hover:bg-white"><X size={12} /></button>
+            ) : <span className="w-2" />}
+          </span>
+        ))}
+        {!list.length && <span className="text-sm text-muted">No areas yet.{isOwner ? "" : " Only the owner can add them."}</span>}
+      </div>
+      {isOwner && (
+        <div className="mt-3 flex flex-wrap items-start gap-2">
+          <input className={`${inputCls} min-w-0 flex-1`} value={draft} maxLength={40} placeholder="Add an area, for example Adyar"
+            aria-label={`Add an area for ${branch.name}`} onChange={(e) => { setDraft(e.target.value); setError(null); }}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+          <Button size="sm" variant="soft" icon={Plus} onClick={add} disabled={!draft.trim()}>Add</Button>
+          <Button size="sm" onClick={save} disabled={busy || !dirty}>{busy ? "Saving…" : "Save"}</Button>
+        </div>
+      )}
+      <ErrorNote result={error && { ok: false, ...error }} />
+    </section>
+  );
+}
+
 // W5 Working hours: branch hours, stylist shifts, closures and absences (owner and branch manager).
 export default function Hours() {
   const { db, branchId, api, now, t } = useStore();
@@ -86,6 +150,8 @@ export default function Hours() {
         </section>
 
         <ReviewLink branch={br} />
+
+        <BranchAreas branch={br} />
 
         <section className="card card-pad">
           <h2 className="mb-3 flex items-center gap-2 text-base font-medium"><Clock3 size={16} /> Stylist shifts at {br.name}</h2>
