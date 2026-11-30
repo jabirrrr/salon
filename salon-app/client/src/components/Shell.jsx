@@ -46,6 +46,10 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
   const { user, org, db, myBranches, branchId, api, now, t, timeFmt } = useStore();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef(null);
+  // Phone account menu (top-right avatar): opens a small card with Sign out instead of signing out on the first tap
+  const [phoneMenu, setPhoneMenu] = useState(false);
+  const phoneMenuRef = useRef(null);
+  const phoneBtnRef = useRef(null);
   const [more, setMore] = useState(false);
   const [saved, setSaved] = useState(readCollapsed);
   // Tablets (768–1023px) always start with the slim sidebar; opening it there lasts for this page only.
@@ -76,6 +80,14 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [menu]);
+  useEffect(() => {
+    if (!phoneMenu) return;
+    const away = (e) => { if (phoneMenuRef.current && !phoneMenuRef.current.contains(e.target)) setPhoneMenu(false); };
+    const esc = (e) => { if (e.key === "Escape") { setPhoneMenu(false); phoneBtnRef.current?.focus(); } };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [phoneMenu]);
   const items = NAV.filter((n) => n.roles.includes(user.role));
   const naCount = needsAction(db, myBranches.map((b) => b.id)).length;
 
@@ -178,9 +190,27 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
             )}
             <NotificationBell />
             <TimeFormatToggle className="md:hidden" />
-            <button onClick={api.logout} className="focus-ring grid h-11 w-11 place-items-center rounded-full md:hidden" aria-label="Sign out">
-              <Avatar name={user.id} size="sm" />
-            </button>
+            <div className="relative md:hidden" ref={phoneMenuRef}>
+              <button ref={phoneBtnRef} onClick={() => setPhoneMenu((m) => !m)} className="focus-ring grid h-11 w-11 place-items-center rounded-full"
+                aria-label="Account menu" aria-haspopup="menu" aria-expanded={phoneMenu}>
+                <Avatar name={user.id} size="sm" />
+              </button>
+              {phoneMenu && (
+                <div role="menu" aria-label="Account" className="rise absolute right-0 top-full z-40 mt-2 w-[min(15rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-2 text-ink shadow-[0_12px_32px_-8px_rgb(22_22_46/.3)]">
+                  <div className="flex items-center gap-3 px-2 py-2">
+                    <Avatar name={user.id} size="sm" />
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium">{user.id}</div>
+                      <div className="label truncate">{user.label} · {org.name}</div>
+                    </div>
+                  </div>
+                  <div className="my-1 border-t border-line" />
+                  <button role="menuitem" autoFocus onClick={api.logout} className="focus-ring flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-sm text-danger hover:bg-danger-soft">
+                    <LogOut size={16} aria-hidden="true" /> Sign out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
         <main className="flex-1 px-4 pb-28 pt-6 md:px-6 md:pb-8 lg:px-8" key={loc.pathname}>
