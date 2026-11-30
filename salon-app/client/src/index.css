@@ -55,6 +55,10 @@
 }
 
 html, body, #root { height: 100%; }
+/* Phones: the page never slides sideways. Anything wider than the screen is clipped instead of making the whole page
+   swipe left/right; lists that are meant to scroll sideways (day view, tables) still scroll inside their own box.
+   `clip` (not `hidden`) keeps the sticky top bar working. */
+html, body { overflow-x: clip; overscroll-behavior-x: none; }
 body {
   margin: 0;
   font-family: var(--font-sans);

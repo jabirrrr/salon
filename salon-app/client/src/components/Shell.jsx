@@ -166,14 +166,15 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar, 64px: where you are working (branch), how times show, and the demo clock */}
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface/95 px-4 shadow-[0_1px_0_rgb(22_22_46/.03)] backdrop-blur md:px-6 lg:px-8">
-          <div className="md:hidden"><Logo /></div>
+          {/* phones: the branch picker needs the room, so the logo shows only where there is no picker (the page title is right below) */}
+          <div className={showBranch && myBranches.length > 0 ? "hidden sm:block md:hidden" : "md:hidden"}><Logo /></div>
           <span className="hidden h-9 min-w-0 items-center gap-2 truncate rounded-full bg-panel px-3 text-xs text-muted lg:inline-flex" title="The prototype uses a fixed clock (PRD §31.4)">
             <FlaskConical size={14} className="shrink-0" aria-hidden="true" /> Prototype · fictional data · {fmtDate(now.date)}, {t(now.time)}
           </span>
           <div className="ml-auto flex min-w-0 items-center gap-2">
             {showBranch && myBranches.length > 0 && (
-              <Select variant="pill" aria-label="Branch" value={branchId ?? ""} onChange={(v) => api.setBranch(v)} className="max-w-[46vw] md:max-w-none"
-                options={myBranches.map((b) => ({ value: b.id, label: `${b.name} · ${b.area}` }))} />
+              <Select variant="pill" aria-label="Branch" value={branchId ?? ""} onChange={(v) => api.setBranch(v)} className="max-w-[44vw] md:max-w-none"
+                options={myBranches.map((b) => ({ value: b.id, label: b.name }))} />
             )}
             <NotificationBell />
             <TimeFormatToggle className="md:hidden" />
