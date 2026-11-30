@@ -182,10 +182,10 @@ export default function Hours() {
             <Button variant="soft" icon={Plus} onClick={() => setModal("closure")}>Add closure</Button>
           </div>
           {closures.map((c) => (
-            <div key={c.id} className="mb-2 flex items-center gap-3 rounded-2xl bg-panel px-4 py-3">
+            <div key={c.id} className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-panel px-4 py-3">
               <span className="pill pill-needs !pr-3">{c.label}</span>
               <span className="text-sm">{fmtDate(c.from)}{c.to !== c.from ? ` – ${fmtDate(c.to)}` : ""}</span>
-              <button onClick={async () => { const r = await api.removeClosure(c.id); api.notify(r.ok ? "Closure removed" : r.message, r.ok ? "ok" : "error"); }} className="ml-auto grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger" aria-label="Remove closure"><Trash2 size={16} /></button>
+              <button onClick={async () => { const r = await api.removeClosure(c.id); api.notify(r.ok ? "Closure removed" : r.message, r.ok ? "ok" : "error"); }} className="focus-ring ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger" aria-label="Remove closure"><Trash2 size={16} /></button>
             </div>
           ))}
           {!closures.length && <p className="text-sm text-muted">No closures.</p>}

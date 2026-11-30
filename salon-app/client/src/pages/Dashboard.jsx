@@ -196,7 +196,7 @@ export default function Dashboard() {
                 <div className="mt-2 rounded-xl bg-white px-3 py-2 text-xs">
                   <div className="label">Next booking</div>
                   {c.next ? (
-                    <button className="text-left hover:underline" onClick={() => setOpen(c.next.id)}>
+                    <button className="focus-ring -mx-1 -my-1 block min-h-8 rounded-md px-1 py-1 text-left hover:underline" onClick={() => setOpen(c.next.id)}>
                       {c.next.date !== now.date && `${fmtDate(c.next.date)} · `}{t(c.next.start)} · {c.next.stylist} · {svc(c.next.service)}
                     </button>
                   ) : <span className="text-muted">Nothing upcoming</span>}
@@ -239,7 +239,7 @@ export default function Dashboard() {
                       <div className="col-span-2 min-w-0 rounded-xl bg-panel px-2 py-2">
                         <dt className="label">Next</dt>
                         <dd className="truncate font-medium">
-                          {s.next ? <button className="hover:underline" onClick={() => setOpen(s.next.id)}>{s.next.date !== now.date && `${fmtDate(s.next.date)} · `}{t(s.next.start)} · {svc(s.next.service)}</button> : <span className="text-muted">Nothing upcoming</span>}
+                          {s.next ? <button className="focus-ring -mx-1 -my-1 min-h-8 rounded-md px-1 py-1 text-left hover:underline" onClick={() => setOpen(s.next.id)}>{s.next.date !== now.date && `${fmtDate(s.next.date)} · `}{t(s.next.start)} · {svc(s.next.service)}</button> : <span className="text-muted">Nothing upcoming</span>}
                         </dd>
                       </div>
                     </dl>
