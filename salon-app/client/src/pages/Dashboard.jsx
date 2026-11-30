@@ -72,7 +72,7 @@ export default function Dashboard() {
       {/* Chips + report button */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {many ? (
-          <div role="tablist" aria-label="Show branch" className="flex flex-wrap gap-1 rounded-full bg-white/70 p-1">
+          <div role="tablist" aria-label="Show branch" className="flex flex-wrap gap-1 rounded-3xl bg-white/70 p-1">
             {[{ id: "all", name: "All branches" }, ...myBranches].map((b) => {
               const on = (view === "all" ? "all" : ids[0]) === b.id;
               return (
