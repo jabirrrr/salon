@@ -88,7 +88,7 @@ export function makeDeps(org) {
           WHERE org_id=$1 AND active AND bookable_on_whatsapp AND (audience='all' OR $2='all' OR audience=$2)
             AND ($3::text IS NULL OR ((s.branch_id IS NULL OR s.branch_id = $3)
               AND NOT EXISTS (SELECT 1 FROM branch_services_off o WHERE o.org_id = s.org_id AND o.branch_id = $3 AND o.service_id = s.id)))
-          ORDER BY name LIMIT 10`, [orgId, gender, branchId])).rows;
+          ORDER BY (audience = 'all'), name LIMIT 10`, [orgId, gender, branchId])).rows;
     },
 
     /**

@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Search, UserPlus, Zap } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { checkBooking, ERRORS, findSlots, hoursOn, offeredAt, stylistsAt } from "../lib/rules.js";
 import { fmtDate, fmtPhone, stamp, toHHMM, toMin, rupees } from "../lib/time.js";
 import { Avatar, Button, ErrorNote, Field, inputCls, Modal } from "./ui.jsx";
 import Select from "./Select.jsx";
+import GenderSwitch from "./GenderSwitch.jsx";
+import { servicesForGender } from "../lib/setup.js";
 import PhoneInput,{ tenDigits } from "./PhoneInput.jsx";
 import { useCustomerLookup } from "./useCustomerLookup.js";
 
@@ -12,7 +14,21 @@ import { useCustomerLookup } from "./useCustomerLookup.js";
 export default function BookingModal({ initial, onClose }) {
   const { db, user, api, branchId, now, t, tBoth, nowStamp } = useStore();
   const branch = initial?.branch ?? branchId;
-  const services = db.services.filter((s) => s.org === user.org && s.active && offeredAt(db, s, branch));   // BM-2: this branch's list
+  const allServices = db.services.filter((s) => s.org === user.org && s.active && offeredAt(db, s, branch));   // BM-2: this branch's list
+  // Men / Women switch: starts from the given service's list (e.g. book again), else the customer's saved choice, else All.
+  // It only filters the list.
+  const startCustomer = db.customers.find((c) => c.id === initial?.customer);
+  const startService = allServices.find((s) => s.id === initial?.service);
+  const listFor = (g) => (g === "all" ? allServices : servicesForGender(allServices, g));
+  const [gender, setGenderState] = useState(
+    startService && startService.audience !== "all" ? startService.audience : startCustomer?.gender ?? "all");
+  const services = listFor(gender);
+  // switching the list: when the chosen service is not in the new list, take its first one in the same step
+  const setGender = (g) => {
+    setGenderState(g);
+    const list = listFor(g);
+    setForm((f) => (list.some((s) => s.id === f.service) ? f : { ...f, service: list[0]?.id ?? "" }));
+  };
   const [form, setForm] = useState({
     service: initial?.service ?? services[0]?.id ?? "",
     stylist: initial?.stylist ?? stylistsAt(db, branch)[0] ?? "",
@@ -29,6 +45,13 @@ export default function BookingModal({ initial, onClose }) {
 
   const customers = db.customers.filter((c) => c.org === user.org);
   const chosen = customers.find((c) => c.id === form.customer);
+  // picking a customer with a saved choice switches the list to it (the receptionist can still change it)
+  // (not on opening: the starting list already follows the customer, and a given service, e.g. "book again", is kept)
+  const firstPick = useRef(true);
+  useEffect(() => {
+    if (firstPick.current) { firstPick.current = false; return; }
+    if (chosen?.gender) setGender(chosen.gender);
+  }, [chosen?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const q = query.trim().toLowerCase();
   const qDigits = q.replace(/\D/g, "");
   const matches = q
@@ -67,7 +90,7 @@ export default function BookingModal({ initial, onClose }) {
   const addNew = async () => {
     if (busy) return;
     setBusy(true);
-    const r = await api.addCustomer({ name: newName, phone: newPhone, branch, via: `Front desk (${db.branches.find((b) => b.id === branch).name})` });
+    const r = await api.addCustomer({ name: newName, phone: newPhone, branch, gender: gender === "all" ? undefined : gender, via: `Front desk (${db.branches.find((b) => b.id === branch).name})` });
     setBusy(false);
     if (!r.ok) return setResult(r);
     setForm((f) => ({ ...f, customer: r.customer.id }));
@@ -154,6 +177,10 @@ export default function BookingModal({ initial, onClose }) {
             )}
           </Field>
           <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+            <div className="col-span-2">
+              <span className="label mb-1 block font-medium">Services for</span>
+              <GenderSwitch value={gender} onChange={(g) => { setGender(g); setResult(null); }} />
+            </div>
             <Field label="Service">
               <Select value={form.service} onChange={set("service")} options={services.map((s) => ({ value: s.id, label: `${s.name} · ${s.minutes} min` }))} />
             </Field>
@@ -199,7 +226,7 @@ export default function BookingModal({ initial, onClose }) {
                 className={`pill focus-ring w-full justify-between !gap-3 !h-8 !pl-3 !pr-1 text-left text-xs transition ${s.date === form.date && s.start === form.start && s.stylist === form.stylist ? "bg-ink text-white" : "pill-booked hover:opacity-90"}`}
               >
                 <span>{fmtDate(s.date)} · {t(s.start)} · {s.stylist}</span>
-                <span className="pill-badge !h-5 !min-w-5 !text-xs">{svc.minutes}</span>
+                <span className="pill-badge !h-5 !min-w-5 !text-xs">{svc?.minutes}</span>
               </button>
             ))}
             {!slots.length && <div className="text-xs text-muted">No free time in the next 7 days at this branch.</div>}

@@ -62,9 +62,14 @@ export const SHIFTS = [
 ];
 
 export const SERVICES = [
-  { id: "haircut", org: "demo", name: "Haircut", minutes: 45, buffer: 0, price: 400, whatsapp: true, active: true, audience: "all" },
-  { id: "colour", org: "demo", name: "Hair colour", minutes: 120, buffer: 0, price: 1800, whatsapp: true, active: true, audience: "all" },
+  // Separate men's and women's services (developer decision 2026-11-30). Prices are examples until Razeen gives the real ones.
+  { id: "haircut", org: "demo", name: "Haircut – Men", minutes: 45, buffer: 0, price: 400, whatsapp: true, active: true, audience: "men" },
+  { id: "beard-trim", org: "demo", name: "Beard trim", minutes: 20, buffer: 0, price: 150, whatsapp: true, active: true, audience: "men" },
+  { id: "colour-men", org: "demo", name: "Hair colour – Men", minutes: 60, buffer: 0, price: 900, whatsapp: true, active: true, audience: "men" },
+  { id: "haircut-women", org: "demo", name: "Haircut – Women", minutes: 45, buffer: 0, price: 600, whatsapp: true, active: true, audience: "women" },
+  { id: "colour", org: "demo", name: "Hair colour – Women", minutes: 120, buffer: 0, price: 1800, whatsapp: true, active: true, audience: "women" },
   { id: "bridal", org: "demo", name: "Bridal makeup", minutes: 180, buffer: 0, price: 6000, whatsapp: false, active: true, audience: "women" },
+  { id: "head-massage", org: "demo", name: "Head massage", minutes: 30, buffer: 0, price: 300, whatsapp: true, active: true, audience: "all" },
   { id: "x-haircut", org: "other", name: "Haircut", minutes: 45, buffer: 0, price: 400, whatsapp: true, active: true, audience: "all" },
 ];
 

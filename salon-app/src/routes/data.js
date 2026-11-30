@@ -231,7 +231,7 @@ r.post("/customers", wrap(async (req, res) => {
   await deskOnly(req);
   const body = parse(z.object({
     display_name: z.string().trim().min(1).max(80), phone: z.string().max(30), created_via: z.string().max(60).optional(),
-    branch_id: z.string().min(1).max(64).optional(),
+    branch_id: z.string().min(1).max(64).optional(), gender: z.enum(["men", "women", "all"]).optional(),
   }).strict(), req.body);
   // The branch where the customer is added, so it stays on that branch's screens (migration 002).
   // Given: same access check as every branch route (other salon 404, not mine 403). Absent: my only branch, else NULL.
@@ -242,9 +242,18 @@ r.post("/customers", wrap(async (req, res) => {
   const existing = (await pool.query("SELECT id, display_name FROM customers WHERE org_id=$1 AND phone_e164=$2", [req.ctx.orgId, phone])).rows[0];
   if (existing) throw fail("DUPLICATE_PHONE", { existing_customer_id: existing.id, existing_name: existing.display_name });
   const { rows } = await pool.query(
-    "INSERT INTO customers (org_id, display_name, phone_e164, created_via, created_branch_id) VALUES ($1,$2,$3,$4,$5) RETURNING id",
-    [req.ctx.orgId, body.display_name, phone, body.created_via ?? "Front desk", createdBranch]);
+    "INSERT INTO customers (org_id, display_name, phone_e164, created_via, created_branch_id, gender) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+    [req.ctx.orgId, body.display_name, phone, body.created_via ?? "Front desk", createdBranch, body.gender ?? null]);
   res.status(201).json({ id: rows[0].id });
+}));
+// Men / Women / All for a customer (developer decision 2026-11-30): the same field WhatsApp saves (migration 011).
+// Desk staff only (owner, branch manager, receptionist); only changes which services are listed first.
+r.put("/customers/:id/gender", wrap(async (req, res) => {
+  await deskOnly(req);
+  const { gender } = parse(z.object({ gender: z.enum(["men", "women", "all"]) }).strict(), req.body);
+  const c = (await pool.query("UPDATE customers SET gender=$3 WHERE id=$1 AND org_id=$2 RETURNING id", [req.params.id, req.ctx.orgId, gender])).rows[0];
+  if (!c) { await logDenied(req.ctx, req, 404); throw notFound(); }
+  res.json({ ok: true, gender });
 }));
 r.put("/customers/:id/note", wrap(async (req, res) => {
   const { text } = parse(z.object({ text: z.string().trim().min(1).max(500) }).strict(), req.body);

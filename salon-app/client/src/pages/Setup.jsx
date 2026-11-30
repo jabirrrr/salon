@@ -6,7 +6,7 @@ import { rupees, dayName, stamp } from "../lib/time.js";
 import { Avatar, Button, Field, Modal, ErrorNote, inputCls } from "../components/ui.jsx";
 import Select from "../components/Select.jsx";
 import {
-  AUDIENCES, BUFFER_CHOICES, WEEKDAYS, timeChoices, checkServiceForm, serviceChanges, checkStaffForm,
+  AUDIENCES, groupByAudience, BUFFER_CHOICES, WEEKDAYS, timeChoices, checkServiceForm, serviceChanges, checkStaffForm,
   affectedCount, affectedText, setupErrorMessage, serviceIdsChange, suggestShifts,
 } from "../lib/setup.js";
 
@@ -80,8 +80,15 @@ export default function Setup() {
             <h2 className="flex items-center gap-2 text-base font-medium"><Scissors size={16} /> Services</h2>
             {canManage && <Button variant="primary" icon={Plus} size="sm" onClick={() => setEditService("new")}>Add service</Button>}
           </div>
-          <div className="space-y-2">
-            {services.map((s) => <ServiceRow key={s.id} s={s} mine={mine} onEdit={() => setEditService(s)} />)}
+          <div className="space-y-4">
+            {groupByAudience(services).map((g) => (
+              <div key={g.value}>
+                <h3 className="label mb-2 font-medium">{g.value === "all" ? "Everyone" : `For ${g.label.toLowerCase()}`} <span className="text-muted">· {g.services.length}</span></h3>
+                <div className="space-y-2">
+                  {g.services.map((s) => <ServiceRow key={s.id} s={s} mine={mine} onEdit={() => setEditService(s)} />)}
+                </div>
+              </div>
+            ))}
             {!services.length && <p className="text-sm text-muted">No services yet.</p>}
           </div>
           {canManage && (
@@ -151,7 +158,6 @@ function ServiceRow({ s, mine, onEdit }) {
           </div>
           <div className="label">
             {s.minutes} min{s.buffer ? ` + ${s.buffer} min buffer` : ""} · {s.price == null ? "price hidden" : rupees(s.price)}
-            {s.audience && s.audience !== "all" ? ` · for ${s.audience}` : ""}
             {s.branch ? ` · only at ${branchName(s.branch)}` : ""}
             {isOwner && offAt.length ? ` · not offered at ${offAt.map(branchName).join(", ")}` : ""}
           </div>
@@ -198,7 +204,7 @@ function ServiceModal({ service, services, branchChoices, isOwner, onClose }) {
   const isNew = !service;
   const [form, setForm] = useState({
     name: service?.name ?? "", minutes: String(service?.minutes ?? ""), buffer: service?.buffer ?? 0, price: String(service?.price ?? ""),
-    audience: service?.audience ?? "all",
+    audience: service ? service.audience ?? "all" : "",   // a new service must say who it's for
     // BM-2: where a NEW service is offered. Owner: every branch (""), or one branch. Manager: one of their branches.
     where: isOwner ? "" : branchChoices[0]?.id ?? "",
   });
@@ -251,8 +257,8 @@ function ServiceModal({ service, services, branchChoices, isOwner, onClose }) {
           <input className={inputCls} inputMode="numeric" value={form.price} onChange={(e) => set("price")(e.target.value.replace(/[^\d]/g, ""))} placeholder="400" />
           <FieldError text={errors.price} />
         </Field>
-        <Field label="For" hint="WhatsApp shows it to customers who chose this list">
-          <Select value={form.audience} onChange={set("audience")} aria-label="For" options={AUDIENCES} />
+        <Field label="For" hint="Men's and women's services are listed apart, at the desk and on WhatsApp">
+          <Select value={form.audience} onChange={set("audience")} aria-label="For" placeholder="Choose…" options={AUDIENCES} />
           <FieldError text={errors.audience} />
         </Field>
         {isNew && (

@@ -43,7 +43,7 @@ export function checkServiceForm(form, existing = [], selfId = null) {
   else if (price < 0 || price > L.maxPrice) errors.price = "Enter a price from ₹0 upwards.";
 
   const audience = form.audience;
-  if (audience !== undefined && !AUDIENCES.some((a) => a.value === audience)) errors.audience = "Choose Everyone, Men or Women.";
+  if (audience !== undefined && !AUDIENCES.some((a) => a.value === audience)) errors.audience = "Choose who it's for: Men, Women or Everyone.";
 
   if (Object.keys(errors).length) return { ok: false, errors };
   return { ok: true, body: { name, duration_minutes: minutes, buffer_minutes: buffer, price, ...(audience !== undefined ? { audience } : {}) } };
@@ -51,10 +51,22 @@ export function checkServiceForm(form, existing = [], selfId = null) {
 
 /** Who a service is for (migration 011). WhatsApp shows it only to customers who chose that list (or "Show all"). */
 export const AUDIENCES = [
-  { value: "all", label: "Everyone" },
   { value: "men", label: "Men" },
   { value: "women", label: "Women" },
+  { value: "all", label: "Everyone" },
 ];
+
+/** The services page groups: Men, Women, then Everyone (a service with no audience counts as Everyone). */
+export function groupByAudience(services) {
+  return AUDIENCES.map((a) => ({ ...a, services: services.filter((s) => (s.audience ?? "all") === a.value) }))
+    .filter((g) => g.services.length);
+}
+
+/** Front desk: the services for the Men / Women switch = that gender's services first, then Everyone's. */
+export function servicesForGender(services, gender) {
+  const aud = (s) => s.audience ?? "all";
+  return [...services.filter((s) => aud(s) === gender), ...services.filter((s) => aud(s) === "all")];
+}
 
 /** Only the fields that changed, for PUT /api/services/:id. */
 export function serviceChanges(service, body) {

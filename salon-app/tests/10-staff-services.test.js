@@ -1,7 +1,7 @@
 // Owner edits services (SVC-1) and staff (STF-1). Fake data only. Demo clock: Sunday 29 Nov 2026, 18:00 IST.
 // Seed facts used: one owner (O1). ST1 works at Central Tue–Sun 10:00–19:00; B01 is ST1's future Central booking.
 // Central is closed 30 Nov – 1 Dec (CL1), so the Needs-action test books its own example on Wed 9 Dec. ST2 works at North (Tue–Thu) and Central (Fri–Sun). ST3: South, every day 11–21.
-// "haircut" is 45 min, 400. The other salon has its own "Haircut" (x-haircut) and branch "xmain".
+// "haircut" ("Haircut – Men") is 45 min, 400. The other salon has its own "Haircut" (x-haircut) and branch "xmain".
 import { freshDb, pool, signIn, post, put, request, EMAIL, ORIGIN } from "./helpers.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -28,7 +28,7 @@ const ST1_WEEK = [2, 3, 4, 5, 6, 7].map((d) => ({ branch_id: "central", weekday:
 
 test("ADMIN: role matrix — owner ok; BM at another branch, receptionist, stylist 403 (logged); other salon 404; not signed in 401", async () => {
   const o = await owner();
-  assert.equal((await post(o, "/api/services", { name: "Beard trim", duration_minutes: 15, buffer_minutes: 0, price: 150 })).status, 201);
+  assert.equal((await post(o, "/api/services", { name: "Kids cut", duration_minutes: 15, buffer_minutes: 0, price: 150 })).status, 201);
   assert.equal((await put(o, "/api/services/haircut", { bookable_on_whatsapp: true })).status, 200);
   assert.equal((await put(o, "/api/staff/ST3", { active: true })).status, 200);
   assert.equal((await o.get("/api/changes?entity=service&id=haircut")).status, 200);
@@ -81,14 +81,14 @@ test("ADMIN: service validation (strict) and duplicate names -> 409 in our error
   }
   const made = await post(o, "/api/services", ok);
   assert.equal(made.status, 201); assert.deepEqual(Object.keys(made.body), ["id"]);
-  for (const dupe of ["Hair spa", "hair SPA", "  Haircut  "]) {
+  for (const dupe of ["Hair spa", "hair SPA", "  Haircut – Men  "]) {
     const r = await post(o, "/api/services", { ...ok, name: dupe });
     assert.equal(r.status, 409, dupe); assert.equal(r.body.error, "SERVICE_NAME_TAKEN");
     assert.ok(!/services_|constraint|unique|duplicate key/i.test(JSON.stringify(r.body)), JSON.stringify(r.body));
   }
-  const rename = await put(o, "/api/services/colour", { name: "HAIRCUT" });
+  const rename = await put(o, "/api/services/colour", { name: "HAIRCUT – MEN" });
   assert.equal(rename.status, 409); assert.equal(rename.body.error, "SERVICE_NAME_TAKEN");
-  assert.equal((await put(o, "/api/services/colour", { name: "Hair colour" })).status, 200);     // its own name is fine
+  assert.equal((await put(o, "/api/services/colour", { name: "Hair colour – Women" })).status, 200);     // its own name is fine
   const x = (await signIn(EMAIL.XO)).agent;                                                       // names are per salon
   assert.equal((await post(x, "/api/services", { ...ok, name: "Hair spa" })).status, 201);
   const svc = (await pool.query("SELECT * FROM services WHERE id=$1", [made.body.id])).rows[0];
@@ -101,7 +101,7 @@ test("ADMIN: editing a service never changes existing bookings (they keep their 
   const before = (await pool.query("SELECT start_at, end_at, block_end_at, price_at_booking FROM appointments WHERE id='B01'")).rows[0];
   const r = await put(o, "/api/services/haircut", { duration_minutes: 60, buffer_minutes: 15, price: 500, name: "Haircut & style" });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.service, { id: "haircut", name: "Haircut & style", duration_minutes: 60, buffer_minutes: 15, price: 500, bookable_on_whatsapp: true, active: true, audience: "all", branch_id: null });
+  assert.deepEqual(r.body.service, { id: "haircut", name: "Haircut & style", duration_minutes: 60, buffer_minutes: 15, price: 500, bookable_on_whatsapp: true, active: true, audience: "men", branch_id: null });
   assert.deepEqual((await pool.query("SELECT start_at, end_at, block_end_at, price_at_booking FROM appointments WHERE id='B01'")).rows[0], before);
   const b01 = (await o.get("/api/bootstrap")).body.appointments.find((a) => a.id === "B01");
   assert.deepEqual([b01.start, b01.end, b01.price], ["11:00", "11:45", 400]);                    // the booking's own end and price
@@ -114,10 +114,10 @@ test("ADMIN: editing a service never changes existing bookings (they keep their 
   const byField = Object.fromEntries(trail.map((t) => [t.field, t]));
   assert.deepEqual([byField.price.old, byField.price.new, byField.price.by], [400, 500, "m-O1"]);
   assert.deepEqual([byField.duration_minutes.old, byField.duration_minutes.new], [45, 60]);
-  assert.deepEqual([byField.name.old, byField.name.new], ["Haircut", "Haircut & style"]);
+  assert.deepEqual([byField.name.old, byField.name.new], ["Haircut – Men", "Haircut & style"]);
   assert.ok(byField.buffer_minutes && byField.price.at);
   assert.equal(trail.filter((t) => t.field === "bookable_on_whatsapp").length, 0);              // unchanged fields are not logged
-  assert.equal((await put(o, "/api/services/haircut", { duration_minutes: 45, buffer_minutes: 0, price: 400, name: "Haircut" })).status, 200);
+  assert.equal((await put(o, "/api/services/haircut", { duration_minutes: 45, buffer_minutes: 0, price: 400, name: "Haircut – Men" })).status, 200);
 });
 
 test("ADMIN: a switched-off service is refused for new bookings (desk, slots, WhatsApp); existing bookings keep it", async () => {

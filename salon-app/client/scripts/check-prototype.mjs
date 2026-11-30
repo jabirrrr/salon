@@ -212,13 +212,26 @@ check("TPL-2: trending styles = templates counted per customer note, most first,
 
 const SU = await import("../src/lib/setup.js");
 check("SVC-1: service form turns inputs into the API body; refuses empty name, duplicate name, odd minutes and bad price in plain words",
-  same(SU.checkServiceForm({ name: "  Beard  trim ", minutes: "30", buffer: 5, price: "250" }, seed.SERVICES).body, { name: "Beard trim", duration_minutes: 30, buffer_minutes: 5, price: 250 })
+  same(SU.checkServiceForm({ name: "  Eyebrow  threading ", minutes: "30", buffer: 5, price: "250" }, seed.SERVICES).body, { name: "Eyebrow threading", duration_minutes: 30, buffer_minutes: 5, price: 250 })
   && SU.checkServiceForm({ name: "", minutes: "30", price: "1" }, []).errors.name
   && SU.checkServiceForm({ name: "haircut", minutes: "30", price: "1" }, seed.SERVICES).errors.name.includes("already")
   && SU.checkServiceForm({ name: "Haircut", minutes: "45", price: "450" }, seed.SERVICES.filter((x) => x.org === "demo"), "haircut").ok
   && SU.checkServiceForm({ name: "X", minutes: "47", price: "1" }, []).errors.minutes
   && SU.checkServiceForm({ name: "X", minutes: "45", price: "-3" }, []).errors.price
-  && same(SU.serviceChanges(seed.SERVICES[0], { name: "Haircut", duration_minutes: 45, buffer_minutes: 0, price: 450 }), { price: 450 }));
+  && same(SU.serviceChanges(seed.SERVICES[0], { name: "Haircut – Men", duration_minutes: 45, buffer_minutes: 0, price: 450 }), { price: 450 }));
+check("Men / Women services: the services page groups Men, Women, Everyone; the desk switch shows that gender's services plus Everyone's; a new service must say who it's for",
+  (() => {
+    const demo = seed.SERVICES.filter((x) => x.org === "demo");
+    const groups = SU.groupByAudience(demo);
+    const men = SU.servicesForGender(demo, "men").map((x) => x.id), women = SU.servicesForGender(demo, "women").map((x) => x.id);
+    return same(groups.map((g) => g.label), ["Men", "Women", "Everyone"])
+      && men.includes("haircut") && men.includes("head-massage") && !men.includes("haircut-women") && !men.includes("bridal")
+      && women.includes("haircut-women") && women.includes("bridal") && women.includes("head-massage") && !women.includes("beard-trim")
+      && men.at(-1) === "head-massage" && women.at(-1) === "head-massage"
+      && SU.groupByAudience([{ id: "old" }])[0].label === "Everyone"
+      && SU.checkServiceForm({ name: "X", minutes: "30", price: "1", audience: "" }, []).errors.audience.includes("Men, Women or Everyone")
+      && SU.checkServiceForm({ name: "X", minutes: "30", price: "1", audience: "men" }, []).body.audience === "men";
+  })());
 check("STF-1: staff form needs a branch; shift must use a ticked branch, end after start, no overlap the same day; body sorted by day",
   !SU.checkStaffForm({ branchIds: [], rows: [] }).ok
   && SU.checkStaffForm({ branchIds: ["north"], rows: [{ weekday: 2, branch: "central", start: "10:00", end: "19:00" }] }).rowErrors[0].includes("ticked")

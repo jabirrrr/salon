@@ -84,21 +84,21 @@ test("new customer: name → gender → area → nearest branch → service → 
   assert.equal((await customer(MEERA)).gender, "women");
   const services = await say(MEERA, "selaiyur");
   assert.match(services, /^Your nearest branch is Tambaram \(3 Demo Lane, Tambaram\)\.\nWhich service would you like\?\n/);
-  const times = await say(MEERA, lineNo(services, "Haircut"));
-  assert.match(times, /^Here are the next free times for Haircut at Tambaram:\n/);
+  const times = await say(MEERA, lineNo(services, "Haircut – Women"));
+  assert.match(times, /^Here are the next free times for Haircut – Women at Tambaram:\n/);
   const list = choices(times);
   assert.ok(list.length >= 5 && list.length <= 10, `between 5 and 10 times (${list.length})`);
   for (const l of list) assert.match(l, /^\d+ \w{3} \d{1,2} \w{3} · \d{1,2}:\d\d [AP]M · ST3$/);
   assert.ok(new Set(list.map((l) => l.split(" · ")[0].replace(/^\d+ /, ""))).size >= 2, "the list spans more than one day (no day step)");
   const summary = await say(MEERA, "2");
   const pickedDay = list[1].replace(/^2 /, "").split(" · ");
-  assert.equal(summary, `Haircut (45 min) at Tambaram, 3 Demo Lane, Tambaram — ${pickedDay[0]}, ${pickedDay[1]} with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Cancel`);
+  assert.equal(summary, `Haircut – Women (45 min) at Tambaram, 3 Demo Lane, Tambaram — ${pickedDay[0]}, ${pickedDay[1]} with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Cancel`);
   const c = await customer(MEERA);
   assert.equal((await bookingsOf(c.id)).length, 0, "nothing booked before Confirm");
-  assert.match(await say(MEERA, "1"), /^You're booked! ✅ Haircut, .+ at Tambaram with ST3\.\n📍 3 Demo Lane, Tambaram .+\nTo change or cancel, please call Tambaram on \+919000000103\.\n1 Book another\n2 My bookings$/);
+  assert.match(await say(MEERA, "1"), /^You're booked! ✅ Haircut – Women, .+ at Tambaram with ST3\.\n📍 3 Demo Lane, Tambaram .+\nTo change or cancel, please call Tambaram on \+919000000103\.\n1 Book another\n2 My bookings$/);
   const mine = await bookingsOf(c.id);
   assert.equal(mine.length, 1);
-  assert.equal(mine[0].branch_id, "south"); assert.equal(mine[0].staff_id, "ST3"); assert.equal(mine[0].source, "whatsapp"); assert.equal(mine[0].service_id, "haircut");
+  assert.equal(mine[0].branch_id, "south"); assert.equal(mine[0].staff_id, "ST3"); assert.equal(mine[0].source, "whatsapp"); assert.equal(mine[0].service_id, "haircut-women");
 });
 
 test("area question: the branches come as a WhatsApp list; tapping one goes straight to its services (no typing)", async () => {
@@ -167,12 +167,11 @@ test("an area two branches serve → those two to choose from", async () => {
 
 test("audience: women see women's + everyone's services, men see men's + everyone's, 'Show all' sees all", async () => {
   await pool.query("UPDATE services SET bookable_on_whatsapp=true WHERE id='bridal'");                    // audience 'women' (seed)
-  await pool.query("INSERT INTO services (id, org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active, audience) VALUES ('beard','demo','Beard trim',30,0,250,true,true,'men')");
   try {
     const women = await servicesFor(MEERA, "Tambaram");
-    assert.match(women, /Bridal makeup/); assert.match(women, /Haircut/); assert.doesNotMatch(women, /Beard trim/);
+    assert.match(women, /Bridal makeup/); assert.match(women, /Haircut – Women/); assert.doesNotMatch(women, /Beard trim|Haircut – Men/);
     const men = await servicesFor(ARJUN, "Tambaram");
-    assert.match(men, /Beard trim/); assert.match(men, /Haircut/); assert.doesNotMatch(men, /Bridal/);
+    assert.match(men, /Beard trim/); assert.match(men, /Haircut – Men/); assert.doesNotMatch(men, /Bridal|Haircut – Women/);
     await say(NILA, "Hi"); await say(NILA, "Nila Das");
     assert.match(await say(NILA, "3"), /Which area/);
     const all = await say(NILA, "Tambaram");
@@ -180,20 +179,19 @@ test("audience: women see women's + everyone's services, men see men's + everyon
     assert.equal((await customer(NILA)).gender, "all");
   } finally {
     await pool.query("UPDATE services SET bookable_on_whatsapp=false WHERE id='bridal'");
-    await pool.query("UPDATE services SET active=false WHERE id='beard'");
   }
 });
 
 test("summary: 2 Other times → a fresh list; 3 Cancel (or the word cancel) → menu, nothing booked", async () => {
   await say(VIKRAM, "Hi"); await say(VIKRAM, "Vikram S"); await say(VIKRAM, "1");
   const services = await say(VIKRAM, "Selaiyur");
-  const first = await say(VIKRAM, lineNo(services, "Hair colour"));
-  assert.match(first, /free times for Hair colour at Tambaram/);
-  assert.match(await say(VIKRAM, "1"), /^Hair colour \(120 min\) at Tambaram, 3 Demo Lane, Tambaram — .+ Shall I book it\?/);
+  const first = await say(VIKRAM, lineNo(services, "Hair colour – Men"));   // Vikram chose Men
+  assert.match(first, /free times for Hair colour – Men at Tambaram/);
+  assert.match(await say(VIKRAM, "1"), /^Hair colour – Men \(60 min\) at Tambaram, 3 Demo Lane, Tambaram — .+ Shall I book it\?/);
   const again = await say(VIKRAM, "2");
-  assert.match(again, /^Here are the next free times for Hair colour at Tambaram:/);
+  assert.match(again, /^Here are the next free times for Hair colour – Men at Tambaram:/);
   assert.deepEqual(choices(again), choices(first), "nothing changed in between, so the same times");
-  assert.match(await say(VIKRAM, "3"), /^Hair colour \(120 min\) at Tambaram/);
+  assert.match(await say(VIKRAM, "3"), /^Hair colour – Men \(60 min\) at Tambaram/);
   assert.equal(await say(VIKRAM, "3"), "OK, nothing is booked. What would you like to do?\n1 Book\n2 My bookings\n3 Help\n(Reply with a number)");
   const c = await customer(VIKRAM);
   assert.equal((await bookingsOf(c.id)).length, 0);
@@ -258,7 +256,7 @@ test("service audience: owner sets it on create and edit (change trail); bad val
   const id = created.body.id;
   assert.equal((await pool.query("SELECT audience FROM services WHERE id=$1", [id])).rows[0].audience, "women");
   assert.equal((await apiPost(owner, "/api/services", { name: "Other", duration_minutes: 15, buffer_minutes: 0, price: 1, audience: "kids" })).status, 400);
-  const plain = await apiPost(owner, "/api/services", { name: "Head massage", duration_minutes: 15, buffer_minutes: 0, price: 150 });
+  const plain = await apiPost(owner, "/api/services", { name: "Scalp care", duration_minutes: 15, buffer_minutes: 0, price: 150 });
   assert.equal((await pool.query("SELECT audience FROM services WHERE id=$1", [plain.body.id])).rows[0].audience, "all", "default: everyone");
   const edit = await put(owner, `/api/services/${id}`, { audience: "all" });
   assert.equal(edit.status, 200); assert.equal(edit.body.service.audience, "all");

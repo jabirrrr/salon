@@ -6,12 +6,14 @@ import MiniTable from "../components/MiniTable.jsx";
 import BookingModal from "../components/BookingModal.jsx";
 import AppointmentPanel from "../components/AppointmentPanel.jsx";
 import PhoneInput from "../components/PhoneInput.jsx";
+import GenderSwitch from "../components/GenderSwitch.jsx";
 import { useStore } from "../store.jsx";
 import { isLate } from "../lib/rules.js";
 import { fmtPhone, stamp } from "../lib/time.js";
 import { Avatar, Button, Empty, ErrorNote, Field, inputCls, Modal, Stat, Tabs } from "../components/ui.jsx";
 
-// Customers are shared across the salon's branches (D7). Only name, phone and style notes are kept (PRD §13).
+// Customers are shared across the salon's branches (D7). Only name, phone, style notes and the optional
+// Men / Women choice (which services are listed first) are kept (PRD §13, migration 011).
 export default function Customers() {
   const { db, user, myBranches, branchId, api } = useStore();
   const [tab, setTab] = useState("all");
@@ -74,12 +76,19 @@ export default function Customers() {
                   <div className="text-sm text-muted">{fmtPhone(c.phone)}</div>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-full bg-panel px-2 py-0.5">{c.createdVia}</span>
-                    {c.gender && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-accent-ink" title="Service list chosen on WhatsApp">{{ men: "Men", women: "Women", all: "All services" }[c.gender] ?? c.gender}</span>}
                     {c.photoConsent && <span className="flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-success"><Camera size={11} /> Photo consent</span>}
                   </div>
                 </div>
               </div>
-              <div className="mt-4 grid grid-cols-3 gap-3">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <span className="label font-medium">Services for</span>
+                <GenderSwitch size="sm" label={`Services for ${c.name}`} value={c.gender ?? ""} onChange={async (g) => {
+                  if (g === c.gender) return;
+                  const r = await api.setCustomerGender(c, g);
+                  api.notify(r.ok ? `${c.name}: ${{ men: "men's", women: "women's", all: "all" }[g]} services first` : r.message ?? "Couldn't save that. Try again.", r.ok ? "ok" : "error");
+                }} />
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-3">
                 <Stat label="Completed" value={done} />
                 <Stat label="No-shows" value={noShow} />
                 <Stat label="Late cancels" value={late} />
@@ -109,12 +118,13 @@ export default function Customers() {
 function AddCustomer({ onClose, branchName, branchId, api, initialPhone = "" }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState(initialPhone);
+  const [gender, setGender] = useState("");
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     if (busy) return;
     setBusy(true);
-    const r = await api.addCustomer({ name, phone, branch: branchId, via: `Front desk (${branchName})` });
+    const r = await api.addCustomer({ name, phone, gender: gender || undefined, branch: branchId, via: `Front desk (${branchName})` });
     setBusy(false);
     setResult(r);
     if (r.ok) {
@@ -125,7 +135,7 @@ function AddCustomer({ onClose, branchName, branchId, api, initialPhone = "" }) 
   return (
     <Modal
       title="Add customer"
-      subtitle="Only a name and a phone number are stored."
+      subtitle="Only a name, a phone number and, if you choose, Men or Women are stored."
       onClose={onClose}
       footer={<><Button variant="soft" onClick={onClose}>Close</Button><Button onClick={save} disabled={busy || !name.trim() || phone.length !== 10}>Save</Button></>}
     >
@@ -134,6 +144,10 @@ function AddCustomer({ onClose, branchName, branchId, api, initialPhone = "" }) 
         <div>
           <span className="label mb-1 block font-medium">Phone</span>
           <PhoneInput value={phone} onChange={(v) => { setPhone(v); setResult(null); }} />
+        </div>
+        <div>
+          <span className="label mb-1 block font-medium">Services for <span className="font-normal text-muted">(optional)</span></span>
+          <GenderSwitch value={gender} onChange={setGender} withAll={false} label="Services for (optional)" />
         </div>
         <ErrorNote result={result} />
         {result?.existing && <div className="text-xs text-muted">This number belongs to {result.existing.name}. Search for them on this page instead.</div>}

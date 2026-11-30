@@ -152,7 +152,7 @@ export function StoreProvider({ children }) {
     const rememberCustomer = (c) => {
       const customer = {
         id: c.id, org: orgId, name: c.display_name ?? c.name, phone: normalisePhone(c.phone ?? "") ?? c.phone ?? null,
-        createdVia: c.createdVia ?? "Found by phone", photoConsent: false, note: null,
+        createdVia: c.createdVia ?? "Found by phone", photoConsent: false, note: null, gender: c.gender ?? null,
       };
       dispatch({ type: "rememberCustomer", customer });
       return customer;
@@ -235,7 +235,7 @@ export function StoreProvider({ children }) {
         return request("GET", `/appointments/${encodeURIComponent(apptId)}/history`);
       },
 
-      async addCustomer({ name, phone, via, branch }) {
+      async addCustomer({ name, phone, via, branch, gender }) {
         // Friendly early messages; the server checks the same things again.
         const e164 = normalisePhone(phone);
         if (!name?.trim() || !e164) return { ok: false, code: "VALIDATION_FAILED", message: "Enter a name and a 10-digit phone number." };
@@ -243,6 +243,7 @@ export function StoreProvider({ children }) {
         const body = { display_name: name.trim(), phone: e164 };
         if (via) body.created_via = via.slice(0, 60);
         if (branch) body.branch_id = branch; // the branch that adds them keeps seeing them after a refresh
+        if (gender) body.gender = gender;   // optional Men / Women: which services the desk and WhatsApp show first
         const r = await change("POST", "/customers", body);
         if (!r.ok) {
           if (r.code === "DUPLICATE_PHONE" && r.details?.existing_customer_id) {
@@ -253,8 +254,15 @@ export function StoreProvider({ children }) {
           return r;
         }
         // A new customer has no booking yet, so bootstrap won't send them to branch staff: keep them locally.
-        const customer = rememberCustomer({ id: r.data.id, display_name: name.trim(), phone: e164, createdVia: via ?? "Front desk" });
+        const customer = rememberCustomer({ id: r.data.id, display_name: name.trim(), phone: e164, createdVia: via ?? "Front desk", gender });
         return { ok: true, customer };
+      },
+
+      /** Men / Women / All for a customer (the same field WhatsApp saves). Desk staff only; the server checks again. */
+      async setCustomerGender(customer, gender) {
+        const r = await change("PUT", `/customers/${encodeURIComponent(customer.id)}/gender`, { gender });
+        if (r.ok) rememberCustomer({ ...customer, gender });   // a customer found by phone is not in the bootstrap list
+        return r;
       },
 
       async saveNote(customerId, text) {
