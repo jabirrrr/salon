@@ -72,12 +72,12 @@ export default function Dashboard() {
       {/* Chips + report button */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {many ? (
-          <div role="tablist" aria-label="Show branch" className="flex flex-wrap gap-1 rounded-3xl bg-white/70 p-1">
+          <div role="tablist" aria-label="Show branch" className="no-scrollbar flex w-full gap-1 overflow-x-auto rounded-3xl bg-white/70 p-1 sm:w-auto sm:flex-wrap sm:overflow-visible">
             {[{ id: "all", name: "All branches" }, ...myBranches].map((b) => {
               const on = (view === "all" ? "all" : ids[0]) === b.id;
               return (
                 <button key={b.id} role="tab" aria-selected={on} onClick={() => setView(b.id)}
-                  className={`focus-ring inline-flex min-h-9 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors ${on ? "bg-ink text-white shadow-sm" : "text-muted hover:bg-white hover:text-ink"}`}>
+                  className={`focus-ring inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors sm:px-4 ${on ? "bg-ink text-white shadow-sm" : "text-muted hover:bg-white hover:text-ink"}`}>
                   {b.id === "all" ? <LayoutGrid size={14} aria-hidden="true" /> : <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: color(b.id) }} aria-hidden="true" />}
                   {b.name}
                 </button>
@@ -85,8 +85,8 @@ export default function Dashboard() {
             })}
           </div>
         ) : <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-2 text-xs shadow-sm"><LayoutGrid size={14} /> Overview</span>}
-        <button onClick={refresh} className="focus-ring inline-flex items-center gap-2 rounded-full bg-white px-3 py-2 text-xs border border-line hover:bg-panel" title="Load the latest data from the server">
-          <CalendarCheck2 size={14} /> Last updated: {fmtDate(now.date)}, {t(now.time)}
+        <button onClick={refresh} className="focus-ring inline-flex min-h-9 items-center gap-2 rounded-full bg-white px-3 py-2 text-xs border border-line hover:bg-panel" title="Load the latest data from the server" aria-label={`Last updated ${fmtDate(now.date)}, ${t(now.time)}. Load the latest data`}>
+          <CalendarCheck2 size={14} aria-hidden="true" /> <span className="sm:hidden">Updated {t(now.time)}</span><span className="hidden sm:inline">Last updated: {fmtDate(now.date)}, {t(now.time)}</span>
           <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
         </button>
         <Link to="/summary" className="focus-ring ml-auto inline-flex min-h-9 items-center gap-2 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover">
@@ -95,7 +95,7 @@ export default function Dashboard() {
       </div>
 
       {/* Stat tiles */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Tile icon={CalendarCheck2} value={counts.bookingsToday} label={LABELS.bookingsToday}
           sub={`${counts.completed} completed · ${counts.stillToCome} still to come`} to="/day" />
         <Tile icon={Scissors} value={staff.working.length} label="Stylists working now"
@@ -190,8 +190,8 @@ export default function Dashboard() {
                 </div>
                 {c.closure && <div className="mt-2 inline-block rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">Closed today · {c.closure.label}</div>}
                 <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-white px-3 py-2"><div className="label">Completed</div><div className="font-medium">{c.completed}</div></div>
-                  <div className="rounded-xl bg-white px-3 py-2"><div className="label">Still booked</div><div className="font-medium">{c.stillBooked}</div></div>
+                  <div className="flex items-baseline justify-between gap-2 rounded-xl bg-white px-3 py-1.5 sm:block sm:py-2"><div className="label">Completed</div><div className="font-medium">{c.completed}</div></div>
+                  <div className="flex items-baseline justify-between gap-2 rounded-xl bg-white px-3 py-1.5 sm:block sm:py-2"><div className="label">Still booked</div><div className="font-medium">{c.stillBooked}</div></div>
                 </div>
                 <div className="mt-2 rounded-xl bg-white px-3 py-2 text-xs">
                   <div className="label">Next booking</div>
@@ -411,11 +411,11 @@ const STATUS_TONE = {
 
 function Tile({ icon: Icon, alert = false, value, label, sub, to }) {
   return (
-    <Link to={to} className="card focus-ring group flex flex-col gap-2 p-5 transition-colors hover:border-line-strong">
-      <div className="flex items-center gap-2 text-sm text-muted">
-        <Icon size={16} aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        <ArrowRight size={16} className="text-subtle transition-colors group-hover:text-ink" aria-hidden="true" />
+    <Link to={to} className="card focus-ring group flex min-w-0 flex-col gap-1.5 p-3.5 transition-colors hover:border-line-strong sm:gap-2 sm:p-5">
+      <div className="flex items-start gap-2 text-sm leading-5 text-muted sm:items-center">
+        <Icon size={16} className="mt-0.5 shrink-0 sm:mt-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1 sm:truncate">{label}</span>
+        <ArrowRight size={16} className="hidden shrink-0 text-subtle transition-colors group-hover:text-ink sm:block" aria-hidden="true" />
       </div>
       <div className={`t-kpi ${alert ? "text-danger" : ""}`}>{value}</div>
       {sub && <div className="text-xs text-muted">{sub}</div>}

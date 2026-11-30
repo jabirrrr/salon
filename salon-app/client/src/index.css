@@ -107,6 +107,9 @@ h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.01em; }
 .notch > * { width: 2rem; height: 2rem; border-radius: 999px; background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1px var(--color-line); }
 
 .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+/* A row that scrolls sideways by swiping, without a visible scrollbar (phone chip rows) */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 .scroll-thin::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 99px; }
 
 /* Small buttons keep a 44px touch target on phones without looking bigger */
