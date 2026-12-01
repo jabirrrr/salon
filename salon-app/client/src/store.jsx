@@ -348,7 +348,15 @@ export function StoreProvider({ children }) {
       async setBranchAreas(branchId, areas) {
         return change("PUT", `/branches/${encodeURIComponent(branchId)}/areas`, { areas });
       },
+      // 016: the branch's map point and the km it serves (nearest branch on WhatsApp)
+      async setBranchMap(branchId, { lat, lng, rangeKm }) {
+        return change("PUT", `/branches/${encodeURIComponent(branchId)}/map`, { lat, lng, range_km: rangeKm });
+      },
       // STF-2: returns { id, name, temporary_password } once; the screen shows it to the owner, never stores it
+      /** 017: owner only — may this manager / receptionist use WhatsApp chats? (the server checks again) */
+      async setChatAccess(staffId, on) {
+        return change("PUT", `/staff/${encodeURIComponent(staffId)}/chat-access`, { on });
+      },
       async addStaff(body) {
         return change("POST", "/staff", body);
       },

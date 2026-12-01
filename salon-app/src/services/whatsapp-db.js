@@ -1,5 +1,6 @@
 // The real dependencies of the chat engine: the database, the shared slot search and the shared booking rules.
 // Every query is scoped by org_id; the org itself came from Meta's phone_number_id after the signature was valid.
+import { geocode } from "./geo.js";
 import { DateTime } from "luxon";
 import { pool } from "../db/pool.js";
 import { config } from "../config.js";
@@ -71,13 +72,16 @@ export function makeDeps(org) {
     },
 
     /** v2: every active branch of this salon with the areas it serves (branch_areas), for the nearest-branch question. */
+    /** 016: a typed address -> {lat,lng} through Google (null when unknown or no key). Never stored. */
+    geocode,
+
     async listBranches() {
       return (await pool.query(
-        `SELECT b.id, b.name, b.address, b.phone,
+        `SELECT b.id, b.name, b.address, b.phone, b.lat, b.lng, b.range_km,
                 coalesce(array_agg(a.area ORDER BY a.id) FILTER (WHERE a.area IS NOT NULL), '{}') AS areas
            FROM branches b LEFT JOIN branch_areas a ON a.org_id = b.org_id AND a.branch_id = b.id
           WHERE b.org_id=$1 AND b.archived_at IS NULL
-          GROUP BY b.id, b.name, b.address, b.phone ORDER BY b.name`, [orgId])).rows;
+          GROUP BY b.id, b.name, b.address, b.phone, b.lat, b.lng, b.range_km ORDER BY b.name`, [orgId])).rows;
     },
 
     /** Only WhatsApp-bookable, active services for this audience (PRD W-05, max 10): 'all' always, men/women by the saved choice. */

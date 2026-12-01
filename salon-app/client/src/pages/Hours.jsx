@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Plus, Trash2, Store, CalendarOff, UserMinus, Clock3, Star, ExternalLink, MapPin, X } from "lucide-react";
+import { Plus, Trash2, Store, CalendarOff, UserMinus, Clock3, Star, ExternalLink, MapPin, X, Navigation } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import { useStore } from "../store.jsx";
 import { shiftOn, stylistsAt } from "../lib/rules.js";
 import { dayName, fmtDate } from "../lib/time.js";
 import { Avatar, Button, ErrorNote, Field, inputCls, Modal } from "../components/ui.jsx";
 import Select from "../components/Select.jsx";
+import { parsePoint, parseRange, pointText, mapsLink, RANGE } from "../lib/geo.js";
 
 // D13-G: the branch's Google review link. After a visit is marked completed, every customer (same message for all)
 // gets a WhatsApp thank-you with this link. Owner edits (branch setting, R-1); branch managers see it.
@@ -122,6 +123,67 @@ function BranchAreas({ branch }) {
   );
 }
 
+// Nearest branch by map (migration 016): the branch's point on the map and how far it serves. On WhatsApp a customer
+// sends their location (or types an address) and is offered the branches within range, nearest first.
+function BranchMap({ branch }) {
+  const { api, user } = useStore();
+  const canEdit = user.role === "owner" || user.role === "manager";   // a manager sees only their own branches
+  const savedPoint = pointText(branch);
+  const savedRange = String(branch.rangeKm ?? 5);
+  const [point, setPoint] = useState(savedPoint);
+  const [range, setRange] = useState(savedRange);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [lastBranch, setLastBranch] = useState(branch.id);
+  if (lastBranch !== branch.id) { setLastBranch(branch.id); setPoint(savedPoint); setRange(savedRange); setError(null); }
+  const dirty = point.trim() !== savedPoint || range.trim() !== savedRange;
+
+  const save = async () => {
+    const p = parsePoint(point);
+    if (!p) return setError({ message: "Paste the map point as two numbers, for example 12.9249, 80.1000 (right-click the spot in Google Maps, then click the numbers to copy them)." });
+    const r = parseRange(range);
+    if (r == null) return setError({ message: `Enter the range in km, from ${RANGE.min} to ${RANGE.max} (steps of 0.5).` });
+    setBusy(true);
+    const res = await api.setBranchMap(branch.id, { ...p, rangeKm: r });
+    setBusy(false);
+    if (!res.ok) return setError(res);
+    setPoint(`${p.lat}, ${p.lng}`); setRange(String(r)); setError(null);
+    api.notify(`${branch.name}: map point saved`);
+  };
+
+  return (
+    <section className="card card-pad lg:col-span-2">
+      <h2 className="mb-1 flex items-center gap-2 text-base font-medium"><Navigation size={16} /> Map location and range</h2>
+      <p className="mb-3 text-xs text-muted">
+        On WhatsApp a customer can send their location or type an address. They are offered the branches within range, nearest first
+        (straight-line distance). Their location isn't saved.
+      </p>
+      {canEdit ? (
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-start">
+          <Field label="Map point" hint="In Google Maps, right-click the branch, then click the numbers to copy them">
+            <input className={inputCls} value={point} maxLength={300} placeholder="12.9249, 80.1000" inputMode="decimal"
+              aria-label={`Map point of ${branch.name}`} onChange={(e) => { setPoint(e.target.value); setError(null); }} />
+          </Field>
+          <Field label="Serves up to (km)">
+            <input className={inputCls} value={range} maxLength={4} inputMode="decimal" aria-label={`Range of ${branch.name} in km`}
+              onChange={(e) => { setRange(e.target.value.replace(/[^\d.]/g, "")); setError(null); }} />
+          </Field>
+          <Button className="sm:mt-6" onClick={save} disabled={busy || !dirty}>{busy ? "Saving…" : "Save"}</Button>
+        </div>
+      ) : (
+        <p className="text-sm">{savedPoint ? `${savedPoint} · serves up to ${savedRange} km` : "No map point yet. The owner or the branch manager can set it."}</p>
+      )}
+      {savedPoint && (
+        <a className="mt-2 inline-flex items-center gap-1 text-xs text-link hover:underline" href={mapsLink(branch)} target="_blank" rel="noreferrer noopener">
+          <ExternalLink size={12} aria-hidden="true" /> Check the point on Google Maps
+        </a>
+      )}
+      {!savedPoint && canEdit && <p className="mt-2 text-xs text-muted">Without a map point, this branch is only found by its area list.</p>}
+      <ErrorNote result={error && { ok: false, ...error }} />
+    </section>
+  );
+}
+
 // W5 Working hours: branch hours, stylist shifts, closures and absences (owner and branch manager).
 export default function Hours() {
   const { db, branchId, api, now, t } = useStore();
@@ -152,6 +214,8 @@ export default function Hours() {
         <ReviewLink branch={br} />
 
         <BranchAreas branch={br} />
+
+        <BranchMap branch={br} />
 
         <section className="card card-pad">
           <h2 className="mb-3 flex items-center gap-2 text-base font-medium"><Clock3 size={16} /> Stylist shifts at {br.name}</h2>

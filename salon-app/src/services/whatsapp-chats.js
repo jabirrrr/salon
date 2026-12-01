@@ -28,6 +28,7 @@ export function displayText(m) {
     : m?.type === "interactive" ? (m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title
       ?? m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id)
     : m?.type === "button" ? (m.button?.text ?? m.button?.payload)
+    : m?.type === "location" ? "📍 Location shared"                    // the point itself is never stored (016)
     : null;
   return typeof t === "string" && t.trim() ? t.slice(0, 1000) : `(${String(m?.type ?? "message").slice(0, 20)})`;
 }

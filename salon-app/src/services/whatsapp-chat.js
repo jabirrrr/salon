@@ -6,6 +6,7 @@
 // Booking flow v2 (developer decision 2026-11-27, migration 011): name (new customers) -> gender, asked once and saved
 // (only filters the service list) -> area (typed, matched to the branches' areas, never stored) -> nearest branch ->
 // service -> the next free times at that branch -> summary -> 1 Confirm / 2 Other times / 3 Cancel.
+import { byDistance } from "./geo.js";
 export const IDLE_MS = 30 * 60 * 1000;          // PRD §22.1 (proposal): 30 minutes idle -> start again
 export const MAX_NAME_TRIES = 3;
 const NAME_RE = /^\p{L}[\p{L}\p{M} .'’-]{0,79}$/u;
@@ -74,7 +75,8 @@ const menu = "1 Book\n2 My bookings\n3 Help\n(Reply with a number)";
 const GENDER_Q = "Which services should I show you?\n1 Men\n2 Women\n3 Show all";
 const GENDER_WORDS = { 1: "men", men: "men", man: "men", male: "men", 2: "women", women: "women", woman: "women", female: "women", ladies: "women", 3: "all", all: "all", "show all": "all" };
 // 2026-11-28 (developer): the branches come as a tap-to-choose list under this question; typing an area still works.
-const AREA_Q = "Which area are you in? Choose your branch, or type your area (for example Selaiyur or Pammal).";
+// 2026-12-01 (developer): or send a location pin / type an address -> nearest branches within their range (016).
+const AREA_Q = "Which area are you in? Send your location (📎 → Location), choose your branch, or type your area or address (for example Selaiyur or Pammal).";
 const CONFIRM_CHOICES = "1 Confirm\n2 Other times\n3 Cancel";
 // D13 rating list (also sent by whatsapp-feedback.js): row 1 = 5 stars … row 5 = 1 star
 export const RATING_LABELS = ["★★★★★ Excellent", "★★★★ Good", "★★★ OK", "★★ Poor", "★ Bad"];
@@ -90,7 +92,8 @@ const branchOf = (b) => ({ id: b.id, name: b.name, address: b.address, phone: b.
  *      findTimes(serviceId, branchId, customerId) -> [{branch_id, stylist_id, stylist, date, time, day, time12, label}],
  *      book(customerId, slot, serviceId), myBookings(customerId), contact(customerId), saveRating, saveComment }
  */
-export async function handleMessage(d, sender, rawText) {
+/** extra.location = {lat,lng} from a WhatsApp location pin (already checked by the door; never stored). */
+export async function handleMessage(d, sender, rawText, extra = {}) {
   const t = norm(rawText);
   const say = (kind, text) => ({ kind, text });
   let customer = await d.findCustomer(sender);
@@ -126,12 +129,36 @@ export async function handleMessage(d, sender, rawText) {
     return out([say("chat", `${prefix}Which service would you like?\n` + services.map((x, i) => `${i + 1} ${x.name} · ${x.minutes} min`).join("\n"))]);
   };
   const branchChoice = (list, withAreas) => list.map((b, i) =>
-    `${i + 1} ${b.name}${withAreas ? (b.areas?.length ? ` (${b.areas.join(", ")})` : "") : ` (${b.address})`}`).join("\n");
+    `${i + 1} ${b.name}${withAreas ? (b.areas?.length ? ` (${b.areas.join(", ")})` : "") : b.km != null ? ` · ${b.km} km` : ` (${b.address})`}`).join("\n");
+  // 016: branches by straight-line distance from a point (location pin or a typed address). null = no branch has a map point.
+  const fromPoint = async (point, where) => {
+    const { all, inRange } = byDistance(point, await d.listBranches());
+    if (!all.length) return null;
+    if (inRange.length === 1) {
+      const b = inRange[0];
+      return showServices(b, `Your nearest branch is ${b.name} (${b.address}), ${b.km} km from ${where}.\n`);
+    }
+    const list = (inRange.length ? inRange : all).slice(0, 10);
+    await d.saveSession(sender, "branch", { branches: list.map((b) => ({ ...branchOf(b), areas: b.areas ?? [], km: b.km })), withAreas: false });
+    return out([say("chat", (inRange.length ? `These branches are near ${where}. Which one would you like?\n`
+      : `None of our branches is close to ${where}. Here they are, nearest first:\n`) + branchChoice(list, false))]);
+  };
+  const chooseAny = async (prefix) => {
+    const branches = await d.listBranches();
+    if (!branches.length) return help();
+    await d.saveSession(sender, "branch", { branches: branches.map((b) => ({ ...branchOf(b), areas: b.areas ?? [] })), withAreas: true });
+    return out([say("chat", `${prefix}Please choose a branch:\n` + branchChoice(branches, true))]);
+  };
   const fromArea = async (text) => {
     const branches = await d.listBranches();
     if (!branches.length) return help();
     const found = matchBranches(text, branches);
     if (found.length === 1) return showServices(found[0], `Your nearest branch is ${found[0].name} (${found[0].address}).\n`);
+    if (!found.length) {                                                      // not an area we list: ask Google where it is (016)
+      const p = d.geocode ? await d.geocode(text) : null;
+      const r = p ? await fromPoint(p, "that address") : null;
+      if (r) return r;
+    }
     const several = found.length > 1;
     const list = several ? found : branches;
     await d.saveSession(sender, "branch", { branches: list.map((b) => ({ ...branchOf(b), areas: b.areas ?? [] })), withAreas: !several });
@@ -219,12 +246,14 @@ export async function handleMessage(d, sender, rawText) {
       return askArea();
     }
     case "area": {
+      if (extra.location) return (await fromPoint(extra.location, "your location")) ?? chooseAny("");
       const list = ctx.branches ?? [];
       const i = pick(t, list.length);                                        // tapped (or typed) a branch number
       if (i >= 0) return showServices(list[i], `Your branch: ${list[i].name} (${list[i].address}).\n`);
       return fromArea(rawText);                                              // the typed area is matched, never stored
     }
     case "branch": {
+      if (extra.location) return (await fromPoint(extra.location, "your location")) ?? chooseAny("");
       const list = ctx.branches ?? [];
       const i = pick(t, list.length);
       if (i >= 0) return showServices(list[i], `Your branch: ${list[i].name} (${list[i].address}).\n`);

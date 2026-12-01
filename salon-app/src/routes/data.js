@@ -16,7 +16,7 @@ import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { listNotifications, markNotificationsSeen } from "../services/notifications.js";
 import { listChats, openChat, takeOver, handBack, staffReply } from "../services/whatsapp-chats.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
-import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchAreas, changesFor } from "../services/admin.js";
+import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchAreas, setBranchMap, changesFor } from "../services/admin.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -78,6 +78,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
       id: b.id, org: b.org_id, name: b.name, area: b.area, address: b.address, phone: b.phone,
       googleReviewUrl: isStylist ? undefined : b.google_review_url ?? null,   // D13-G
       areas: areas.filter((a) => a.branch_id === b.id).map((a) => a.area),   // 011: areas this branch serves (WhatsApp)
+      lat: b.lat ?? null, lng: b.lng ?? null, rangeKm: Number(b.range_km ?? 5),   // 016: map point and range (nearest branch)
       hours: Object.fromEntries(hours.filter((h) => h.branch_id === b.id).map((h) => [h.weekday, { open: hhmm(h.open_time), close: hhmm(h.close_time) }])),
     })),
     users: people
@@ -334,6 +335,7 @@ r.put("/staff/:id", wrap(async (req, res) => res.json(await editStaff(req.ctx, r
 r.post("/staff", wrap(async (req, res) => res.status(201).json(await addStaff(req.ctx, req, req.body))));
 r.put("/branches/:id/review-link", wrap(async (req, res) => res.json(await setReviewLink(req.ctx, req, req.params.id, req.body))));
 r.put("/branches/:id/areas", wrap(async (req, res) => res.json(await setBranchAreas(req.ctx, req, req.params.id, req.body))));
+r.put("/branches/:id/map", wrap(async (req, res) => res.json(await setBranchMap(req.ctx, req, req.params.id, req.body))));
 r.put("/branches/:id/services/:serviceId", wrap(async (req, res) => res.json(await setServiceOffered(req.ctx, req, req.params.id, req.params.serviceId, req.body))));
 r.get("/changes", wrap(async (req, res) => res.json(await changesFor(req.ctx, req, req.query))));
 

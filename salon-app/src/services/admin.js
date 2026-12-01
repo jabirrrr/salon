@@ -406,6 +406,29 @@ export async function setBranchAreas(ctx, req, branchId, body) {
   });
 }
 
+/** PUT /api/branches/:id/map — the branch's map point and the km it serves (016). Owner; a manager for their own branch. */
+const mapSchema = z.object({
+  lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180),
+  range_km: z.number().min(0.5).max(50).refine((v) => Number.isInteger(v * 2), "steps of 0.5 km"),
+}).strict().refine((b) => !(b.lat === 0 && b.lng === 0), "not a real point");
+export async function setBranchMap(ctx, req, branchId, body) {
+  await ownerOrManager(ctx, req);
+  const b = parse(mapSchema, body);
+  const point = { lat: Math.round(b.lat * 1e6) / 1e6, lng: Math.round(b.lng * 1e6) / 1e6 };
+  return tx(async (c) => {
+    const br = (await c.query("SELECT id, lat, lng, range_km FROM branches WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE", [branchId, ctx.orgId])).rows[0];
+    if (!br) { await logDenied(ctx, req, 404); throw notFound(); }
+    if (!ownBranch(ctx, branchId)) throw await deny(ctx, req);
+    const old = { lat: br.lat, lng: br.lng, range_km: br.range_km == null ? null : Number(br.range_km) };
+    const now = { ...point, range_km: b.range_km };
+    if (JSON.stringify(old) !== JSON.stringify(now)) {
+      await c.query("UPDATE branches SET lat=$3, lng=$4, range_km=$5 WHERE id=$1 AND org_id=$2", [branchId, ctx.orgId, point.lat, point.lng, b.range_km]);
+      await audit(c, ctx, "branch", branchId, "map", old, now);
+    }
+    return { ok: true, ...now };
+  });
+}
+
 /** GET /api/changes?entity=service|staff&id=… — the change trail of one service or person, newest first.
  *  Owner: any. Branch manager (BM-2): their branch's own services, and people who work at one of their branches. */
 export async function changesFor(ctx, req, query) {

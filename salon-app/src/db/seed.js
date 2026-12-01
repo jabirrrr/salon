@@ -28,8 +28,8 @@ export async function seed({ quiet = false, rounds = 10 } = {}) {
                      VALUES ($1,$2,$3,$4,$5,$6)`, [o.id, o.name, o.whatsapp, o.lateWindowHours, o.horizonDays, o.minNoticeMinutes]);
 
     for (const b of S.BRANCHES) {
-      await c.query(`INSERT INTO branches (id, org_id, name, area, address, phone) VALUES ($1,$2,$3,$4,$5,$6)`,
-        [b.id, b.org, b.name, b.area, b.address, b.phone]);
+      await c.query(`INSERT INTO branches (id, org_id, name, area, address, phone, lat, lng, range_km) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [b.id, b.org, b.name, b.area, b.address, b.phone, b.lat ?? null, b.lng ?? null, b.rangeKm ?? 5]);
       for (const [day, h] of Object.entries(b.hours))
         await c.query(`INSERT INTO branch_hours (org_id, branch_id, weekday, open_time, close_time) VALUES ($1,$2,$3,$4,$5)`,
           [b.org, b.id, Number(day), h.open, h.close]);

@@ -11,6 +11,7 @@ import { pool } from "../db/pool.js";
 import { handleMessage } from "../services/whatsapp-chat.js";
 import { makeDeps, orgByPhoneNumberId, senderAllowed } from "../services/whatsapp-db.js";
 import { sendText } from "../services/whatsapp-sender.js";
+import { validPoint } from "../services/geo.js";
 import { noteInbound, noteOutbound, afterBot, displayText, PERSON_REPLY } from "../services/whatsapp-chats.js";
 
 // ---- constant-time helpers ----
@@ -77,6 +78,13 @@ function textOf(m) {
   return typeof t === "string" ? t.slice(0, 500) : "";
 }
 
+/** 016: a WhatsApp location pin -> {lat,lng}, or undefined. Used once for the distance; never stored or logged. */
+function locationOf(m) {
+  if (m?.type !== "location") return undefined;
+  const p = { lat: Number(m.location?.latitude), lng: Number(m.location?.longitude) };
+  return validPoint(p) ? p : undefined;
+}
+
 // door = where the message came in: { name, phoneNumberId, provider }. Replies leave through the same door.
 const metaDoor = () => ({ name: "meta", phoneNumberId: config.whatsapp.phoneNumberId, provider: "meta" });
 const kapsoDoor = () => ({ name: "kapso", phoneNumberId: config.whatsapp.kapsoPhoneNumberId, provider: "kapso" });
@@ -120,7 +128,7 @@ async function processMessage(org, m, door) {
     }
     if (!bot) return;                                                               // a person is answering this chat
     const deps = { ...makeDeps(org), privacyNotice: config.whatsapp.openToAll };   // notice only when open to everyone (W-LIVE)
-    const { replies, customerId } = await handleMessage(deps, sender, textOf(m));
+    const { replies, customerId } = await handleMessage(deps, sender, textOf(m), { location: locationOf(m) });
     for (const r of replies) {
       try { await sendText(phoneNumberId, sender, r.text, provider); }
       catch (e) { console.error(`[whatsapp] send failed: ${String(e.message).slice(0, 60)}`); continue; }

@@ -233,6 +233,13 @@ check("Men / Women services: the services page groups Men, Women, Everyone; the 
       && SU.checkServiceForm({ name: "X", minutes: "30", price: "1", audience: "" }, []).errors.audience.includes("Men, Women or Everyone")
       && SU.checkServiceForm({ name: "X", minutes: "30", price: "1", audience: "men" }, []).body.audience === "men";
   })());
+const GEO = await import("../src/lib/geo.js");
+check("Branch map: a pasted point (numbers or a Google Maps link) is read; bad points and ranges are refused",
+  same(GEO.parsePoint("12.9249, 80.1000"), { lat: 12.9249, lng: 80.1 }) && same(GEO.parsePoint("12.9249 80.1"), { lat: 12.9249, lng: 80.1 })
+  && same(GEO.parsePoint("https://www.google.com/maps/place/x/@12.92494,80.10001,17z"), { lat: 12.92494, lng: 80.10001 })
+  && same(GEO.parsePoint("https://maps.google.com/?q=13.085,80.2101"), { lat: 13.085, lng: 80.2101 })
+  && GEO.parsePoint("") === null && GEO.parsePoint("Tambaram") === null && GEO.parsePoint("95, 80") === null && GEO.parsePoint("0, 0") === null
+  && GEO.parseRange("6") === 6 && GEO.parseRange("2.5") === 2.5 && GEO.parseRange("0.2") === null && GEO.parseRange("51") === null && GEO.parseRange("2.3") === null);
 check("STF-1: staff form needs a branch; shift must use a ticked branch, end after start, no overlap the same day; body sorted by day",
   !SU.checkStaffForm({ branchIds: [], rows: [] }).ok
   && SU.checkStaffForm({ branchIds: ["north"], rows: [{ weekday: 2, branch: "central", start: "10:00", end: "19:00" }] }).rowErrors[0].includes("ticked")

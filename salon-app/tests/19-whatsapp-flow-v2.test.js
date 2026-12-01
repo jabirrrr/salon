@@ -79,7 +79,7 @@ test("area matching: case, spaces, dots and hyphens ignored; one typo for 4–6 
 test("new customer: name → gender → area → nearest branch → service → times → summary → Confirm → booked at that branch", async () => {
   assert.match(await say(MEERA, "Hello"), /What's your name\?/);
   assert.equal(await say(MEERA, "Meera Iyer"), "Thanks, Meera Iyer! Which services should I show you?\n1 Men\n2 Women\n3 Show all");
-  assert.equal(await say(MEERA, "2"), "Which area are you in? Choose your branch, or type your area (for example Selaiyur or Pammal).\n" +
+  assert.equal(await say(MEERA, "2"), "Which area are you in? Send your location (📎 → Location), choose your branch, or type your area or address (for example Selaiyur or Pammal).\n" +
     "1 Anna Nagar\n2 Chrompet\n3 Pallavaram\n4 Tambaram\n5 Vandalur");
   assert.equal((await customer(MEERA)).gender, "women");
   const services = await say(MEERA, "selaiyur");
