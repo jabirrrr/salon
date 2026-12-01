@@ -69,7 +69,7 @@ export default function App() {
       <Routes>
         {NAV.map((n) => {
           const Page = PAGES[n.to];
-          return <Route key={n.to} path={n.to} element={n.roles.includes(user.role) ? <Page /> : <Denied />} />;
+          return <Route key={n.to} path={n.to} element={n.roles.includes(user.role) && (!n.allowed || n.allowed(user)) ? <Page /> : <Denied />} />;
         })}
         <Route path="/whatsapp" element={<Navigate to="/chats" replace />} />
         <Route path="*" element={<Navigate to={landing(user.role)} replace />} />

@@ -6,7 +6,7 @@ import { forbidden, notFound } from "../lib/errors.js";
 export async function loadContext(userId) {
   const { rows } = await pool.query(
     `SELECT u.id AS user_id, u.display_name, u.email, u.must_change_password,
-            m.id AS membership_id, m.org_id, m.role, m.active, o.name AS org_name, s.id AS staff_id
+            m.id AS membership_id, m.org_id, m.role, m.active, m.chat_access, o.name AS org_name, s.id AS staff_id
        FROM users u JOIN memberships m ON m.user_id = u.id JOIN orgs o ON o.id = m.org_id
        LEFT JOIN staff s ON s.membership_id = m.id
       WHERE u.id = $1`, [userId]);
@@ -20,6 +20,7 @@ export async function loadContext(userId) {
   return {
     userId: r.user_id, membershipId: r.membership_id, orgId: r.org_id, orgName: r.org_name, role: r.role,
     displayName: r.display_name, email: r.email, staffId: r.staff_id, mustChangePassword: r.must_change_password,
+    chatAccess: r.role === "owner" || (r.chat_access === true && ["branch_manager", "receptionist"].includes(r.role)),   // 017
     branchIds: new Set(branches.map((b) => b.id)),
   };
 }

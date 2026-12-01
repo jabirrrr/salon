@@ -59,6 +59,7 @@ export default function Setup() {
                   ) : (
                     <span className={`rounded-full px-3 py-1 text-xs ${u.branches !== "all" && !u.branches.length ? "bg-danger-soft text-danger" : "bg-white"}`}>{branchNames(u)}</span>
                   )}
+                  {isOwner && !off && CHAT_ROLES.includes(u.role) && <ChatAccessButton person={u} />}
                   {u.editId && u.role !== "owner" && (   // the server says whom this user may edit
                     <Button variant="soft" icon={Pencil} size="sm" onClick={() => setEditStaff(u)} aria-label={`Edit ${u.id}`}>Edit</Button>
                   )}
@@ -106,6 +107,32 @@ export default function Setup() {
       {addPerson && <AddPersonModal onClose={() => setAddPerson(false)}
         onEditShifts={(id) => { setAddPerson(false); const p = db.users.find((u) => u.id === id); if (p) setEditStaff(p); }} />}
     </Shell>
+  );
+}
+
+/* ---------- WhatsApp chats access (owner, per person; migration 017) ---------- */
+
+const CHAT_ROLES = ["manager", "receptionist"];   // the owner always has it; stylists never
+function ChatAccessButton({ person }) {
+  const { api } = useStore();
+  const [busy, setBusy] = useState(false);
+  const on = person.chatAccess === true;
+  const flip = async () => {
+    if (busy) return;
+    setBusy(true);
+    const r = await api.setChatAccess(person.editId, !on);
+    setBusy(false);
+    api.notify(r.ok ? (on ? `${person.id} can no longer use WhatsApp chats` : `${person.id} can now use WhatsApp chats`) : setupErrorMessage(r), r.ok ? "ok" : "error");
+  };
+  return (
+    <button type="button" onClick={flip} disabled={busy} aria-pressed={on}
+      aria-label={`WhatsApp chats for ${person.id}: ${on ? "on" : "off"}`}
+      title={on ? "Can read and reply to WhatsApp chats. Tap to switch off." : "Can't use WhatsApp chats. Tap to switch on."}
+      className={`focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors disabled:opacity-50 ${on
+        ? "bg-success-solid text-white hover:opacity-90"
+        : "bg-surface text-muted ring-1 ring-inset ring-line hover:bg-panel hover:text-ink"}`}>
+      <MessageCircle size={14} aria-hidden="true" /> WhatsApp: {on ? "on" : "off"}
+    </button>
   );
 }
 
@@ -295,7 +322,8 @@ function AddPersonModal({ onClose, onEditShifts }) {
   // BM-2: a manager adds stylists and receptionists to their own branch(es) only
   const branches = isManager ? myBranches : db.branches.filter((b) => b.org === user.org);
   const roles = isManager ? ROLE_CHOICES.filter((r) => r.value !== "branch_manager") : ROLE_CHOICES;
-  const [form, setForm] = useState({ name: "", role: "stylist", email: "", branchIds: branches.length === 1 ? [branches[0].id] : [] });
+  const [form, setForm] = useState({ name: "", role: "stylist", email: "", chat: false, branchIds: branches.length === 1 ? [branches[0].id] : [] });
+  const chatChoice = !isManager && form.role !== "stylist";   // only the owner decides WhatsApp chats; new people start off
   const [errors, setErrors] = useState({});
   const [result, setResult] = useState(null);
   const [created, setCreated] = useState(null); // { id, name, temporary_password, role, email }
@@ -315,7 +343,7 @@ function AddPersonModal({ onClose, onEditShifts }) {
     setErrors(e);
     if (Object.keys(e).length) return;
     setBusy(true);
-    const r = await api.addStaff({ name, role: form.role, email, branch_ids: form.branchIds });
+    const r = await api.addStaff({ name, role: form.role, email, branch_ids: form.branchIds, ...(chatChoice ? { chat_access: form.chat } : {}) });
     setBusy(false);
     if (!r.ok) return setResult({ ...r, message: ADD_ERRORS[r.code] ?? setupErrorMessage(r) });
     setCreated({ ...r.data, role: form.role, email });
@@ -389,6 +417,12 @@ function AddPersonModal({ onClose, onEditShifts }) {
         </div>
         <FieldError text={errors.branches} />
       </fieldset>
+      {chatChoice && (
+        <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={form.chat} onChange={(e) => set("chat")(e.target.checked)} />
+          Can use WhatsApp chats <span className="text-xs text-muted">(read and reply to customers; you can change it later)</span>
+        </label>
+      )}
       <ErrorNote result={result} />
     </Modal>
   );

@@ -100,7 +100,16 @@ async function handBackToBot(orgId, chatId, sender) {
 // ---------------- staff side ----------------
 
 const DESK = ["owner", "branch_manager", "receptionist"];
-async function deskOnly(ctx, req) { if (!DESK.includes(ctx.role)) { await logDenied(ctx, req, 403); throw forbidden(); } }
+// 017: and only people the owner allowed (the owner always)
+async function deskOnly(ctx, req) { if (!DESK.includes(ctx.role) || !ctx.chatAccess) { await logDenied(ctx, req, 403); throw forbidden(); } }
+
+/** 017: someone lost access — the chats they were handling go back to the bot at once (from the menu). */
+export async function releaseChatsOf(c, orgId, membershipId) {
+  const rows = (await c.query(
+    "UPDATE whatsapp_chats SET handled_by=NULL, handled_at=NULL WHERE org_id=$1 AND handled_by=$2 RETURNING sender_e164", [orgId, membershipId])).rows;
+  for (const r of rows) await c.query("DELETE FROM whatsapp_sessions WHERE org_id=$1 AND sender_e164=$2", [orgId, r.sender_e164]);
+  return rows.length;
+}
 
 // The chat's branch: the one chosen in the chat, else the branch of the customer's latest booking (null = not known yet)
 const BRANCH_SQL = `COALESCE(c.branch_id, (SELECT a.branch_id FROM appointments a WHERE a.org_id = c.org_id AND a.customer_id = c.customer_id

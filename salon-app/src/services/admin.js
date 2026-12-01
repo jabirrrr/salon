@@ -1,6 +1,7 @@
 // Owner edits services (decision SVC-1) and staff (decision STF-1). Owner only; every other role 403 (logged),
 // another salon's id 404 (logged). Nothing is deleted: switching off sets active = false.
 // Every changed field is written to admin_changes (who, when, field, old -> new) in the same transaction.
+import { releaseChatsOf } from "./whatsapp-chats.js";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
@@ -295,6 +296,7 @@ const addStaffSchema = z.object({
   role: z.enum(["stylist", "receptionist", "branch_manager"]),
   email: z.string().trim().toLowerCase().email().max(200),
   branch_ids: z.array(z.string().min(1).max(64)).min(1).max(50),
+  chat_access: z.boolean().optional(),   // 017: owner only; managers and receptionists; default off
 }).strict();
 // No look-alike characters (0/O, 1/l/I): the owner reads it out or writes it down for the new person.
 const TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -314,6 +316,7 @@ export async function addStaff(ctx, req, body) {
   const b = parse(addStaffSchema, body);
   const wanted = [...new Set(b.branch_ids)].sort();
   // BM-2: a manager adds stylists and receptionists to their own branch(es) only
+  if (b.chat_access && (ctx.role !== "owner" || b.role === "stylist")) throw await deny(ctx, req);   // 017
   if (isManager(ctx)) {
     if (b.role === "branch_manager") throw await deny(ctx, req);
     if (wanted.some((br) => !ctx.branchIds.has(br))) throw fail("OTHER_BRANCH_OWNER_ONLY");
@@ -333,7 +336,7 @@ export async function addStaff(ctx, req, body) {
       const { rows: [u] } = await c.query(
         "INSERT INTO users (email, password_hash, display_name, must_change_password) VALUES ($1,$2,$3,true) RETURNING id", [b.email, hash, b.name]);
       const { rows: [m] } = await c.query(
-        "INSERT INTO memberships (org_id, user_id, role, active) VALUES ($1,$2,$3,true) RETURNING id", [ctx.orgId, u.id, b.role]);
+        "INSERT INTO memberships (org_id, user_id, role, active, chat_access) VALUES ($1,$2,$3,true,$4) RETURNING id", [ctx.orgId, u.id, b.role, b.chat_access === true]);
       await c.query(
         "INSERT INTO branch_access (org_id, membership_id, branch_id) SELECT $1, $2, x FROM unnest($3::text[]) x", [ctx.orgId, m.id, wanted]);
       if (b.role === "stylist")
@@ -403,6 +406,28 @@ export async function setBranchAreas(ctx, req, branchId, body) {
       await audit(c, ctx, "branch", branchId, "areas", old, areas);
     }
     return { ok: true, areas };
+  });
+}
+
+/** PUT /api/staff/:id/chat-access {on} — 017: may this branch manager or receptionist use WhatsApp chats? Owner only.
+ *  Switching off sends the chats they were handling back to the bot at once. */
+export async function setChatAccess(ctx, req, id, body) {
+  await ownerOnly(ctx, req);
+  const { on } = parse(z.object({ on: z.boolean() }).strict(), body);
+  return tx(async (c) => {
+    const p = (await c.query(
+      `SELECT m.id AS membership_id, m.role, m.chat_access, s.id AS staff_id
+         FROM memberships m LEFT JOIN staff s ON s.membership_id = m.id AND s.org_id = m.org_id
+        WHERE m.org_id=$1 AND (s.id = $2 OR m.id = $2) FOR UPDATE OF m`, [ctx.orgId, String(id).slice(0, 64)])).rows[0];
+    if (!p) { await logDenied(ctx, req, 404); throw notFound(); }
+    if (!["branch_manager", "receptionist"].includes(p.role)) throw fail("VALIDATION_FAILED", { chat_access: "Only branch managers and receptionists have this switch." });
+    let released = 0;
+    if (p.chat_access !== on) {
+      await c.query("UPDATE memberships SET chat_access=$3 WHERE id=$1 AND org_id=$2", [p.membership_id, ctx.orgId, on]);
+      await audit(c, ctx, "staff", p.staff_id ?? p.membership_id, "chat_access", p.chat_access, on);
+      if (!on) released = await releaseChatsOf(c, ctx.orgId, p.membership_id);
+    }
+    return { ok: true, on, chats_handed_back: released };
   });
 }
 

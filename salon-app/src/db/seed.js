@@ -39,8 +39,9 @@ export async function seed({ quiet = false, rounds = 10 } = {}) {
 
     for (const u of S.USERS) {
       await c.query(`INSERT INTO users (id, email, password_hash, display_name) VALUES ($1,$2,$3,$4)`, [`u-${u.id}`, u.email, hash, u.name ?? u.id]);   // display name (BR-NAMES); ids stay the codes
-      await c.query(`INSERT INTO memberships (id, org_id, user_id, role, active) VALUES ($1,$2,$3,$4,$5)`,
-        [m(u.id), u.org, `u-${u.id}`, ROLE[u.role], u.active !== false]);
+      // 017: the demo's managers and receptionists may use WhatsApp chats (the owner switches it per person)
+      await c.query(`INSERT INTO memberships (id, org_id, user_id, role, active, chat_access) VALUES ($1,$2,$3,$4,$5,$6)`,
+        [m(u.id), u.org, `u-${u.id}`, ROLE[u.role], u.active !== false, ["branch_manager", "receptionist"].includes(ROLE[u.role])]);
       if (u.branches !== "all")
         for (const b of u.branches)
           await c.query(`INSERT INTO branch_access (org_id, membership_id, branch_id) VALUES ($1,$2,$3)`, [u.org, m(u.id), b]);

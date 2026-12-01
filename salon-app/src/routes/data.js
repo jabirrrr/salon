@@ -16,7 +16,7 @@ import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { listNotifications, markNotificationsSeen } from "../services/notifications.js";
 import { listChats, openChat, takeOver, handBack, staffReply } from "../services/whatsapp-chats.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
-import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchAreas, setBranchMap, changesFor } from "../services/admin.js";
+import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchAreas, setBranchMap, setChatAccess, changesFor } from "../services/admin.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -34,7 +34,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const hours = await q("SELECT * FROM branch_hours WHERE org_id=$1", [ctx.orgId]);
   const areas = await q("SELECT branch_id, area FROM branch_areas WHERE org_id=$1 ORDER BY id", [ctx.orgId]);   // 011
   const people = await q(
-    `SELECT u.id AS user_id, u.display_name, u.email, m.id AS membership_id, m.role, m.active, s.id AS staff_id,
+    `SELECT u.id AS user_id, u.display_name, u.email, m.id AS membership_id, m.role, m.active, m.chat_access, s.id AS staff_id,
             coalesce(array_agg(a.branch_id) FILTER (WHERE a.branch_id IS NOT NULL), '{}') AS branch_ids
        FROM memberships m JOIN users u ON u.id = m.user_id LEFT JOIN staff s ON s.membership_id = m.id
        LEFT JOIN branch_access a ON a.membership_id = m.id
@@ -89,6 +89,8 @@ r.get("/bootstrap", wrap(async (req, res) => {
         editId: ctx.role === "owner" || (ctx.role === "branch_manager" && ["stylist", "receptionist"].includes(p.role)
           && p.branch_ids.some((b) => ctx.branchIds.has(b))) ? p.staff_id ?? p.membership_id : undefined,
         branches: p.role === "owner" ? "all" : p.branch_ids, active: p.active, email: isStylist ? undefined : p.email,
+        // 017: may use WhatsApp chats (owner always; managers and receptionists as the owner set; stylists never)
+        chatAccess: isStylist ? undefined : p.role === "owner" || (p.chat_access === true && ["branch_manager", "receptionist"].includes(p.role)),
       })),
     shifts: shifts.map((s) => ({ stylist: s.staff_id, branch: s.branch_id, day: s.weekday, start: hhmm(s.start_time), end: hhmm(s.end_time) })),
     staffServices: staffServices.map((r) => ({ stylist: r.staff_id, service: r.service_id })),   // SWAP-1: none for a stylist = every service
@@ -332,6 +334,7 @@ r.post("/absences/:id/withdraw", wrap(async (req, res) => {
 r.post("/services", wrap(async (req, res) => res.status(201).json(await createService(req.ctx, req, req.body))));
 r.put("/services/:id", wrap(async (req, res) => res.json(await editService(req.ctx, req, req.params.id, req.body))));
 r.put("/staff/:id", wrap(async (req, res) => res.json(await editStaff(req.ctx, req, req.params.id, req.body))));
+r.put("/staff/:id/chat-access", wrap(async (req, res) => res.json(await setChatAccess(req.ctx, req, req.params.id, req.body))));
 r.post("/staff", wrap(async (req, res) => res.status(201).json(await addStaff(req.ctx, req, req.body))));
 r.put("/branches/:id/review-link", wrap(async (req, res) => res.json(await setReviewLink(req.ctx, req, req.params.id, req.body))));
 r.put("/branches/:id/areas", wrap(async (req, res) => res.json(await setBranchAreas(req.ctx, req, req.params.id, req.body))));

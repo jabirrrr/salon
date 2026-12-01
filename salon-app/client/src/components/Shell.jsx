@@ -18,7 +18,9 @@ export const NAV = [
   { to: "/day", label: "Day view", icon: CalendarDays, roles: ["owner", "manager", "receptionist"] },
   { to: "/needs-action", label: "Needs action", icon: BellRing, roles: ["owner", "manager", "receptionist"], badge: "needs" },
   // WhatsApp takeover (2026-12-01): read chats, take over from the bot, reply
-  { to: "/chats", label: "WhatsApp chats", icon: MessageCircle, roles: ["owner", "manager", "receptionist"], badge: "chats" },
+  // 017: the owner switches it per person; until the server says otherwise, everyone with the role has it
+  { to: "/chats", label: "WhatsApp chats", icon: MessageCircle, roles: ["owner", "manager", "receptionist"], badge: "chats",
+    allowed: (u) => u.role === "owner" || u.chatAccess !== false },
   { to: "/stylists", label: "Stylists", icon: Scissors, roles: ["owner", "manager", "receptionist"] },
   { to: "/customers", label: "Customers", icon: Users, roles: ["owner", "manager", "receptionist"] },
   { to: "/hours", label: "Hours & closures", icon: Clock3, roles: ["owner", "manager"] },
@@ -90,7 +92,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [phoneMenu]);
-  const items = NAV.filter((n) => n.roles.includes(user.role));
+  const items = NAV.filter((n) => n.roles.includes(user.role) && (!n.allowed || n.allowed(user)));
   const naCount = needsAction(db, myBranches.map((b) => b.id)).length;
   const chatsWaiting = useChatsWaiting(items.some((n) => n.badge === "chats"));
   const badge = (n) => (n.badge === "needs" ? naCount : n.badge === "chats" ? chatsWaiting : 0);
