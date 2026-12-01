@@ -14,6 +14,7 @@ import { searchSlots } from "../services/slots.js";
 import { requestFeedback } from "../services/whatsapp-feedback.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { listNotifications, markNotificationsSeen } from "../services/notifications.js";
+import { listChats, openChat, takeOver, handBack, staffReply } from "../services/whatsapp-chats.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
 import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchAreas, changesFor } from "../services/admin.js";
 
@@ -357,6 +358,16 @@ r.get("/summary/weekly", wrap(async (req, res) => {
             AND (a.start_at AT TIME ZONE b.timezone)::date BETWEEN $2::date AND $2::date + 6
       WHERE b.org_id = $1 AND b.id = ANY($3) GROUP BY b.id ORDER BY b.name`, [req.ctx.orgId, week, [...req.ctx.branchIds]]);
   res.json({ week_start: week, branches: rows, note: "Booked value is not money received." });
+}));
+
+// WhatsApp takeover (migration 015): desk staff read chats, take over from the bot, reply, hand back.
+r.get("/chats", wrap(async (req, res) => { res.json(await listChats(req.ctx, req)); }));
+r.get("/chats/:id", wrap(async (req, res) => { res.json(await openChat(req.ctx, req, req.params.id)); }));
+r.post("/chats/:id/take", wrap(async (req, res) => { res.json(await takeOver(req.ctx, req, req.params.id)); }));
+r.post("/chats/:id/release", wrap(async (req, res) => { res.json(await handBack(req.ctx, req, req.params.id)); }));
+r.post("/chats/:id/reply", wrap(async (req, res) => {
+  const { text } = parse(z.object({ text: z.string().trim().min(1).max(1000) }).strict(), req.body);
+  res.json(await staffReply(req.ctx, req, req.params.id, text));
 }));
 
 export default r;

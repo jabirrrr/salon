@@ -84,10 +84,11 @@ check("U2: customers cannot cancel in the WhatsApp chat (OQ-9 / W-31: 'please ca
 check("C-PHONE: every branch has its own fake phone number (+91-90000-001xx)",
   seed.BRANCHES.every((b) => isFakePhone(b.phone)) && new Set(seed.BRANCHES.map((b) => b.phone)).size === seed.BRANCHES.length
   && seed.BRANCHES.every((b) => !seed.CUSTOMERS.some((c) => c.phone === b.phone)));
-// U3: the WhatsApp simulator is cut from today's MVP (SCH-1): it is not routed, and the kept file still
-// filters its message log by salon for when it comes back.
-check("U3: simulator not routed today; kept file still filters its log by salon",
-  !src("App.jsx").includes('from "./pages/WhatsApp.jsx"') && src("App.jsx").includes("Not in today's MVP")
+// U3: the old WhatsApp simulator is not routed (SCH-1); its old address now opens the real chats (takeover, 2026-12-01).
+// The kept file still filters its message log by salon for when it comes back.
+check("U3: simulator not routed; /whatsapp opens WhatsApp chats; chats page is for desk roles only; kept file filters by salon",
+  !src("App.jsx").includes('from "./pages/WhatsApp.jsx"') && src("App.jsx").includes('<Route path="/whatsapp" element={<Navigate to="/chats" replace />} />')
+  && /to: "\/chats".*roles: \["owner", "manager", "receptionist"\]/.test(src("components/Shell.jsx"))
   && src("pages/WhatsApp.jsx").includes("log.filter((m) => m.org === org.id)"));
 const any = suggestSlots(db, { org: "demo", preferred: null, service: "haircut", customer: "C2" });
 const perStylist = Object.values(any.reduce((m, x) => ({ ...m, [x.stylist]: (m[x.stylist] ?? 0) + 1 }), {}));

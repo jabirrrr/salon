@@ -11,6 +11,7 @@ import { pool } from "../db/pool.js";
 import { handleMessage } from "../services/whatsapp-chat.js";
 import { makeDeps, orgByPhoneNumberId, senderAllowed } from "../services/whatsapp-db.js";
 import { sendText } from "../services/whatsapp-sender.js";
+import { noteInbound, noteOutbound, afterBot, displayText, PERSON_REPLY } from "../services/whatsapp-chats.js";
 
 // ---- constant-time helpers ----
 const sha = (s) => createHash("sha256").update(String(s)).digest();
@@ -105,19 +106,27 @@ async function processMessage(org, m, door) {
   // each Meta message id once per salon (audit S2): the second insert does nothing
   const first = await pool.query(
     `INSERT INTO whatsapp_messages (org_id, direction, wamid, kind) VALUES ($1,'in',$2,$3)
-     ON CONFLICT (org_id, wamid) WHERE direction = 'in' DO NOTHING`, [org.id, m.id, String(m.type ?? "").slice(0, 20)]);
+     ON CONFLICT (org_id, wamid) WHERE direction = 'in' DO NOTHING RETURNING id`, [org.id, m.id, String(m.type ?? "").slice(0, 20)]);
   if (first.rowCount === 0) return;
 
   const { phoneNumberId, provider } = door;
   try {
+    // 015 takeover: the message is kept in its chat (text erased after 30 days); staff may be handling this chat
+    const { chat, bot, askedForPerson } = await noteInbound(org.id, sender, first.rows[0].id, displayText(m), textOf(m));
+    if (askedForPerson) {
+      await sendText(phoneNumberId, sender, PERSON_REPLY, provider);
+      await noteOutbound(org.id, chat.id, { kind: "person", customerId: chat.customer_id, body: PERSON_REPLY });
+      return;
+    }
+    if (!bot) return;                                                               // a person is answering this chat
     const deps = { ...makeDeps(org), privacyNotice: config.whatsapp.openToAll };   // notice only when open to everyone (W-LIVE)
     const { replies, customerId } = await handleMessage(deps, sender, textOf(m));
     for (const r of replies) {
       try { await sendText(phoneNumberId, sender, r.text, provider); }
       catch (e) { console.error(`[whatsapp] send failed: ${String(e.message).slice(0, 60)}`); continue; }
-      await pool.query("INSERT INTO whatsapp_messages (org_id, direction, kind, customer_id, body) VALUES ($1,'out',$2,$3,$4)",
-        [org.id, r.kind, customerId ?? null, r.text]);
+      await noteOutbound(org.id, chat.id, { kind: r.kind, customerId, body: r.text });
     }
+    await afterBot(org.id, chat.id, sender, customerId);
   } catch (e) {
     // a bug or a database blip: log the kind only (a database message can contain a phone number), then a polite note
     console.error(`[whatsapp] handling failed: ${e?.name ?? "Error"} ${e?.code ?? ""}`);

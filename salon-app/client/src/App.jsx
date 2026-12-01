@@ -1,9 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { MessageCircle } from "lucide-react";
 import { useStore } from "./store.jsx";
 import { NAV } from "./components/Shell.jsx";
-import Shell from "./components/Shell.jsx";
-import { Empty, Toaster } from "./components/ui.jsx";
+import { Toaster } from "./components/ui.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import SignIn from "./pages/SignIn.jsx";
 import ChangePassword from "./pages/ChangePassword.jsx";
@@ -18,24 +16,16 @@ import Summary from "./pages/Summary.jsx";
 import Setup from "./pages/Setup.jsx";
 import Denied from "./pages/Denied.jsx";
 import MySchedule from "./pages/stylist/MySchedule.jsx";
+import Chats from "./pages/Chats.jsx";
 
 const PAGES = {
   "/dashboard": Dashboard, "/day": DayView, "/needs-action": NeedsAction, "/stylists": Stylists, "/customers": Customers,
-  "/hours": Hours, "/summary": Summary, "/setup": Setup,
+  "/hours": Hours, "/summary": Summary, "/setup": Setup, "/chats": Chats,
 };
 
 // Where each role lands after sign-in (and for an unknown address): owner and BM see the dashboard first.
 export const landing = (role) => (role === "stylist" ? "/me" : role === "owner" || role === "manager" ? "/dashboard" : "/day");
 
-function NotInMvp() {
-  return (
-    <Shell title="WhatsApp simulator" subtitle="Not in today's MVP" showBranch={false}>
-      <Empty icon={MessageCircle} title="Not in today's MVP">
-        The WhatsApp booking door is planned for a later version. Bookings are made at the front desk for now.
-      </Empty>
-    </Shell>
-  );
-}
 
 export default function App() {
   const { user, myBranches, booting, mustChangePassword } = useStore();
@@ -81,7 +71,7 @@ export default function App() {
           const Page = PAGES[n.to];
           return <Route key={n.to} path={n.to} element={n.roles.includes(user.role) ? <Page /> : <Denied />} />;
         })}
-        <Route path="/whatsapp" element={<NotInMvp />} />
+        <Route path="/whatsapp" element={<Navigate to="/chats" replace />} />
         <Route path="*" element={<Navigate to={landing(user.role)} replace />} />
       </Routes>
     );

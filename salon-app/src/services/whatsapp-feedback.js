@@ -9,7 +9,7 @@ import { sendText } from "./whatsapp-sender.js";
 import { senderAllowed } from "./whatsapp-db.js";
 
 /** Which provider carries the salon's linked number: Kapso or Meta, or null if the number is neither. */
-function doorFor(phoneNumberId) {
+export function doorFor(phoneNumberId) {
   const w = config.whatsapp;
   if (phoneNumberId && phoneNumberId === w.kapsoPhoneNumberId) return "kapso";
   if (phoneNumberId && phoneNumberId === w.phoneNumberId) return "meta";

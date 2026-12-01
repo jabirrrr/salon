@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, Armchair, FlaskConical, MoreHorizontal,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, MessageCircle,
 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { needsAction } from "../lib/rules.js";
@@ -10,13 +10,15 @@ import { fmtDate } from "../lib/time.js";
 import { Avatar, TimeFormatToggle } from "./ui.jsx";
 import Select from "./Select.jsx";
 import NotificationBell from "./NotificationBell.jsx";
+import { useChatsWaiting } from "./useChatsWaiting.js";
 
-// The WhatsApp simulator is cut from today's MVP (decision SCH-1): it is not in the menu; its route shows
-// a short notice (App.jsx). pages/WhatsApp.jsx is kept for later.
+// The old WhatsApp simulator is not in the menu (decision SCH-1); real chats are on "WhatsApp chats" (pages/Chats.jsx).
 export const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "manager"] },
   { to: "/day", label: "Day view", icon: CalendarDays, roles: ["owner", "manager", "receptionist"] },
-  { to: "/needs-action", label: "Needs action", icon: BellRing, roles: ["owner", "manager", "receptionist"], badge: true },
+  { to: "/needs-action", label: "Needs action", icon: BellRing, roles: ["owner", "manager", "receptionist"], badge: "needs" },
+  // WhatsApp takeover (2026-12-01): read chats, take over from the bot, reply
+  { to: "/chats", label: "WhatsApp chats", icon: MessageCircle, roles: ["owner", "manager", "receptionist"], badge: "chats" },
   { to: "/stylists", label: "Stylists", icon: Scissors, roles: ["owner", "manager", "receptionist"] },
   { to: "/customers", label: "Customers", icon: Users, roles: ["owner", "manager", "receptionist"] },
   { to: "/hours", label: "Hours & closures", icon: Clock3, roles: ["owner", "manager"] },
@@ -90,6 +92,9 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
   }, [phoneMenu]);
   const items = NAV.filter((n) => n.roles.includes(user.role));
   const naCount = needsAction(db, myBranches.map((b) => b.id)).length;
+  const chatsWaiting = useChatsWaiting(items.some((n) => n.badge === "chats"));
+  const badge = (n) => (n.badge === "needs" ? naCount : n.badge === "chats" ? chatsWaiting : 0);
+  const badgeLabel = (n) => (n.badge === "chats" ? `${chatsWaiting} waiting for a person` : `${naCount} need action`);
 
   return (
     <div className="flex min-h-full">
@@ -116,10 +121,10 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
                 <>
                                     <n.icon size={20} strokeWidth={1.8} aria-hidden="true" />
                   {!collapsed && <span className="truncate">{n.label}</span>}
-                  {n.badge && naCount > 0 && (
+                  {badge(n) > 0 && (
                     collapsed
-                      ? <span className="absolute right-3 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-danger-solid px-1 text-xs font-medium text-white">{naCount}</span>
-                      : <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger-solid px-2 text-xs font-medium text-white" aria-label={`${naCount} need action`}>{naCount}</span>
+                      ? <span className="absolute right-3 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-danger-solid px-1 text-xs font-medium text-white" aria-label={badgeLabel(n)}>{badge(n)}</span>
+                      : <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger-solid px-2 text-xs font-medium text-white" aria-label={badgeLabel(n)}>{badge(n)}</span>
                   )}
                 </>
               )}
@@ -234,7 +239,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
               <>
                 <span className={`grid h-7 w-12 place-items-center rounded-full ${isActive ? "bg-accent-soft" : ""}`}><n.icon size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {n.label.split(" ")[0]}
-                {n.badge && naCount > 0 && <span className="absolute right-2.5 top-0.5 h-2 w-2 rounded-full bg-danger-solid" aria-label={`${naCount} need action`} />}
+                {badge(n) > 0 && <span className="absolute right-2.5 top-0.5 h-2 w-2 rounded-full bg-danger-solid" aria-label={badgeLabel(n)} />}
               </>
             )}
           </NavLink>

@@ -45,6 +45,9 @@ export const MESSAGES = {
   SERVICE_NOT_AT_BRANCH: "This service isn't offered at this branch.",
   SHARED_STAFF_OWNER_ONLY: "This person also works at another branch. Only the owner can change this for them.",
   OTHER_BRANCH_OWNER_ONLY: "Only the owner can change other branches.",
+  CHAT_WINDOW_CLOSED: "WhatsApp only allows a typed reply within 24 hours of the customer's last message. Ask them to message the salon again, or call them.",
+  CHAT_NOT_ALLOWED: "This number can't receive WhatsApp replies from the salon right now.",
+  CHAT_SEND_FAILED: "WhatsApp didn't accept the message. Please try again in a moment.",
 };
 
 const STATUS = {
@@ -52,6 +55,7 @@ const STATUS = {
   STAFF_ON_BREAK: 409, STYLIST_CANNOT_DO_SERVICE: 422, BREAK_OVERLAP: 409, PHOTO_CONSENT_REQUIRED: 403, SERVICE_NAME_TAKEN: 409, UNKNOWN_BRANCH: 400, SHIFT_OVERLAP: 400,
   PASSWORD_CHANGE_REQUIRED: 403, WRONG_PASSWORD: 400, PASSWORD_TOO_WEAK: 400, SAME_PASSWORD: 400, EMAIL_TAKEN: 409, STAFF_NAME_TAKEN: 409,
   SERVICE_NOT_AT_BRANCH: 422, SHARED_STAFF_OWNER_ONLY: 403, OTHER_BRANCH_OWNER_ONLY: 403,
+  CHAT_WINDOW_CLOSED: 422, CHAT_NOT_ALLOWED: 422, CHAT_SEND_FAILED: 502,
 };
 export const fail = (name, details) => new ApiError(STATUS[name] ?? 422, name, MESSAGES[name] ?? name, details);
 export const forbidden = () => new ApiError(403, "403", "You don't have access to this.");

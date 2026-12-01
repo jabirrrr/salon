@@ -345,7 +345,9 @@ test("No secret, token or phone number appears in any response body or log line"
   const everything = logs.join("\n") + "\n" + allResponses.join("\n");
   for (const secret of [VERIFY, SECRET, ACCESS]) assert.ok(!everything.includes(secret), "a secret leaked");
   for (const num of [...ALLOWED, STRANGER]) assert.ok(!everything.includes(num) && !everything.includes(num.slice(1)), "a phone number was logged");
-  // the stored log keeps no inbound text: 'in' rows have only the message id
-  assert.equal(await count("SELECT count(*) n FROM whatsapp_messages WHERE direction='in' AND body IS NOT NULL"), 0);
+  // 015 (takeover, 2026-12-01): inbound text is now kept for staff, always inside its chat (erased after 30 days, tests/24);
+  // a number that may not chat leaves no chat and no text
+  assert.equal(await count("SELECT count(*) n FROM whatsapp_messages WHERE direction='in' AND body IS NOT NULL AND chat_id IS NULL"), 0);
+  assert.equal(await count("SELECT count(*) n FROM whatsapp_chats WHERE sender_e164=$1", [STRANGER]), 0);
   assert.equal(await count("SELECT count(*) n FROM whatsapp_messages WHERE org_id IS NULL"), 0);
 });

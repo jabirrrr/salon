@@ -120,14 +120,14 @@ test("gender is asked once only: the next booking goes straight to the area", as
   assert.equal((await customer(MEERA)).gender, "women");
 });
 
-test("area with a typo still finds the branch; the typed area is never stored anywhere", async () => {
+test("area with a typo still finds the branch; the typed area is kept only as the chat message (30 days), nowhere else", async () => {
   const services = await say(MEERA, "Anakaputur");
   assert.match(services, /^Your nearest branch is Pallavaram \(4 Model Street, Pallavaram\)\./);
-  // the typed text appears in no table: not in the session, the customer, or the message log
+  // not in the session or the customer; since 015 (takeover) only as the customer's own message in their chat
   for (const [sql, what] of [
     ["SELECT count(*)::int n FROM whatsapp_sessions WHERE context::text ILIKE '%anakaputur%'", "session"],
     ["SELECT count(*)::int n FROM customers c WHERE row_to_json(c)::text ILIKE '%anakaputu%'", "customer"],
-    ["SELECT count(*)::int n FROM whatsapp_messages WHERE body ILIKE '%anakaputur%'", "message log"],
+    ["SELECT count(*)::int n FROM whatsapp_messages WHERE body ILIKE '%anakaputur%' AND NOT (direction='in' AND chat_id IS NOT NULL)", "message log outside the chat"],
   ]) assert.equal((await pool.query(sql)).rows[0].n, 0, `area text found in the ${what}`);
   const cols = (await pool.query("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('customers','whatsapp_sessions') AND column_name ILIKE '%area%'")).rows;
   assert.deepEqual(cols, [], "no area column on customers or sessions");
