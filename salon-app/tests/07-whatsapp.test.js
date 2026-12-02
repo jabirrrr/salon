@@ -213,7 +213,7 @@ test("Regular customer books: gender once → area → nearest branch → servic
   assert.equal(offered[1], "2 Sun 29 Nov · 7:15 PM · ST3");
   // the 2nd time: 18:30 stays free for the 30-minute boundary check of the WhatsApp rules test below
   const summary = (await say(ASHA, "2"))[0];
-  assert.equal(summary, "Haircut – Men (45 min) at Tambaram, 3 Demo Lane, Tambaram — Sun 29 Nov, 7:15 PM with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Cancel");
+  assert.equal(summary, "Haircut – Men (45 min) at Tambaram, 3 Demo Lane, Tambaram — Sun 29 Nov, 7:15 PM with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Not now");
   assert.equal((await pool.query("SELECT count(*)::int n FROM appointments WHERE customer_id='C1' AND source='whatsapp' AND status='booked'")).rows[0].n, seeded.length, "nothing booked before Confirm");
   const confirm = (await say(ASHA, "1"))[0];
   assert.match(confirm, /You're booked! ✅ Haircut – Men, Sun 29 Nov, 19:15 at Tambaram with ST3/); assert.match(confirm, /call Tambaram on \+919000000103/);

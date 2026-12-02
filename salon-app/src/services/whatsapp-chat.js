@@ -5,7 +5,7 @@
 //
 // Booking flow v2 (developer decision 2026-11-27, migration 011): name (new customers) -> gender, asked once and saved
 // (only filters the service list) -> area (typed, matched to the branches' areas, never stored) -> nearest branch ->
-// service -> the next free times at that branch -> summary -> 1 Confirm / 2 Other times / 3 Cancel.
+// service -> the next free times at that branch -> summary -> 1 Confirm / 2 Other times / 3 Not now.
 import { byDistance } from "./geo.js";
 export const IDLE_MS = 30 * 60 * 1000;          // PRD §22.1 (proposal): 30 minutes idle -> start again
 export const MAX_NAME_TRIES = 3;
@@ -77,7 +77,8 @@ const GENDER_WORDS = { 1: "men", men: "men", man: "men", male: "men", 2: "women"
 // 2026-11-28 (developer): the branches come as a tap-to-choose list under this question; typing an area still works.
 // 2026-12-01 (developer): or send a location pin / type an address -> nearest branches within their range (016).
 const AREA_Q = "Which area are you in? Send your location (📎 → Location), choose your branch, or type your area or address (for example Selaiyur or Pammal).";
-const CONFIRM_CHOICES = "1 Confirm\n2 Other times\n3 Cancel";
+// "Not now", not "Cancel" (developer decision 2026-12-03): customers can't cancel bookings on WhatsApp (CHG-1)
+const CONFIRM_CHOICES = "1 Confirm\n2 Other times\n3 Not now";
 // D13 rating list (also sent by whatsapp-feedback.js): row 1 = 5 stars … row 5 = 1 star
 export const RATING_LABELS = ["★★★★★ Excellent", "★★★★ Good", "★★★ OK", "★★ Poor", "★ Bad"];
 const RATING_STARS = [5, 4, 3, 2, 1];
@@ -307,11 +308,11 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
     }
     case "confirm": {
       if (["2", "other times", "other"].includes(t)) return offerTimes(ctx);
-      if (["3", "cancel", "no"].includes(t)) {
+      if (["3", "not now", "cancel", "no"].includes(t)) {
         await d.saveSession(sender, "menu", {});
         return out([say("chat", `OK, nothing is booked. What would you like to do?\n${menu}`)]);
       }
-      if (!["1", "confirm", "yes", "ok"].includes(t)) return out([say("chat", `Please reply 1 to book it, 2 for other times or 3 to cancel.\n${CONFIRM_CHOICES}`)]);
+      if (!["1", "confirm", "yes", "ok"].includes(t)) return out([say("chat", `Please reply 1 to book it, 2 for other times or 3 for not now.\n${CONFIRM_CHOICES}`)]);
       const slot = ctx.slot;
       try {
         const done = await d.book(cid, slot, ctx.serviceId);

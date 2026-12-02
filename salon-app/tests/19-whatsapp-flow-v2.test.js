@@ -1,6 +1,6 @@
 // WhatsApp booking flow v2 (developer decision 2026-11-27, migration 011): name -> gender (asked once, saved) ->
 // area (matched to the branches' areas, never stored) -> nearest branch -> service (filtered by audience) ->
-// next free times at that branch -> summary -> 1 Confirm / 2 Other times / 3 Cancel.
+// next free times at that branch -> summary -> 1 Confirm / 2 Other times / 3 Not now.
 // No network: the fake sender records messages (NODE_ENV=test). Every name, number and secret here is made up.
 import { createHmac } from "node:crypto";
 import { test, before, after } from "node:test";
@@ -92,7 +92,7 @@ test("new customer: name → gender → area → nearest branch → service → 
   assert.ok(new Set(list.map((l) => l.split(" · ")[0].replace(/^\d+ /, ""))).size >= 2, "the list spans more than one day (no day step)");
   const summary = await say(MEERA, "2");
   const pickedDay = list[1].replace(/^2 /, "").split(" · ");
-  assert.equal(summary, `Haircut – Women (45 min) at Tambaram, 3 Demo Lane, Tambaram — ${pickedDay[0]}, ${pickedDay[1]} with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Cancel`);
+  assert.equal(summary, `Haircut – Women (45 min) at Tambaram, 3 Demo Lane, Tambaram — ${pickedDay[0]}, ${pickedDay[1]} with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Not now`);
   const c = await customer(MEERA);
   assert.equal((await bookingsOf(c.id)).length, 0, "nothing booked before Confirm");
   assert.match(await say(MEERA, "1"), /^You're booked! ✅ Haircut – Women, .+ at Tambaram with ST3\.\n📍 3 Demo Lane, Tambaram .+\nNeed to change it\? Tap Request a change, or call Tambaram on \+919000000103\.\n1 Book another\n2 My bookings\n3 Request a change$/);
@@ -182,7 +182,7 @@ test("audience: women see women's + everyone's services, men see men's + everyon
   }
 });
 
-test("summary: 2 Other times → a fresh list; 3 Cancel (or the word cancel) → menu, nothing booked", async () => {
+test("summary: 2 Other times → a fresh list; 3 Not now (or the word cancel) → menu, nothing booked", async () => {
   await say(VIKRAM, "Hi"); await say(VIKRAM, "Vikram S"); await say(VIKRAM, "1");
   const services = await say(VIKRAM, "Selaiyur");
   const first = await say(VIKRAM, lineNo(services, "Hair colour – Men"));   // Vikram chose Men
@@ -202,7 +202,7 @@ test("summary: 2 Other times → a fresh list; 3 Cancel (or the word cancel) →
   assert.equal((await bookingsOf(c.id)).length, 0);
   // and a reply that is none of the three asks again
   await say(VIKRAM, "1"); await say(VIKRAM, "Selaiyur"); await say(VIKRAM, "1"); await say(VIKRAM, "1");
-  assert.match(await say(VIKRAM, "maybe"), /^Please reply 1 to book it, 2 for other times or 3 to cancel\.\n1 Confirm\n2 Other times\n3 Cancel$/);
+  assert.match(await say(VIKRAM, "maybe"), /^Please reply 1 to book it, 2 for other times or 3 for not now\.\n1 Confirm\n2 Other times\n3 Not now$/);
 });
 
 test("the time list skips times that overlap the customer's own booking at another branch", async () => {
