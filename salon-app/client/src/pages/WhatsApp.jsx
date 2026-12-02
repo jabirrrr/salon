@@ -115,7 +115,9 @@ export default function WhatsAppDemo() {
               </button>
             </div>
 
-            <ol ref={boxRef} className="scroll-thin h-[440px] space-y-2 overflow-y-auto p-3" aria-label="Demo chat" aria-live="polite">
+            {/* Fixed-height screen: the list and location sheets slide up OVER the chat, so the phone never grows */}
+            <div className="relative h-[440px] overflow-hidden">
+            <ol ref={boxRef} className="scroll-thin h-full space-y-2 overflow-y-auto p-3" aria-label="Demo chat" aria-live="polite">
               {st && !msgs.length && (
                 <li className="mx-auto mt-24 max-w-[240px] rounded-xl bg-white/80 p-3 text-center text-xs text-muted">
                   Type <b>Hi</b> as {who(n)} to start, just like a customer on WhatsApp.
@@ -153,12 +155,16 @@ export default function WhatsAppDemo() {
             </ol>
 
             {/* WhatsApp's list sheet */}
+            {(pinOpen || (listOpen && lastChoices?.kind === "list")) && (
+              <button type="button" aria-label="Close" tabIndex={-1} onClick={() => { setListOpen(false); setPinOpen(false); }}
+                className="absolute inset-0 cursor-default bg-ink/30" />
+            )}
             {listOpen && lastChoices?.kind === "list" && (
-              <div className="border-t border-line bg-white" role="dialog" aria-label="Choose an option">
+              <div className="absolute inset-x-0 bottom-0 flex max-h-[80%] flex-col rounded-t-2xl bg-white shadow-xl" role="dialog" aria-label="Choose an option">
                 <div className="flex items-center justify-between px-4 py-2 text-xs font-medium text-muted">
                   Options <button onClick={() => setListOpen(false)} className="focus-ring rounded p-1" aria-label="Close the list"><ChevronDown size={16} /></button>
                 </div>
-                <ul className="scroll-thin max-h-56 divide-y divide-line overflow-y-auto">
+                <ul className="scroll-thin min-h-0 flex-1 divide-y divide-line overflow-y-auto">
                   {lastChoices.options.map((o) => (
                     <li key={o.id}>
                       <button disabled={busy} onClick={() => send({ tap: { id: o.id, label: o.label } })} className="focus-ring block w-full px-4 py-2.5 text-left hover:bg-panel">
@@ -173,7 +179,7 @@ export default function WhatsAppDemo() {
 
             {/* Location pin: pretend the customer stands near a branch, or far away */}
             {pinOpen && (
-              <div className="border-t border-line bg-white p-2" role="menu" aria-label="Send a location">
+              <div className="scroll-thin absolute inset-x-0 bottom-0 max-h-[80%] overflow-y-auto rounded-t-2xl bg-white p-2 shadow-xl" role="menu" aria-label="Send a location">
                 <div className="px-2 pb-1 text-xs text-muted">Send a location as if the customer is standing…</div>
                 {spots.map((b) => (
                   <button key={b.id} role="menuitem" disabled={busy} onClick={() => send({ location: { lat: b.lat + 0.004, lng: b.lng + 0.003 } })}
@@ -184,6 +190,7 @@ export default function WhatsAppDemo() {
                 {!spots.length && <div className="px-2 py-1 text-xs text-muted">No branch has a map point yet (Hours & closures → Map).</div>}
               </div>
             )}
+            </div>
 
             <form onSubmit={sendText} className="flex items-center gap-2 bg-[#f6f1ea] p-2.5">
               <button type="button" onClick={() => setPinOpen((x) => !x)} aria-expanded={pinOpen} aria-label="Send a location" title="Send a location"
