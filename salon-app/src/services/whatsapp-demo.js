@@ -11,7 +11,7 @@ import { toLocal } from "../lib/time.js";
 import { logDenied } from "./context.js";
 import { handleMessage } from "./whatsapp-chat.js";
 import { makeDeps } from "./whatsapp-db.js";
-import { noteInbound, noteOutbound, afterBot, displayText, PERSON_REPLY } from "./whatsapp-chats.js";
+import { noteInbound, noteOutbound, afterBot, needPersonFor, displayText, PERSON_REPLY } from "./whatsapp-chats.js";
 import { toInteractive } from "./whatsapp-sender.js";
 import { remove as removePhoto } from "./photo-storage.js";
 
@@ -96,9 +96,10 @@ export async function demoSend(ctx, req, n, { text, tap, location }) {
   if (askedForPerson) await noteOutbound(orgId, chat.id, { kind: "person", customerId: chat.customer_id, body: PERSON_REPLY });
   else if (bot) {
     const deps = { ...makeDeps(org), privacyNotice: config.whatsapp.openToAll };
-    const { replies, customerId } = await handleMessage(deps, c.phone, raw, { location });
+    const { replies, customerId, needsPerson } = await handleMessage(deps, c.phone, raw, { location });
     for (const r of replies) await noteOutbound(orgId, chat.id, { kind: r.kind, customerId, body: r.text });
     await afterBot(orgId, chat.id, c.phone, customerId);
+    if (needsPerson) await needPersonFor(orgId, chat.id, needsPerson.branchId);
   }
   return demoState(ctx, req, n);
 }

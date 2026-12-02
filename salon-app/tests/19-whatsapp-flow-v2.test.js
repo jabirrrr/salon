@@ -95,7 +95,7 @@ test("new customer: name → gender → area → nearest branch → service → 
   assert.equal(summary, `Haircut – Women (45 min) at Tambaram, 3 Demo Lane, Tambaram — ${pickedDay[0]}, ${pickedDay[1]} with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Cancel`);
   const c = await customer(MEERA);
   assert.equal((await bookingsOf(c.id)).length, 0, "nothing booked before Confirm");
-  assert.match(await say(MEERA, "1"), /^You're booked! ✅ Haircut – Women, .+ at Tambaram with ST3\.\n📍 3 Demo Lane, Tambaram .+\nTo change or cancel, please call Tambaram on \+919000000103\.\n1 Book another\n2 My bookings$/);
+  assert.match(await say(MEERA, "1"), /^You're booked! ✅ Haircut – Women, .+ at Tambaram with ST3\.\n📍 3 Demo Lane, Tambaram .+\nNeed to change it\? Tap Request a change, or call Tambaram on \+919000000103\.\n1 Book another\n2 My bookings\n3 Request a change$/);
   const mine = await bookingsOf(c.id);
   assert.equal(mine.length, 1);
   assert.equal(mine[0].branch_id, "south"); assert.equal(mine[0].staff_id, "ST3"); assert.equal(mine[0].source, "whatsapp"); assert.equal(mine[0].service_id, "haircut-women");

@@ -13,7 +13,7 @@ import { handleMessage } from "../services/whatsapp-chat.js";
 import { makeDeps, orgByPhoneNumberId, senderAllowed } from "../services/whatsapp-db.js";
 import { sendText } from "../services/whatsapp-sender.js";
 import { validPoint } from "../services/geo.js";
-import { noteInbound, noteOutbound, afterBot, displayText, PERSON_REPLY } from "../services/whatsapp-chats.js";
+import { noteInbound, noteOutbound, afterBot, displayText, PERSON_REPLY, needPersonFor } from "../services/whatsapp-chats.js";
 
 // ---- constant-time helpers ----
 const sha = (s) => createHash("sha256").update(String(s)).digest();
@@ -129,13 +129,14 @@ async function processMessage(org, m, door) {
     }
     if (!bot) return;                                                               // a person is answering this chat
     const deps = { ...makeDeps(org), privacyNotice: config.whatsapp.openToAll };   // notice only when open to everyone (W-LIVE)
-    const { replies, customerId } = await handleMessage(deps, sender, textOf(m), { location: locationOf(m) });
+    const { replies, customerId, needsPerson } = await handleMessage(deps, sender, textOf(m), { location: locationOf(m) });
     for (const r of replies) {
       try { await sendText(phoneNumberId, sender, r.text, provider); }
       catch (e) { console.error(`[whatsapp] send failed: ${String(e.message).slice(0, 60)}`); continue; }
       await noteOutbound(org.id, chat.id, { kind: r.kind, customerId, body: r.text });
     }
     await afterBot(org.id, chat.id, sender, customerId);
+    if (needsPerson) await needPersonFor(org.id, chat.id, needsPerson.branchId);   // CHG-1: "Request a change"
   } catch (e) {
     // a bug or a database blip: log the kind only (a database message can contain a phone number), then a polite note
     console.error(`[whatsapp] handling failed: ${e?.name ?? "Error"} ${e?.code ?? ""}`);

@@ -116,3 +116,35 @@ test("start over keeps the bookings; clear removes only demo records", async () 
   st = (await owner.get("/api/whatsapp-demo/1")).body;
   assert.equal(st.bookings.length, 0); assert.equal(st.customer.name, null);
 });
+
+test("CHG-1: 'Request a change' after booking and from My bookings: the booking's branch gets 'Needs a person'; no cancel", async () => {
+  const owner = await as(EMAIL.O1);
+  let st = await send(owner, { text: "Hi" }, 3);
+  st = await send(owner, { text: "Demo Ravi" }, 3);
+  st = await tap(owner, st, /all/i, 3);
+  st = await send(owner, { location: { lat: 12.9516, lng: 80.1462 } }, 3);
+  if (!/^Your nearest branch is Chrompet/.test(lastBot(st).text)) st = await tap(owner, st, /Chrompet/, 3);
+  for (let i = 0; i < 8 && !st.bookings.length; i++) st = await tap(owner, st, /confirm/i, 3);
+  assert.equal(st.bookings.length, 1);
+  const labels = lastBot(st).choices.options.map((o) => o.label);
+  assert.deepEqual(labels, ["Book another", "My bookings", "Request a change"]);
+  assert.doesNotMatch(lastBot(st).text, /cancel/i, "no cancel offered");
+
+  st = await tap(owner, st, /^Request a change$/, 3);
+  assert.match(lastBot(st).text, /^Thanks! I've asked the Chrompet team to help you change your /);
+  assert.equal(st.chat.status, "waiting");
+  assert.equal(st.chat.branch, "Chrompet");
+  const rc = (await (await as(EMAIL.RC)).get("/api/chats")).body;
+  assert.equal(rc.chats.find((c) => c.id === st.chat.id)?.status, "waiting", "Chrompet desk sees it as Needs a person");
+  assert.equal(st.bookings[0].state, "booked", "nothing changed by itself");
+
+  // staff answer and hand back; then My bookings -> Request a change (the button that used to show My bookings again)
+  const desk = await as(EMAIL.RC);
+  await post(desk, `/api/chats/${st.chat.id}/reply`, { text: "Sure, which day suits you?" });
+  await post(desk, `/api/chats/${st.chat.id}/release`);
+  st = await send(owner, { text: "my bookings" }, 3);
+  assert.deepEqual(lastBot(st).choices.options.map((o) => o.label), ["Book", "Request a change"]);
+  st = await tap(owner, st, /^Request a change$/, 3);
+  assert.match(lastBot(st).text, /^Thanks! I've asked the Chrompet team/);
+  assert.equal(st.chat.status, "waiting");
+});

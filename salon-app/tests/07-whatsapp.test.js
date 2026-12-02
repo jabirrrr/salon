@@ -226,10 +226,16 @@ test("Regular customer books: gender once → area → nearest branch → servic
   assert.match(mine, /Your upcoming bookings:\nSun 29 Nov 19:15 · Haircut – Men · Tambaram/);
   const ownCount = await count("SELECT count(*) n FROM appointments WHERE customer_id='C1' AND org_id='demo' AND status='booked' AND start_at > $1", [new Date("2026-11-29T12:30:00Z")]);
   assert.equal(mine.split("\n").filter((l) => l.includes(" · ")).length, Math.min(ownCount, 5), "exactly my own upcoming bookings");
+  // CHG-1: no cancel on WhatsApp; any of these words asks which booking to change, then hands it to that branch's staff
   for (const word of ["cancel my booking", "I want to change it", "Reschedule please"]) {
     const r = (await say(ASHA, word))[0];
-    assert.match(r, /please call (Tambaram|Pallavaram) on \+9190000001\d\d/, word);
+    assert.match(r, /^Which booking would you like to change\?\n1 /, word);
   }
+  const asked = (await say(ASHA, "1"))[0];
+  assert.match(asked, /^Thanks! I've asked the (\w[\w ]*) team to help you change your .+\. Someone will reply here shortly\. You can also call \1 on \+9190000001\d\d\.$/);
+  const chat = (await pool.query("SELECT needs_person_at, branch_id FROM whatsapp_chats WHERE sender_e164=$1", [ASHA])).rows[0];
+  assert.ok(chat.needs_person_at, "the chat now needs a person"); assert.ok(chat.branch_id, "for the booking's branch");
+  await pool.query("UPDATE whatsapp_chats SET needs_person_at=NULL WHERE sender_e164=$1", [ASHA]);   // the later tests chat with the bot again
   assert.equal(await count("SELECT count(*) n FROM appointments WHERE customer_id='C1' AND status='booked' AND source='whatsapp'"), seeded.length + 1, "change/cancel changed nothing");
 });
 

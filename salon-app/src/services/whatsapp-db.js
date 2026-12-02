@@ -150,12 +150,17 @@ export function makeDeps(org) {
     /** Own upcoming bookings only (AC-15): customer_id comes from the sender's number, never from the message. */
     async myBookings(customerId) {
       const { rows } = await pool.query(
-        `SELECT a.start_at, sv.name AS service, b.name AS branch, b.timezone FROM appointments a
+        `SELECT a.id, a.start_at, sv.name AS service, b.id AS branch_id, b.name AS branch, b.phone, b.timezone FROM appointments a
            JOIN services sv ON sv.id = a.service_id AND sv.org_id = a.org_id
            JOIN branches b ON b.id = a.branch_id AND b.org_id = a.org_id
           WHERE a.org_id=$1 AND a.customer_id=$2 AND a.status='booked' AND a.start_at > $3 ORDER BY a.start_at LIMIT 5`,
         [orgId, customerId, now()]);
-      return rows.map((r) => { const l = toLocal(r.start_at, r.timezone); return `${dayLabel(l.date, r.timezone)} ${l.time} · ${r.service} · ${r.branch}`; });
+      // CHG-1: each booking with what "Request a change" needs (which branch's staff get it)
+      return rows.map((r) => {
+        const l = toLocal(r.start_at, r.timezone);
+        return { id: r.id, label: `${dayLabel(l.date, r.timezone)} ${l.time} · ${r.service} · ${r.branch}`, when: `${dayLabel(l.date, r.timezone)}, ${l.time}`,
+          service: r.service, branch: r.branch, branchId: r.branch_id, phone: r.phone };
+      });
     },
 
     /** "call {branch} on {branch_phone}": the branch of the next booking, else the last one, else the first branch. */

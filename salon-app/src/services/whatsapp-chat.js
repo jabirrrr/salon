@@ -203,15 +203,28 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
   // ---- known sender ----
   const cid = customer.id;
   const greet = async () => { await d.saveSession(sender, "menu", {}); return out([say("greeting", `Hi ${customer.display_name}! 👋 What would you like to do?\n${menu}`)]); };
-  const change = async () => {
-    const c = await d.contact(cid);
+  // CHG-1 (developer decision 2026-12-02): no cancel on WhatsApp. "Request a change" hands the booking to its branch's
+  // staff: the chat shows "Needs a person" for that branch and the bot waits (as for "talk to a person").
+  const askStaff = async (b) => {
     await d.saveSession(sender, "menu", {});
-    return out([say("chat", `To change or cancel, please call ${c.name} on ${c.phone}. The team will sort it out for you.\n1 Book something else`)]);
+    return { ...out([say("chat", `Thanks! I've asked the ${b.branch} team to help you change your ${b.service} on ${b.when}. ` +
+      `Someone will reply here shortly. You can also call ${b.branch} on ${b.phone}.`)]), needsPerson: { branchId: b.branchId } };
+  };
+  const requestChange = async () => {
+    const list = await d.myBookings(cid);
+    if (!list.length) {
+      await d.saveSession(sender, "menu", {});
+      return out([say("chat", "You have no upcoming bookings to change.\n1 Book")]);
+    }
+    if (list.length === 1) return askStaff(list[0]);
+    await d.saveSession(sender, "change_pick", { bookings: list.map((b) => ({ id: b.id, label: b.label })) });
+    return out([say("chat", "Which booking would you like to change?\n" + list.map((b, i) => `${i + 1} ${b.label}`).join("\n"))]);
   };
   const mine = async () => {
     const list = await d.myBookings(cid);
-    await d.saveSession(sender, "menu", {});
-    return out([say("chat", (list.length ? `Your upcoming bookings:\n${list.join("\n")}` : "You have no upcoming bookings.") + "\n1 Book\n2 Change or cancel")]);
+    if (!list.length) { await d.saveSession(sender, "menu", {}); return out([say("chat", "You have no upcoming bookings.\n1 Book")]); }
+    await d.saveSession(sender, "bookings", {});
+    return out([say("chat", `Your upcoming bookings:\n${list.map((b) => b.label).join("\n")}\n1 Book\n2 Request a change`)]);
   };
 
   // W-41: while waiting for the optional comment, ANY text is the comment (it may well contain "change" or "hi")
@@ -224,11 +237,12 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
 
   // words that work in any step ("cancel" on the summary means: don't book this one)
   const cancelAtSummary = s?.state === "confirm" && t === "cancel";
-  if (!cancelAtSummary && /\b(cancel|change|reschedule)\b/.test(t)) return change();
-  if (!s || ["hi", "hello", "hey", "hii", "start", "restart", "menu"].includes(t)) return greet();
+  if (!cancelAtSummary && /\b(cancel|change|reschedule)\b/.test(t)) return requestChange();
+  // these words work at any time, also as the first message of a new chat
   if (t === "help") return help();
   if (t === "book") return startBooking();
   if (t === "my bookings" || t === "bookings") return mine();
+  if (!s || ["hi", "hello", "hey", "hii", "start", "restart", "menu"].includes(t)) return greet();
   const ctx = s.context ?? {};
 
   switch (s.state) {
@@ -237,6 +251,23 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
       if (t === "2") return mine();
       if (t === "3") return help();
       return out([say("chat", `Sorry, I didn't get that.\n${menu}`)]);
+    }
+    case "bookings": {                                                       // after "My bookings"
+      if (t === "1") return startBooking();
+      if (t === "2") return requestChange();
+      return out([say("chat", "Please reply 1 to book or 2 to request a change.\n1 Book\n2 Request a change")]);
+    }
+    case "booked": {                                                         // right after a booking
+      if (t === "1") return startBooking();
+      if (t === "2") return mine();
+      if (t === "3") return requestChange();
+      return out([say("chat", `Sorry, I didn't get that.\n${menu}`)]);
+    }
+    case "change_pick": {
+      const i = pick(t, (ctx.bookings ?? []).length);
+      if (i < 0) return out([say("chat", "Please reply with the number of the booking:\n" + ctx.bookings.map((b, n) => `${n + 1} ${b.label}`).join("\n"))]);
+      const b = (await d.myBookings(cid)).find((x) => x.id === ctx.bookings[i].id);
+      return b ? askStaff(b) : requestChange();                              // gone meanwhile: ask again from the fresh list
     }
     case "gender": {
       const g = GENDER_WORDS[t];
@@ -284,8 +315,8 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
       const slot = ctx.slot;
       try {
         const done = await d.book(cid, slot, ctx.serviceId);
-        await d.saveSession(sender, "menu", {});
-        return out([say("confirmation", `You're booked! ✅ ${ctx.serviceName}, ${done.when} at ${done.branch} with ${done.stylist}.\n📍 ${done.address} ${done.map_url}\nTo change or cancel, please call ${done.branch} on ${done.phone}.\n1 Book another\n2 My bookings`)]);
+        await d.saveSession(sender, "booked", {});
+        return out([say("confirmation", `You're booked! ✅ ${ctx.serviceName}, ${done.when} at ${done.branch} with ${done.stylist}.\n📍 ${done.address} ${done.map_url}\nNeed to change it? Tap Request a change, or call ${done.branch} on ${done.phone}.\n1 Book another\n2 My bookings\n3 Request a change`)]);
       } catch (e) {
         if (e.name === "STAFF_CONFLICT" && e.details?.already_booked) {       // W-14: a double tap
           await d.saveSession(sender, "menu", {});

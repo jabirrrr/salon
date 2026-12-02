@@ -92,6 +92,12 @@ export async function afterBot(orgId, chatId, sender, customerId) {
       WHERE c.id=$1 AND c.org_id=$2`, [chatId, orgId, customerId ?? null, sender]);
 }
 
+/** CHG-1: the customer asked to change a booking: "Needs a person" for that booking's branch; the bot waits 30 minutes. */
+export async function needPersonFor(orgId, chatId, branchId) {
+  await pool.query("UPDATE whatsapp_chats SET needs_person_at = now(), branch_id = COALESCE($3, branch_id) WHERE id=$1 AND org_id=$2",
+    [chatId, orgId, branchId ?? null]);
+}
+
 async function handBackToBot(orgId, chatId, sender) {
   await pool.query("UPDATE whatsapp_chats SET handled_by=NULL, handled_at=NULL, needs_person_at=NULL WHERE id=$1 AND org_id=$2", [chatId, orgId]);
   // the bot starts again from the menu, not from the middle of an old booking
