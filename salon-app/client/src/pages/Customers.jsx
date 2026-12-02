@@ -10,7 +10,7 @@ import GenderSwitch from "../components/GenderSwitch.jsx";
 import { useStore } from "../store.jsx";
 import { isLate } from "../lib/rules.js";
 import { fmtPhone, stamp } from "../lib/time.js";
-import { Avatar, Button, Empty, ErrorNote, Field, inputCls, Modal, Stat, Tabs } from "../components/ui.jsx";
+import { Avatar, Button, DemoTag, Empty, ErrorNote, Field, inputCls, Modal, Stat, Tabs } from "../components/ui.jsx";
 
 // Customers are shared across the salon's branches (D7). Only name, phone, style notes and the optional
 // Men / Women choice (which services are listed first) are kept (PRD §13, migration 011).
@@ -72,7 +72,7 @@ export default function Customers() {
               <div className="flex gap-4">
                 <Avatar name={c.name} size="lg" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-lg font-medium leading-tight">{c.name}</div>
+                  <div className="flex items-center gap-2 text-lg font-medium leading-tight">{c.name}<DemoTag show={c.demo} /></div>
                   <div className="text-sm text-muted">{fmtPhone(c.phone)}</div>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-full bg-panel px-2 py-0.5">{c.createdVia}</span>

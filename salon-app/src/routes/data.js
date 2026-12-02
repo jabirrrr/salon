@@ -15,6 +15,8 @@ import { requestFeedback } from "../services/whatsapp-feedback.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { listNotifications, markNotificationsSeen } from "../services/notifications.js";
 import { listChats, openChat, takeOver, handBack, staffReply } from "../services/whatsapp-chats.js";
+import { demoState, demoSend, demoRestart, demoClear } from "../services/whatsapp-demo.js";
+import { isDemoNumber } from "../services/whatsapp-demo-numbers.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
 import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchAreas, setBranchMap, setChatAccess, changesFor } from "../services/admin.js";
 
@@ -100,6 +102,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
     servicesOff: servicesOff.map((r) => ({ branch: r.branch_id, service: r.service_id })),   // BM-2: salon-wide service not offered there
     customers: customers.map((c) => ({ id: c.id, org: c.org_id, name: c.display_name, phone: c.phone_e164 ?? null, createdVia: c.created_via,
       gender: c.gender ?? null,   // 011: men | women | all, chosen once on WhatsApp
+      demo: isDemoNumber(c.phone_e164) || undefined,   // made on the WhatsApp demo page
       photoConsent: c.photo_consent,
       photoConsentGranted: c.photo_consent_at ? { date: toLocal(c.photo_consent_at).date, by: memberStaff[c.photo_consent_by] ?? null, via: c.photo_consent_via } : null,
       note: c.style_note ? { text: c.style_note, by: c.style_note_by } : null })),
@@ -374,5 +377,16 @@ r.post("/chats/:id/reply", wrap(async (req, res) => {
   const { text } = parse(z.object({ text: z.string().trim().min(1).max(1000) }).strict(), req.body);
   res.json(await staffReply(req.ctx, req, req.params.id, text));
 }));
+
+// WhatsApp demo (2026-12-02): a pretend phone answered by the real bot; nothing is sent. Owner and branch managers.
+const demoBody = z.object({
+  text: z.string().trim().min(1).max(500).optional(),
+  tap: z.object({ id: z.string().regex(/^\d{1,2}$/), label: z.string().max(100) }).strict().optional(),
+  location: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).strict().optional(),
+}).strict().refine((b) => [b.text, b.tap, b.location].filter((x) => x !== undefined).length === 1, { message: "Send one of text, tap or location." });
+r.get("/whatsapp-demo/:n", wrap(async (req, res) => { res.json(await demoState(req.ctx, req, req.params.n)); }));
+r.post("/whatsapp-demo/:n/send", wrap(async (req, res) => { res.json(await demoSend(req.ctx, req, req.params.n, parse(demoBody, req.body))); }));
+r.post("/whatsapp-demo/:n/restart", wrap(async (req, res) => { res.json(await demoRestart(req.ctx, req, req.params.n)); }));
+r.post("/whatsapp-demo-clear", wrap(async (req, res) => { res.json(await demoClear(req.ctx, req)); }));
 
 export default r;

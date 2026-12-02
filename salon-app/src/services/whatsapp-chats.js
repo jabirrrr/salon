@@ -10,6 +10,7 @@ import { logDenied } from "./context.js";
 import { sendText } from "./whatsapp-sender.js";
 import { senderAllowed } from "./whatsapp-db.js";
 import { doorFor } from "./whatsapp-feedback.js";
+import { isDemoNumber } from "./whatsapp-demo-numbers.js";
 
 export const QUIET_MINUTES = 30;
 export const KEEP_DAYS = 30;
@@ -130,6 +131,7 @@ const CHAT_SELECT = `
 
 const shape = (r) => ({
   id: String(r.id), phone: r.sender_e164, customerId: r.customer_id, customer: r.customer ?? null, branch: r.branch_id ?? null,
+  demo: isDemoNumber(r.sender_e164),   // WhatsApp demo page (nothing reaches a phone)
   status: r.status, handledBy: r.handled_by_name ?? null, handledByMe: false, canReply: r.can_reply,
   lastInAt: r.last_in_at, lastAt: r.last_message_at, last: r.last ?? null, needsPersonAt: r.needs_person_at,
 });
@@ -184,11 +186,12 @@ export async function staffReply(ctx, req, id, text) {
   if (!r.can_reply) throw fail("CHAT_WINDOW_CLOSED");
   const pnid = (await pool.query("SELECT whatsapp_phone_number_id AS pnid FROM orgs WHERE id=$1", [ctx.orgId])).rows[0]?.pnid;
   const provider = doorFor(pnid);
-  if (!provider || !senderAllowed(r.sender_e164)) throw fail("CHAT_NOT_ALLOWED");
+  const demo = isDemoNumber(r.sender_e164);   // demo chat: the reply shows on the demo page only
+  if (!demo && (!provider || !senderAllowed(r.sender_e164))) throw fail("CHAT_NOT_ALLOWED");
   // taking over first: the bot is quiet before the message leaves
   await pool.query("UPDATE whatsapp_chats SET handled_by=$3, handled_at=CASE WHEN handled_by=$3 THEN handled_at ELSE now() END, last_staff_at=now(), needs_person_at=NULL WHERE id=$1 AND org_id=$2",
     [r.id, ctx.orgId, ctx.membershipId]);
-  try { await sendText(pnid, r.sender_e164, text, provider); }
+  if (!demo) try { await sendText(pnid, r.sender_e164, text, provider); }
   catch (e) { console.error(`[whatsapp] staff reply failed: ${String(e.message).slice(0, 40)}`); throw fail("CHAT_SEND_FAILED"); }
   await noteOutbound(ctx.orgId, r.id, { kind: "staff", customerId: r.customer_id, body: text, sentBy: ctx.membershipId });
   return openChat(ctx, req, id);

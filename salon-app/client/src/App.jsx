@@ -12,7 +12,7 @@ import Stylists from "./pages/Stylists.jsx";
 import Customers from "./pages/Customers.jsx";
 import Hours from "./pages/Hours.jsx";
 import Summary from "./pages/Summary.jsx";
-// pages/WhatsApp.jsx (the simulator) is kept for later; it is cut from today's MVP (decision SCH-1).
+import WhatsAppDemo from "./pages/WhatsApp.jsx";   // WhatsApp demo (2026-12-02): the real bot, nothing sent
 import Setup from "./pages/Setup.jsx";
 import Denied from "./pages/Denied.jsx";
 import MySchedule from "./pages/stylist/MySchedule.jsx";
@@ -20,7 +20,7 @@ import Chats from "./pages/Chats.jsx";
 
 const PAGES = {
   "/dashboard": Dashboard, "/day": DayView, "/needs-action": NeedsAction, "/stylists": Stylists, "/customers": Customers,
-  "/hours": Hours, "/summary": Summary, "/setup": Setup, "/chats": Chats,
+  "/hours": Hours, "/summary": Summary, "/setup": Setup, "/chats": Chats, "/whatsapp-demo": WhatsAppDemo,
 };
 
 // Where each role lands after sign-in (and for an unknown address): owner and BM see the dashboard first.

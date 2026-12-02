@@ -79,17 +79,21 @@ check("U1: 'completed' refused before the end (17:30-18:15 at 18:00) -> TOO_EARL
   canTransition(db, at1730, "complete").code === "TOO_EARLY_TO_COMPLETE" && canTransition(db, at1730, "no_show").ok);
 check("U1: 'completed' allowed after the end (A16 17:00-17:45 at 18:00)",
   canTransition(db, seed.APPOINTMENTS.find((x) => x.id === "A16"), "complete").ok);
-check("U2: customers cannot cancel in the WhatsApp chat (OQ-9 / W-31: 'please call {branch} on {phone}')",
-  !src("pages/WhatsApp.jsx").includes('step: "cancel"') && src("pages/WhatsApp.jsx").includes("To change or cancel, please call ${who}"));
+// U2 (WhatsApp demo, 2026-12-02): the demo page has no bot of its own; every message goes to the real bot on the server
+// (which keeps the OQ-9 / W-31 cancel rule, server tests), so the page and real WhatsApp can't drift apart.
+check("U2: WhatsApp demo uses the server's bot only (no booking rules on the page)",
+  src("pages/WhatsApp.jsx").includes("/whatsapp-demo/${n}/send") && !src("pages/WhatsApp.jsx").includes("lib/rules.js")
+  && !src("pages/WhatsApp.jsx").includes('step: "cancel"'));
 check("C-PHONE: every branch has its own fake phone number (+91-90000-001xx)",
   seed.BRANCHES.every((b) => isFakePhone(b.phone)) && new Set(seed.BRANCHES.map((b) => b.phone)).size === seed.BRANCHES.length
   && seed.BRANCHES.every((b) => !seed.CUSTOMERS.some((c) => c.phone === b.phone)));
-// U3: the old WhatsApp simulator is not routed (SCH-1); its old address now opens the real chats (takeover, 2026-12-01).
-// The kept file still filters its message log by salon for when it comes back.
-check("U3: simulator not routed; /whatsapp opens WhatsApp chats; chats page is for desk roles only; kept file filters by salon",
-  !src("App.jsx").includes('from "./pages/WhatsApp.jsx"') && src("App.jsx").includes('<Route path="/whatsapp" element={<Navigate to="/chats" replace />} />')
+// U3: the old address /whatsapp opens the real chats (takeover, 2026-12-01); the WhatsApp demo (2026-12-02) has its own
+// address, for the owner and branch managers only (the server refuses everyone else too, test 27).
+check("U3: /whatsapp opens WhatsApp chats; chats for desk roles; WhatsApp demo at /whatsapp-demo for owner and managers only",
+  src("App.jsx").includes('<Route path="/whatsapp" element={<Navigate to="/chats" replace />} />')
   && /to: "\/chats".*roles: \["owner", "manager", "receptionist"\]/.test(src("components/Shell.jsx"))
-  && src("pages/WhatsApp.jsx").includes("log.filter((m) => m.org === org.id)"));
+  && /to: "\/whatsapp-demo".*roles: \["owner", "manager"\] \}/.test(src("components/Shell.jsx"))
+  && src("App.jsx").includes('"/whatsapp-demo": WhatsAppDemo'));
 const any = suggestSlots(db, { org: "demo", preferred: null, service: "haircut", customer: "C2" });
 const perStylist = Object.values(any.reduce((m, x) => ({ ...m, [x.stylist]: (m[x.stylist] ?? 0) + 1 }), {}));
 check("U4: at most 5 suggestions and at most 2 per stylist (PRD §9.5 rule 3)",

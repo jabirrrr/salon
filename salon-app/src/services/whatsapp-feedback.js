@@ -7,6 +7,7 @@ import { pool } from "../db/pool.js";
 import { config } from "../config.js";
 import { sendText } from "./whatsapp-sender.js";
 import { senderAllowed } from "./whatsapp-db.js";
+import { isDemoNumber } from "./whatsapp-demo-numbers.js";
 
 /** Which provider carries the salon's linked number: Kapso or Meta, or null if the number is neither. */
 export function doorFor(phoneNumberId) {
@@ -32,7 +33,8 @@ export async function requestFeedback(orgId, appointmentId) {
       [appointmentId, orgId])).rows[0];
     if (!a) return "skipped";                                           // not completed, or already asked
     const provider = doorFor(a.pnid);
-    if (!provider || !senderAllowed(a.phone_e164)) return "skipped";    // salon not on WhatsApp, or customer may not chat
+    const demo = isDemoNumber(a.phone_e164);   // WhatsApp demo: the thank-you shows on the demo phone, nothing is sent
+    if (!demo && (!provider || !senderAllowed(a.phone_e164))) return "skipped";    // salon not on WhatsApp, or customer may not chat
 
     // claim the ONE request atomically: two clicks at once still send once (BR-111)
     const claimed = await pool.query(
@@ -42,9 +44,11 @@ export async function requestFeedback(orgId, appointmentId) {
 
     const text = `Thanks for visiting ${a.branch}, ${a.customer}! We hope you loved your ${a.service} with ${a.stylist}. 💇` +
       (a.google_review_url ? `\nIf you have a minute, please review us on Google: ${a.google_review_url}` : "");
-    await sendText(a.pnid, a.phone_e164, text, provider);
-    await pool.query("INSERT INTO whatsapp_messages (org_id, direction, kind, customer_id, body) VALUES ($1,'out','thank_you',$2,$3)",
-      [orgId, a.customer_id, text]);
+    if (!demo) await sendText(a.pnid, a.phone_e164, text, provider);
+    await pool.query(
+      `INSERT INTO whatsapp_messages (org_id, direction, kind, customer_id, body, chat_id)
+       VALUES ($1,'out','thank_you',$2,$3,(SELECT id FROM whatsapp_chats WHERE org_id=$1 AND sender_e164=$4))`,
+      [orgId, a.customer_id, text, a.phone_e164]);
     return "sent";
   } catch (e) {
     console.error(`[whatsapp] feedback request failed: ${e?.name ?? "Error"} ${String(e?.message ?? "").slice(0, 40)}`);

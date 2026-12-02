@@ -5,6 +5,7 @@
 //                 -> message id handled once -> chat engine -> reply. Nothing is read from the body before the signature.
 // Never logged or returned: tokens, secrets, message text, phone numbers.
 import express from "express";
+import { isDemoNumber } from "../services/whatsapp-demo-numbers.js";
 import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 import { config } from "../config.js";
 import { pool } from "../db/pool.js";
@@ -106,7 +107,7 @@ export const setSenderLimitForTests = (n) => { senderMax = n; perSender.clear();
 async function processMessage(org, m, door) {
   const sender = digitsToE164(m?.from);
   if (typeof m?.id !== "string" || m.id.length > 200) return;
-  if (!sender || !senderAllowed(sender)) {
+  if (!sender || !senderAllowed(sender) || isDemoNumber(sender)) {   // the demo's fake numbers only exist on the demo page
     console.warn("[whatsapp] sender not allowed");           // no number, no text, nothing stored (APP-15)
     return;
   }

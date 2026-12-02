@@ -7,7 +7,7 @@ import AppointmentPanel from "../components/AppointmentPanel.jsx";
 import { useStore } from "../store.jsx";
 import { absenceOn, ACTIVE, breakEnd, breaksOn, closureOn, endOf, apptMinutes, hoursOn, shiftOn, stylistsAt } from "../lib/rules.js";
 import { addDays, fmtDate, fmtDateLong, stamp, toHHMM, toMin } from "../lib/time.js";
-import { Avatar, Button, Empty, SourceTag, StatePill, STATE_LABEL } from "../components/ui.jsx";
+import { Avatar, Button, DemoTag, Empty, SourceTag, StatePill, STATE_LABEL } from "../components/ui.jsx";
 
 const PX = 1.3; // pixels per minute
 
@@ -141,7 +141,7 @@ export default function DayView() {
                             style={{ top: top + 2, height: h, display: "block" }}
                           >
                             <div className="flex items-center gap-2">
-                              <span className="truncate text-sm font-medium text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span>
+                              <span className="truncate text-sm font-medium text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span><DemoTag show={c.demo} />
                               <span className="ml-auto text-xs text-ink/60">{t(x.start)}–{t(endOf(db, x))}</span>
                             </div>
                             {h >= 46 && (
@@ -203,8 +203,8 @@ export default function DayView() {
                       <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel p-3 text-left">
                         <div className="w-16 text-xs font-medium">{t(x.start)}<div className="font-normal text-muted">{t(endOf(db, x))}</div></div>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-medium">{c.name}</div>
-                          <div className="flex items-center gap-2 text-xs text-muted">{svc.name} <SourceTag source={x.source} /></div>
+                          <div className="flex min-w-0 items-center gap-2"><span className="truncate text-sm font-medium">{c.name}</span><DemoTag show={c.demo} /></div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">{svc.name} <SourceTag source={x.source} /></div>
                         </div>
                         <StatePill state={x.state} />
                       </button>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, Armchair, FlaskConical, MoreHorizontal,
-  PanelLeftClose, PanelLeftOpen, MessageCircle,
+  PanelLeftClose, PanelLeftOpen, MessageCircle, Smartphone,
 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { needsAction } from "../lib/rules.js";
@@ -12,7 +12,7 @@ import Select from "./Select.jsx";
 import NotificationBell from "./NotificationBell.jsx";
 import { useChatsWaiting } from "./useChatsWaiting.js";
 
-// The old WhatsApp simulator is not in the menu (decision SCH-1); real chats are on "WhatsApp chats" (pages/Chats.jsx).
+// Real chats are on "WhatsApp chats" (pages/Chats.jsx); "WhatsApp demo" (pages/WhatsApp.jsx) runs the real bot with fake customers.
 export const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "manager"] },
   { to: "/day", label: "Day view", icon: CalendarDays, roles: ["owner", "manager", "receptionist"] },
@@ -21,6 +21,7 @@ export const NAV = [
   // 017: the owner switches it per person; until the server says otherwise, everyone with the role has it
   { to: "/chats", label: "WhatsApp chats", icon: MessageCircle, roles: ["owner", "manager", "receptionist"], badge: "chats",
     allowed: (u) => u.role === "owner" || u.chatAccess !== false },
+  { to: "/whatsapp-demo", label: "WhatsApp demo", icon: Smartphone, roles: ["owner", "manager"] },
   { to: "/stylists", label: "Stylists", icon: Scissors, roles: ["owner", "manager", "receptionist"] },
   { to: "/customers", label: "Customers", icon: Users, roles: ["owner", "manager", "receptionist"] },
   { to: "/hours", label: "Hours & closures", icon: Clock3, roles: ["owner", "manager"] },

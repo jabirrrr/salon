@@ -1,6 +1,7 @@
 // Sends one WhatsApp text through Meta's Graph API. In tests (NODE_ENV=test) a fake records the messages: no network.
 // The access token is read here only to build the request header; it is never logged or returned.
 import { config } from "../config.js";
+import { isDemoNumber } from "./whatsapp-demo-numbers.js";
 
 const sentInTests = [];
 /** Tests only: what the fake sender "sent". */
@@ -78,6 +79,7 @@ async function post(phoneNumberId, provider, payload) {
 /** @returns {Promise<{ id: string|null }>} Meta's message id when known. Throws Error("send failed <status>") — no body, no token. */
 export async function sendText(phoneNumberId, toE164, body, provider) {
   const to = String(toE164).replace(/\D/g, "");
+  if (isDemoNumber(to)) return { id: null };   // WhatsApp demo: its fake numbers never leave the server
   if (config.isTest) {
     if (failNext) { failNext = false; throw new Error("send failed (fake)"); }
     sentInTests.push({ phoneNumberId, to: `+${to}`, body, provider: provider ?? config.whatsapp.provider, interactive: toInteractive(body) });

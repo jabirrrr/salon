@@ -3,7 +3,7 @@ import { ArrowLeft, Bot, Hand, MessageCircle, Send, Undo2 } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import { request, useStore } from "../store.jsx";
 import { fmtPhone } from "../lib/time.js";
-import { Avatar, Button, Empty, ErrorNote } from "../components/ui.jsx";
+import { Avatar, Button, DemoTag, Empty, ErrorNote } from "../components/ui.jsx";
 
 // WhatsApp takeover (developer decision 2026-12-01, migration 015). Owner, branch managers and receptionists read the
 // salon's WhatsApp chats, take over from the bot, reply, and hand back. The server decides who may open which chat,
@@ -90,6 +90,7 @@ export default function Chats() {
                         {c.status === "person" ? (c.handledByMe ? "You're replying" : `${c.handledBy} replying`) : STATUS[c.status]?.label}
                       </span>
                       {branchName(c.branch) && <span className="rounded-full bg-panel px-2 py-0.5 text-muted">{branchName(c.branch)}</span>}
+                      <DemoTag show={c.demo} />
                     </span>
                   </span>
                 </button>
@@ -170,7 +171,7 @@ function Conversation({ id, onBack, onChanged, branchName, when, notify }) {
         <Button variant="ghost" size="sm" icon={ArrowLeft} className="md:hidden" onClick={onBack} aria-label="All chats" />
         <Avatar name={avatarOf(c)} size="sm" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">{nameOf(c)}</div>
+          <div className="flex items-center gap-2 truncate text-sm font-medium">{nameOf(c)}<DemoTag show={c.demo} /></div>
           <div className="truncate text-xs text-muted">
             {[c.customer ? fmtPhone(c.phone) : null, branchName(c.branch)].filter(Boolean).map((x) => `${x} · `).join("")}{c.status === "person" ? (mine ? "You're replying" : `${c.handledBy} is replying`) : c.status === "waiting" ? "Asked for a person" : "The bot is answering"}
           </div>

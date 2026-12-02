@@ -1,195 +1,273 @@
-import { useEffect, useRef, useState } from "react";
-import { Send, ShieldAlert, Phone, RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Bot, CalendarCheck, ChevronDown, Eye, List, MapPin, MessageCircle, RotateCcw, Send, ShieldCheck, Trash2 } from "lucide-react";
 import Shell from "../components/Shell.jsx";
-import { useStore } from "../store.jsx";
-import { suggestSlots } from "../lib/rules.js";
-import { fmtDate, fmtPhone, stamp } from "../lib/time.js";
-import { Avatar } from "../components/ui.jsx";
+import { request, useStore } from "../store.jsx";
+import { fmtDate } from "../lib/time.js";
+import { Avatar, Button, ErrorNote } from "../components/ui.jsx";
 
-const NEW_NUMBER = "+919000000009";
+// WhatsApp demo (developer decision 2026-12-02). A pretend phone answered by the REAL bot on the server: same steps,
+// branch finder and booking rules as WhatsApp. Nothing is sent to WhatsApp or any phone (three reserved fake numbers).
+// Bookings it makes are real but tagged "Demo"; "Clear demo data" removes only demo records. Owner and branch managers.
+// Staff replies from "WhatsApp chats" show up here (the page asks again every 4 seconds).
+const POLL_MS = 4000;
+const CUSTOMERS = [1, 2, 3];
+const STATUS = {
+  bot: "The bot is answering",
+  person: (who) => `${who ?? "Staff"} took over: the bot is quiet`,
+  waiting: "Asked for a person: waiting for staff",
+};
 
-// WhatsApp simulator (PRD §14, §22, D10). A phone-shaped chat on this page only: nothing is sent to
-// WhatsApp or any phone. Owner and branch managers (audit round 3, C1 — developer's choice); the salon
-// number always comes from the signed-in user's own salon, never from the page.
-export default function WhatsApp() {
-  const { db, user, org, api, log, nowStamp, t } = useStore();
-  const [sender, setSender] = useState("+919000000003");
-  const [flows, setFlows] = useState({}); // per sender: { step, data, options }
+function useClock() {
+  const { t } = useStore();
+  return (iso) => t(new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }));
+}
+
+export default function WhatsAppDemo() {
+  const { db, user, org, api } = useStore();
+  const clock = useClock();
+  const [n, setN] = useState(1);
+  const [st, setSt] = useState(null);
+  const [error, setError] = useState(null);
   const [text, setText] = useState("");
-  const endRef = useRef(null);
-  const flow = flows[sender] ?? { step: "start", options: [{ label: "Hi", value: "hi" }] };
-  // Only this salon's simulated messages (audit U3)
-  const orgLog = log.filter((m) => m.org === org.id);
-  const thread = orgLog.filter((m) => m.sender === sender);
-  const cust = () => db.customers.find((c) => c.org === org.id && c.phone === sender);
+  const [busy, setBusy] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const boxRef = useRef(null);
+  const bookingsSeen = useRef(null);
 
+  const apply = useCallback((r) => {
+    if (!r.ok) { setError(r); return false; }
+    setError(null); setSt(r.data);
+    // a new or changed booking: refresh the screens (day view, customers) so it shows there too
+    const sig = r.data.bookings.map((b) => b.id + b.state).join();
+    if (bookingsSeen.current !== null && bookingsSeen.current !== sig) api.reload();
+    bookingsSeen.current = sig;
+    return true;
+  }, [api]);
+
+  const load = useCallback(async () => apply(await request("GET", `/whatsapp-demo/${n}`)), [n, apply]);
   useEffect(() => {
-    const box = endRef.current?.parentElement;
-    if (box) box.scrollTop = box.scrollHeight;
-  }, [thread.length, flow]);
+    setSt(null); bookingsSeen.current = null; setListOpen(false);
+    load();
+    const id = setInterval(() => { if (document.visibilityState === "visible") load(); }, POLL_MS);
+    return () => clearInterval(id);
+  }, [load]);
+  useEffect(() => { if (boxRef.current) boxRef.current.scrollTop = boxRef.current.scrollHeight; }, [st?.messages.length]);
 
-  const say = (t) => api.logMessage({ sender, dir: "out", text: t });
-  const setFlow = (f) => setFlows((all) => ({ ...all, [sender]: f }));
-  const menu = () => setFlow({ step: "menu", options: [{ label: "Book an appointment", value: "book" }, { label: "My bookings", value: "mine" }, { label: "Change or cancel", value: "change" }] });
-
-  const offerSlots = (data, intro) => {
-    // PRD §9.5 rules 1–3 (audit U4): back-to-back, max 2 per stylist and 5 in total, preferred branch
-    // first unless it is full (no free start within 2 hours), next day if nothing is free today.
-    const slots = suggestSlots(db, { org: org.id, preferred: data.branch === "any" ? null : data.branch,
-      service: data.service, customer: data.customer, door: "whatsapp" });
-    if (!slots.length) {
-      say("Sorry, I couldn't find a free time in the next 14 days. Reply MENU to start again.");
-      return setFlow({ step: "menu", options: [{ label: "Menu", value: "hi" }] });
-    }
-    const area = db.branches.find((b) => b.id === data.branch)?.area;
-    const prefFirst = data.branch === "any" || slots[0].branch === data.branch;
-    say(!prefFirst && area ? `${area} has no free time in the next 2 hours. Here are the nearest free times:` : intro);
-    setFlow({
-      step: "slot", data,
-      options: slots.map((x) => ({ label: `${fmtDate(x.date)} ${t(x.start)} · ${db.branches.find((b) => b.id === x.branch).name} · ${x.stylist}`, value: x })),
-    });
+  const post = async (path, body) => {
+    if (busy) return false;
+    setBusy(true); setPinOpen(false); setListOpen(false);
+    const r = await request("POST", path, body ?? {});
+    setBusy(false);
+    return r;
   };
-
-  const handle = (input, label) => {
-    api.logMessage({ sender, dir: "in", text: label ?? input });
-    const c = cust();
-    const lower = typeof input === "string" ? input.trim().toLowerCase() : "";
-    if (lower === "hi" || lower === "menu" || lower === "hello") {
-      say(`Hello${c ? ` ${c.name}` : ""}! Welcome to ${org.name.replace(/\.$/, "")}. What would you like to do?`);
-      return menu();
-    }
-    switch (flow.step) {
-      case "menu":
-        if (input === "book") {
-          if (!c) { say("Welcome! What's your name? (We only keep your name and this number.)"); return setFlow({ step: "name", options: [] }); }
-          return askService(c.id);
-        }
-        if (input === "change") {
-          // PRD OQ-9 default (W-31): customers do not cancel or move in the chat (audit U2)
-          const upcoming = c ? db.appointments.filter((x) => x.customer === c.id && x.state === "booked" && stamp(x.date, x.start) >= nowStamp) : [];
-          // PRD W-31: "please call {branch} on {branch_phone}" (fake numbers, decision C-PHONE)
-          const branchesOf = [...new Set(upcoming.map((x) => x.branch))].map((id) => db.branches.find((b) => b.id === id));
-          const who = branchesOf.length
-            ? branchesOf.map((b) => `${b.name} on ${fmtPhone(b.phone)}`).join(" or ")
-            : db.branches.filter((b) => b.org === org.id).map((b) => `${b.name} on ${fmtPhone(b.phone)}`).join(", ");
-          say(`To change or cancel, please call ${who}. The team will sort it out for you.`);
-          return setFlow({ step: "menu", options: [{ label: "Book something else", value: "book" }, { label: "Menu", value: "hi" }] });
-        }
-        if (input === "mine") {
-          const upcoming = c ? db.appointments.filter((x) => x.customer === c.id && x.state === "booked" && stamp(x.date, x.start) >= nowStamp) : [];
-          if (!upcoming.length) { say("You have no upcoming bookings."); return menu(); }
-          say(upcoming.map((x) => `• ${fmtDate(x.date)} ${t(x.start)}, ${db.services.find((s) => s.id === x.service).name} at ${db.branches.find((b) => b.id === x.branch).name}`).join("\n"));
-          return menu();
-        }
-        break;
-      case "name": {
-        const r = api.addCustomer({ name: input, phone: sender, via: "WhatsApp" });
-        if (!r.ok) { say("Sorry, please type just your name."); return; }
-        say(`Thanks, ${r.customer.name}!`);
-        return askService(r.customer.id);
-      }
-      case "service":
-        say("Which area suits you?");
-        return setFlow({
-          step: "area", data: { ...flow.data, service: input },
-          options: [...db.branches.filter((b) => b.org === org.id).map((b) => ({ label: b.area, value: b.id })), { label: "Any area", value: "any" }],
-        });
-      case "area":
-        return offerSlots({ ...flow.data, branch: input }, "Here are the next free times:");
-      case "slot": {
-        const r = api.book({ ...input, customer: flow.data.customer, door: "whatsapp" }, null);
-        if (r.ok) {
-          const b = db.branches.find((x) => x.id === input.branch);
-          say(`Booked ✅ ${db.services.find((s) => s.id === input.service).name}, ${fmtDate(input.date)} at ${t(input.start)}, ${b.name} (${b.address}). Reply MENU for more.`);
-          return setFlow({ step: "menu", options: [{ label: "Menu", value: "hi" }] });
-        }
-        return offerSlots(flow.data, `Sorry, ${t(input.start)} was just taken. Here are other free times:`);
-      }
-      default:
-        break;
-    }
-    say("Sorry, I didn't understand. Reply MENU to see the options.");
-  };
-
-  const askService = (customerId) => {
-    say("Which service?");
-    setFlow({
-      step: "service", data: { customer: customerId },
-      options: db.services.filter((s) => s.org === org.id && s.whatsapp && s.active).map((s) => ({ label: `${s.name} (${s.minutes} min)`, value: s.id })),
-    });
-  };
-
-  const sendText = (e) => {
+  const send = async (body) => { const r = await post(`/whatsapp-demo/${n}/send`, body); return r && apply(r); };
+  const sendText = async (e) => {
     e.preventDefault();
-    if (!text.trim()) return;
-    handle(text.trim());
-    setText("");
+    const msg = text.trim();
+    if (msg && await send({ text: msg })) setText("");
+  };
+  const restart = async () => { const r = await post(`/whatsapp-demo/${n}/restart`); if (r && apply(r)) api.notify("Chat started again. Bookings stay until you clear the demo data."); };
+  const clear = async () => {
+    const r = await post("/whatsapp-demo-clear");
+    setConfirmClear(false);
+    if (!r) return;
+    if (!r.ok) { setError(r); return; }
+    const x = r.data.removed;
+    api.notify(`Demo data cleared: ${x.customers} customer${x.customers === 1 ? "" : "s"}, ${x.bookings} booking${x.bookings === 1 ? "" : "s"}, ${x.chats} chat${x.chats === 1 ? "" : "s"}`);
+    bookingsSeen.current = null;
+    await load(); api.reload();
   };
 
-  const people = [...db.customers.filter((c) => c.org === org.id).map((c) => ({ phone: c.phone, name: c.name })), ...(db.customers.some((c) => c.org === org.id && c.phone === NEW_NUMBER) ? [] : [{ phone: NEW_NUMBER, name: "New number" }])];
+  const spots = db.branches.filter((b) => b.lat != null && b.lng != null);
+  const msgs = st?.messages ?? [];
+  const lastChoices = msgs.find((m) => m.active)?.choices ?? null;
+  const who = (k) => st?.customer.n === k ? (st.customer.name ?? `Demo customer ${k}`) : `Demo customer ${k}`;
+  const chat = st?.chat;
+  const branchOfChat = chat?.branch;
+  const canSeeChats = user.role === "owner" || user.chatAccess !== false;
 
   return (
-    <Shell title="WhatsApp simulator" subtitle="Simulated — nothing is sent to WhatsApp or any phone" showBranch={false}>
-      <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
-        {/* Phone */}
-        <div className="mx-auto w-full max-w-[375px]">
-          <div className="mb-3 flex flex-wrap gap-2">
-            {people.map((p) => (
-              <button key={p.phone} onClick={() => setSender(p.phone)} className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs ${sender === p.phone ? "bg-accent text-white" : "bg-white"}`}>
-                <Avatar name={p.name} size="xs" /> {p.name}
+    <Shell title="WhatsApp demo" subtitle="A pretend customer chats with the real bot. Nothing is sent to WhatsApp or any phone." showBranch={false}>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        {/* The pretend phone */}
+        <div className="mx-auto w-full max-w-[380px]">
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Pretend customer">
+            {CUSTOMERS.map((k) => (
+              <button key={k} onClick={() => setN(k)} aria-pressed={n === k}
+                className={`focus-ring flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs touch-hit ${n === k ? "bg-accent text-white" : "bg-surface ring-1 ring-line"}`}>
+                <Avatar name={`Demo ${k}`} size="xs" /> {n === k ? who(k) : `Demo customer ${k}`}
               </button>
             ))}
           </div>
-          <div className="overflow-hidden rounded-[2.2rem] border-[6px] border-ink bg-[#efe7dd] shadow-xl">
+
+          <div className="overflow-hidden rounded-[2rem] border-[6px] border-ink bg-[#efe7dd] shadow-xl">
             <div className="flex items-center gap-3 bg-success-solid px-4 py-3 text-white">
-              <Avatar name={org.name} size="sm" />
-              <div className="flex-1">
-                <div className="text-sm font-semibold">{org.name}</div>
-                <div className="text-[11px] opacity-80">{fmtPhone(org.whatsapp)} · sending as {fmtPhone(sender)}</div>
+              <Avatar name={org?.name ?? "Salon"} size="sm" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold">{org?.name ?? "Salon"}</div>
+                <div className="truncate text-[11px] opacity-80">Demo · {chat ? (chat.status === "person" ? `${chat.handledBy ?? "Staff"} is replying` : "bot") : "say Hi to start"}</div>
               </div>
-              <button onClick={() => setFlows((f) => ({ ...f, [sender]: undefined }))} title="Restart this chat" className="opacity-80 hover:opacity-100"><RotateCcw size={16} /></button>
+              <button onClick={restart} disabled={busy} title="Start this chat again" aria-label="Start this chat again" className="focus-ring rounded-full p-1.5 opacity-80 hover:opacity-100 touch-hit">
+                <RotateCcw size={16} />
+              </button>
             </div>
-            <div className="scroll-thin h-[430px] space-y-2 overflow-y-auto p-3">
-              {!thread.length && <div className="mx-auto mt-24 max-w-[220px] rounded-xl bg-white/70 p-3 text-center text-xs text-muted">Tap “Hi” to start a conversation as {people.find((p) => p.phone === sender)?.name}.</div>}
-              {thread.map((m, i) => (
-                <div key={i} className={`flex ${m.dir === "in" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[80%] whitespace-pre-line rounded-2xl px-3 py-2 text-sm shadow-sm ${m.dir === "in" ? "rounded-br-sm bg-[#d9fdd3]" : "rounded-bl-sm bg-white"}`}>{m.text}</div>
+
+            <ol ref={boxRef} className="scroll-thin h-[440px] space-y-2 overflow-y-auto p-3" aria-label="Demo chat" aria-live="polite">
+              {st && !msgs.length && (
+                <li className="mx-auto mt-24 max-w-[240px] rounded-xl bg-white/80 p-3 text-center text-xs text-muted">
+                  Type <b>Hi</b> as {who(n)} to start, just like a customer on WhatsApp.
+                  <div className="mt-2"><Button size="xs" onClick={() => send({ text: "Hi" })} disabled={busy}>Say Hi</Button></div>
+                </li>
+              )}
+              {!st && !error && <li className="mt-24 text-center text-xs text-muted">Loading…</li>}
+              {msgs.map((m) => {
+                const out = m.from === "customer";
+                const body = m.choices ? m.choices.body : m.text;
+                return (
+                  <li key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
+                    <div className={`max-w-[82%] rounded-2xl px-3 py-2 text-sm shadow-sm ${out ? "rounded-br-sm bg-[#d9fdd3]" : "rounded-bl-sm bg-white"}`}>
+                      {m.from === "staff" && <div className="mb-0.5 text-xs font-medium text-accent">{m.by} (staff)</div>}
+                      <span className="whitespace-pre-line break-words">{body}</span>
+                      <div className="mt-0.5 text-right text-[10px] text-muted">{clock(m.at)}</div>
+                      {m.choices?.kind === "buttons" && (
+                        <div className="-mx-3 -mb-2 mt-1.5 divide-y divide-line border-t border-line">
+                          {m.choices.options.map((o) => (
+                            <button key={o.id} disabled={busy || !m.active} onClick={() => send({ tap: { id: o.id, label: o.label } })}
+                              className="focus-ring block w-full py-2 text-center text-sm font-medium text-[#027eb5] hover:bg-panel disabled:opacity-50 disabled:hover:bg-transparent">{o.label}</button>
+                          ))}
+                        </div>
+                      )}
+                      {m.choices?.kind === "list" && (
+                        <button disabled={busy || !m.active} onClick={() => setListOpen(true)}
+                          className="focus-ring -mx-3 -mb-2 mt-1.5 flex w-[calc(100%+1.5rem)] items-center justify-center gap-1.5 border-t border-line py-2 text-sm font-medium text-[#027eb5] hover:bg-panel disabled:opacity-50 disabled:hover:bg-transparent">
+                          <List size={15} aria-hidden="true" /> Choose
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+
+            {/* WhatsApp's list sheet */}
+            {listOpen && lastChoices?.kind === "list" && (
+              <div className="border-t border-line bg-white" role="dialog" aria-label="Choose an option">
+                <div className="flex items-center justify-between px-4 py-2 text-xs font-medium text-muted">
+                  Options <button onClick={() => setListOpen(false)} className="focus-ring rounded p-1" aria-label="Close the list"><ChevronDown size={16} /></button>
                 </div>
-              ))}
-              <div className="flex flex-wrap justify-end gap-1.5 pt-1">
-                {flow.options?.map((o) => (
-                  <button key={o.label} onClick={() => handle(o.value, o.label)} className="rounded-full border border-success/30 bg-white px-3 py-1.5 text-xs font-medium text-success hover:bg-success-soft">{o.label}</button>
-                ))}
+                <ul className="scroll-thin max-h-56 divide-y divide-line overflow-y-auto">
+                  {lastChoices.options.map((o) => (
+                    <li key={o.id}>
+                      <button disabled={busy} onClick={() => send({ tap: { id: o.id, label: o.label } })} className="focus-ring block w-full px-4 py-2.5 text-left hover:bg-panel">
+                        <div className="text-sm">{o.label}</div>
+                        {o.detail && <div className="text-xs text-muted">{o.detail}</div>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <div ref={endRef} />
-            </div>
-            <form onSubmit={sendText} className="flex gap-2 bg-[#f6f1ea] p-2.5">
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder={flow.step === "name" ? "Type your name" : "Message"} className="flex-1 rounded-full bg-white px-4 py-2 text-sm outline-none" />
-              <button className="grid h-9 w-9 place-items-center rounded-full bg-success-solid text-white" aria-label="Send"><Send size={15} /></button>
+            )}
+
+            {/* Location pin: pretend the customer stands near a branch, or far away */}
+            {pinOpen && (
+              <div className="border-t border-line bg-white p-2" role="menu" aria-label="Send a location">
+                <div className="px-2 pb-1 text-xs text-muted">Send a location as if the customer is standing…</div>
+                {spots.map((b) => (
+                  <button key={b.id} role="menuitem" disabled={busy} onClick={() => send({ location: { lat: b.lat + 0.004, lng: b.lng + 0.003 } })}
+                    className="focus-ring block w-full rounded-lg px-2 py-2 text-left text-sm hover:bg-panel">near {b.name}</button>
+                ))}
+                <button role="menuitem" disabled={busy} onClick={() => send({ location: { lat: 12.6, lng: 79.9 } })}
+                  className="focus-ring block w-full rounded-lg px-2 py-2 text-left text-sm hover:bg-panel">far from every branch (about 40 km away)</button>
+                {!spots.length && <div className="px-2 py-1 text-xs text-muted">No branch has a map point yet (Hours & closures → Map).</div>}
+              </div>
+            )}
+
+            <form onSubmit={sendText} className="flex items-center gap-2 bg-[#f6f1ea] p-2.5">
+              <button type="button" onClick={() => setPinOpen((x) => !x)} aria-expanded={pinOpen} aria-label="Send a location" title="Send a location"
+                className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-white touch-hit"><MapPin size={18} /></button>
+              <label className="sr-only" htmlFor="demo-text">Message as {who(n)}</label>
+              <input id="demo-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Message" autoComplete="off"
+                className="min-w-0 flex-1 rounded-full bg-white px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-success" />
+              <button disabled={busy || !text.trim()} className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-full bg-success-solid text-white disabled:opacity-50" aria-label="Send">
+                <Send size={15} />
+              </button>
             </form>
           </div>
+          <div className="mt-2"><ErrorNote result={error} /></div>
         </div>
 
-        {/* Message log */}
-        <div className="space-y-4">
-          <div className="flex items-start gap-3 rounded-[1.25rem] bg-warning-soft p-4 text-sm text-warning">
-            <ShieldAlert size={18} className="mt-0.5 shrink-0" />
-            <div>Simulation only. Real WhatsApp needs Razeen's approval, a provider agreement and a privacy notice (PRD §13). Bookings made here use the same rules as the front desk and show “WhatsApp bot” as creator.</div>
-          </div>
-          <div className="card card-pad">
-            <h2 className="mb-3 flex items-center gap-2 font-semibold"><Phone size={16} /> Message log <span className="text-xs font-normal text-muted">({orgLog.length}, this salon only, stored on this page only)</span></h2>
-            <div className="scroll-thin max-h-[420px] space-y-1.5 overflow-y-auto">
-              {[...orgLog].reverse().map((m, i) => (
-                <div key={i} className="grid grid-cols-[110px_60px_1fr] gap-2 rounded-xl bg-panel px-3 py-2 text-xs">
-                  <span className="text-muted">{fmtPhone(m.sender)}</span>
-                  <span className={m.dir === "in" ? "text-accent" : "text-success"}>{m.dir === "in" ? "received" : "reply"}</span>
-                  <span className="truncate">{m.text}</span>
-                </div>
+        {/* What happened in the salon */}
+        <div className="min-w-0 space-y-4">
+          <section className="card card-pad">
+            <h2 className="mb-3 flex items-center gap-2 font-medium"><Eye size={16} aria-hidden="true" /> What happened in the salon</h2>
+            <dl className="space-y-3 text-sm">
+              <div>
+                <dt className="text-xs text-muted">The chat</dt>
+                <dd className="mt-0.5 flex items-center gap-1.5">
+                  {chat ? <><Bot size={14} aria-hidden="true" className="text-muted" /> {chat.status === "person" ? STATUS.person(chat.handledBy) : STATUS[chat.status]}</> : "No chat yet"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Who sees it in WhatsApp chats</dt>
+                <dd className="mt-0.5">
+                  {!chat ? "—" : branchOfChat
+                    ? <><b className="font-medium">{branchOfChat}</b> staff and the owner. Other branches don't see it.</>
+                    : "Every branch, until the customer picks one."}
+                  {chat && canSeeChats && <> <Link to="/chats" className="text-accent underline-offset-2 hover:underline">Open WhatsApp chats</Link></>}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Customer</dt>
+                <dd className="mt-0.5">{st?.customer.name ? <>{st.customer.name} <span className="text-muted">(new customer saved, tagged Demo)</span></> : "Not saved yet (the bot asks for a name first)"}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="card card-pad">
+            <h2 className="mb-3 flex items-center gap-2 font-medium"><CalendarCheck size={16} aria-hidden="true" /> Bookings from this chat</h2>
+            {!st?.bookings.length && <p className="text-sm text-muted">None yet. Book through the chat and it appears here and in the Day view, tagged Demo.</p>}
+            <ul className="space-y-2">
+              {(st?.bookings ?? []).map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-panel px-3 py-2 text-sm">
+                  <span className="font-medium">{fmtDate(b.date)} · {b.start}</span>
+                  <span className="text-muted">{b.service} with {b.stylist} at {b.branch}</span>
+                  <span className="ml-auto text-xs capitalize text-muted">{b.state.replace("_", "-")}</span>
+                  <Link to="/day" state={{ date: b.date }} className="text-xs text-accent underline-offset-2 hover:underline">Day view</Link>
+                </li>
               ))}
-              {!orgLog.length && <div className="text-sm text-muted">No messages yet.</div>}
+            </ul>
+          </section>
+
+          <section className="card card-pad text-sm">
+            <h2 className="mb-2 flex items-center gap-2 font-medium"><MessageCircle size={16} aria-hidden="true" /> Try the whole story</h2>
+            <ol className="list-decimal space-y-1 pl-5 text-muted">
+              <li>Say Hi, give a name, and pick a branch: tap it, send a location, or type an area.</li>
+              <li>Book a service and time. It appears in that branch's Day view, tagged Demo.</li>
+              <li>In WhatsApp chats, sign in as that branch's staff, tap <b>Take over</b> and reply. The reply shows on this phone.</li>
+              <li>Type “talk to a person” to see a chat marked <b>Needs a person</b>.</li>
+            </ol>
+          </section>
+
+          <section className="flex flex-wrap items-start gap-3 rounded-2xl bg-success-soft p-4 text-sm text-success">
+            <ShieldCheck size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              Demo customers use fake numbers that never leave the server. Their bookings and chats are tagged <b>Demo</b>.
+              {!confirmClear
+                ? <div className="mt-2"><Button size="sm" variant="outline" icon={Trash2} disabled={busy} onClick={() => setConfirmClear(true)}>Clear demo data</Button></div>
+                : (
+                  <div className="mt-2 rounded-xl bg-surface p-3 text-ink">
+                    Delete every demo customer with their bookings and chats? Real customers and bookings are not touched.
+                    <div className="mt-2 flex gap-2">
+                      <Button size="sm" variant="danger" icon={Trash2} disabled={busy} onClick={clear}>Delete demo data</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setConfirmClear(false)}>Cancel</Button>
+                    </div>
+                  </div>
+                )}
             </div>
-          </div>
-          <p className="text-xs text-muted">Signed in as {user.id}. The salon number is taken from your own salon, never from the page.</p>
+          </section>
         </div>
       </div>
     </Shell>

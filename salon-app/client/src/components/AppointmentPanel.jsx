@@ -3,7 +3,7 @@ import { X, Star, Clock3, MapPin, Scissors, History, CalendarClock, Ban, UserX, 
 import { useStore } from "../store.jsx";
 import { apptMinutes, endOf, isLate, hoursOn, stylistsAt, ERRORS, checkBooking, canTransition } from "../lib/rules.js";
 import { fmtDate, fmtDateLong, fmtIso, fmtPhone, rupees, stamp, toHHMM, toMin } from "../lib/time.js";
-import { Avatar, Button, ErrorNote, Field, inputCls, SourceTag, StatePill } from "./ui.jsx";
+import { Avatar, Button, DemoTag, ErrorNote, Field, inputCls, SourceTag, StatePill } from "./ui.jsx";
 import Select from "./Select.jsx";
 
 // W8 Appointment detail + cancel, and W9 Reschedule (same branch only, reason required).
@@ -116,7 +116,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
         <div className="flex items-start gap-4">
           <Avatar name={c.name} size="lg" />
           <div className="min-w-0 flex-1">
-            <div className="text-xl font-medium">{c.name}</div>
+            <div className="flex items-center gap-2 text-xl font-medium">{c.name}<DemoTag show={c.demo} /></div>
             <div className="text-sm text-muted">{fmtPhone(c.phone)}</div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <StatePill state={appt.state} />

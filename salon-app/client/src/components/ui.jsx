@@ -36,6 +36,12 @@ export function StatePill({ state, badge, children }) {
   );
 }
 
+/** Made on the WhatsApp demo page (fake demo customers): never a real customer. */
+export function DemoTag({ show = true }) {
+  if (!show) return null;
+  return <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-warning-soft px-2 text-xs font-medium text-warning" title="Made on the WhatsApp demo page">Demo</span>;
+}
+
 export function SourceTag({ source }) {
   return (
     <span className={`inline-flex h-5 items-center rounded-full px-2 text-xs font-medium ${source === "whatsapp" ? "bg-success-soft text-success" : "bg-neutral-soft text-neutral"}`}>
