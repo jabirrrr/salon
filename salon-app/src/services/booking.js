@@ -103,7 +103,7 @@ async function addEvent(c, ctx, apptId, from, to, note = null) {
     [ctx.orgId, apptId, from, to, ctx.membershipId, note, now()]);
 }
 
-const DESK = ["owner", "branch_manager", "receptionist"];
+const DESK = ["owner", "general_manager", "branch_manager", "receptionist"];
 async function deskOnly(ctx, req) { if (!DESK.includes(ctx.role)) { await logDenied(ctx, req, 403); throw forbidden(); } }
 
 /** Create a front-desk booking (one transaction). */

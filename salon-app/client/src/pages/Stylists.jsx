@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { branchColor } from "../lib/branchColors.js";
 import { CalendarPlus, Search } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import MiniTable from "../components/MiniTable.jsx";
@@ -9,7 +10,7 @@ import { absenceOn, shiftOn, ACTIVE, breakEnd, breakMinutesOn, breaksOn, BREAK_L
 import { dayName, mondayOf, addDays, stamp } from "../lib/time.js";
 import { Avatar, Stat, Tabs, Empty } from "../components/ui.jsx";
 
-const DOT = { north: "bg-[#4f5bd5]", central: "bg-[#e07b39]", south: "bg-[#159a86]", east: "bg-[#b8901a]", west: "bg-[#c2417a]", xmain: "bg-neutral-solid" }; // lib/branchColors.js
+// branch dots: lib/branchColors.js (any branch id gets a stable colour)
 
 // Stylists board — the reference's card grid, one card per stylist the user may see.
 export default function Stylists() {
@@ -73,7 +74,7 @@ export default function Stylists() {
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                     {s.branches.filter((b) => mine.includes(b)).map((b) => (
                       <span key={b} className="flex items-center gap-2 text-xs">
-                        <span className={`h-2 w-2 rounded-full ${DOT[b]}`} /> {db.branches.find((x) => x.id === b)?.name ?? b}
+                        <span className="h-2 w-2 rounded-full" style={{ background: branchColor(b) }} /> {db.branches.find((x) => x.id === b)?.name ?? b}
                       </span>
                     ))}
                   </div>

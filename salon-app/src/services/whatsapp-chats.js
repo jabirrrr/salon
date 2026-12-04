@@ -106,7 +106,7 @@ async function handBackToBot(orgId, chatId, sender) {
 
 // ---------------- staff side ----------------
 
-const DESK = ["owner", "branch_manager", "receptionist"];
+const DESK = ["owner", "general_manager", "branch_manager", "receptionist"];
 // 017: and only people the owner allowed (the owner always)
 async function deskOnly(ctx, req) { if (!DESK.includes(ctx.role) || !ctx.chatAccess) { await logDenied(ctx, req, 403); throw forbidden(); } }
 

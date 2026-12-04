@@ -36,7 +36,7 @@ export default function ChangePassword() {
     if (!r.ok) return setError({ ...r, message: MESSAGE[r.code] ?? r.message });
     setCurrent(""); setNext(""); setAgain("");
     api.notify("Password saved. Welcome!");
-    nav(r.role === "stylist" ? "/me" : r.role === "owner" || r.role === "manager" ? "/dashboard" : "/day", { replace: true });
+    nav(r.role === "stylist" ? "/me" : ["owner", "gm", "manager"].includes(r.role) ? "/dashboard" : "/day", { replace: true });
   };
 
   const field = (label, value, set, auto, id) => (

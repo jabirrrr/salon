@@ -47,6 +47,8 @@ export const USERS = [
   { id: "ST3", org: "demo", role: "stylist", label: "Stylist", branches: ["south"], email: "st3@demo-salon.example", active: true },
   { id: "BM-East", name: "BM-Pallavaram", org: "demo", role: "manager", label: "Branch manager", branches: ["east"], email: "bm.east@demo-salon.example" },
   { id: "BM-West", name: "BM-Vandalur", org: "demo", role: "manager", label: "Branch manager", branches: ["west"], email: "bm.west@demo-salon.example" },
+  // 018: a General manager for three branches (Tambaram, Pallavaram, Vandalur): runs them like the owner, those only
+  { id: "GM-South", org: "demo", role: "gm", label: "General manager", branches: ["south", "east", "west"], email: "gm@demo-salon.example" },
   { id: "ST4", org: "demo", role: "stylist", label: "Stylist", branches: ["east"], email: "st4@demo-salon.example", active: true },
   { id: "ST5", org: "demo", role: "stylist", label: "Stylist", branches: ["west"], email: "st5@demo-salon.example", active: true },
   { id: "X-Owner", org: "other", role: "owner", label: "Owner", branches: "all", email: "owner@other-salon.example" },

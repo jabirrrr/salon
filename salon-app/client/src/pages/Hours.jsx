@@ -13,7 +13,7 @@ import { parsePoint, parseRange, pointText, mapsLink, RANGE } from "../lib/geo.j
 const GOOGLE_HOSTS = ["g.page", "maps.app.goo.gl", "goo.gl", "search.google.com", "www.google.com", "google.com", "maps.google.com", "g.co"];
 function ReviewLink({ branch }) {
   const { api, user } = useStore();
-  const isOwner = user.role === "owner" || user.role === "manager";   // BM-2: a manager edits their own branch (the only ones they see)
+  const isOwner = ["owner", "gm", "manager"].includes(user.role);   // BM-2: a manager edits their own branch (the only ones they see)
   const saved = branch.googleReviewUrl ?? "";
   const [value, setValue] = useState(saved);
   const [error, setError] = useState(null);
@@ -64,7 +64,7 @@ function ReviewLink({ branch }) {
 const AREA_RE = /^[\p{L}\p{N}][\p{L}\p{N} .'’-]*$/u;
 function BranchAreas({ branch }) {
   const { api, user } = useStore();
-  const isOwner = user.role === "owner" || user.role === "manager";   // BM-2: a manager edits their own branch (the only ones they see)
+  const isOwner = ["owner", "gm", "manager"].includes(user.role);   // BM-2: a manager edits their own branch (the only ones they see)
   const saved = branch.areas ?? [];
   const [list, setList] = useState(saved);
   const [draft, setDraft] = useState("");
@@ -127,7 +127,7 @@ function BranchAreas({ branch }) {
 // sends their location (or types an address) and is offered the branches within range, nearest first.
 function BranchMap({ branch }) {
   const { api, user } = useStore();
-  const canEdit = user.role === "owner" || user.role === "manager";   // a manager sees only their own branches
+  const canEdit = ["owner", "gm", "manager"].includes(user.role);   // a manager sees only their own branches
   const savedPoint = pointText(branch);
   const savedRange = String(branch.rangeKm ?? 5);
   const [point, setPoint] = useState(savedPoint);

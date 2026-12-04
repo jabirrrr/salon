@@ -18,7 +18,7 @@ import { remove as removePhoto } from "./photo-storage.js";
 import { DEMO_CUSTOMERS, DEMO_PHONES } from "./whatsapp-demo-numbers.js";
 export { DEMO_CUSTOMERS, DEMO_PHONES };
 
-const DEMO_ROLES = ["owner", "branch_manager"];
+const DEMO_ROLES = ["owner", "general_manager", "branch_manager"];
 async function demoOnly(ctx, req) { if (!DEMO_ROLES.includes(ctx.role)) { await logDenied(ctx, req, 403); throw forbidden(); } }
 
 function pick(n) {

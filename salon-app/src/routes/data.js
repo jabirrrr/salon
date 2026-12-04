@@ -8,21 +8,22 @@ import { config } from "../config.js";
 import { ApiError, fail, forbidden, notFound, fromDb, unauthenticated } from "../lib/errors.js";
 import { toLocal, hhmm, addDays } from "../lib/time.js";
 import { now, realNow } from "../services/clock.js";
-import { requireBranch, logDenied } from "../services/context.js";
+import { requireBranch, logDenied, isGM, isManagerRole, OWNER_OR_MANAGER } from "../services/context.js";
 import { createBooking, changeState, reschedule, parse, bookingSchema } from "../services/booking.js";
 import { searchSlots } from "../services/slots.js";
 import { requestFeedback } from "../services/whatsapp-feedback.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { listNotifications, markNotificationsSeen } from "../services/notifications.js";
 import { listChats, openChat, takeOver, handBack, staffReply } from "../services/whatsapp-chats.js";
+import { staffPerformance } from "../services/performance.js";
 import { demoState, demoSend, demoRestart, demoClear } from "../services/whatsapp-demo.js";
 import { isDemoNumber } from "../services/whatsapp-demo-numbers.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
 import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchAreas, setBranchMap, setChatAccess, changesFor } from "../services/admin.js";
 
 const r = Router();
-const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
-const LABEL = { owner: "Owner", branch_manager: "Branch manager", receptionist: "Receptionist", stylist: "Stylist" };
+const ROLE_UI = { owner: "owner", general_manager: "gm", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
+const LABEL = { owner: "Owner", general_manager: "General manager", branch_manager: "Branch manager", receptionist: "Receptionist", stylist: "Stylist" };
 const wrap = (fn) => async (req, res, next) => { try { if (!req.ctx) throw unauthenticated(); await fn(req, res); } catch (e) { next(fromDb(e) ?? e); } };
 
 r.get("/bootstrap", wrap(async (req, res) => {
@@ -68,7 +69,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const memberUser = Object.fromEntries(people.map((p) => [p.membership_id, p.display_name]));
   const staffBranches = Object.fromEntries(people.filter((p) => p.staff_id).map((p) => [p.staff_id, p.branch_ids]));
   const canSeeReason = (staffId) => (isStylist ? staffId === ctx.staffId
-    : ctx.role === "owner" || (ctx.role === "branch_manager" && (staffBranches[staffId] ?? []).some((b) => ctx.branchIds.has(b))));
+    : ctx.role === "owner" || (isManagerRole(ctx) && (staffBranches[staffId] ?? []).some((b) => ctx.branchIds.has(b))));
 
   const photos = await photosFor(ctx);   // PHO-1: metadata only; owner all, stylist own; BM and receptionist [] (2026-11-25)
   const breaks = await breaksFor(ctx);   // BRK-1: active only; stylist own, owner all, BM / R their branches
@@ -88,11 +89,13 @@ r.get("/bootstrap", wrap(async (req, res) => {
       .map((p) => ({
         id: p.staff_id ?? p.display_name, org: ctx.orgId, role: ROLE_UI[p.role], label: LABEL[p.role],
         // STF-1: the id for PUT /api/staff/:id. BM-2: a manager also gets it for stylists/receptionists at their branches.
-        editId: ctx.role === "owner" || (ctx.role === "branch_manager" && ["stylist", "receptionist"].includes(p.role)
+        // 018: a General manager also gets it for branch managers at their branches.
+        editId: ctx.role === "owner" || (isManagerRole(ctx)
+          && (isGM(ctx) ? ["stylist", "receptionist", "branch_manager"] : ["stylist", "receptionist"]).includes(p.role)
           && p.branch_ids.some((b) => ctx.branchIds.has(b))) ? p.staff_id ?? p.membership_id : undefined,
         branches: p.role === "owner" ? "all" : p.branch_ids, active: p.active, email: isStylist ? undefined : p.email,
         // 017: may use WhatsApp chats (owner always; managers and receptionists as the owner set; stylists never)
-        chatAccess: isStylist ? undefined : p.role === "owner" || (p.chat_access === true && ["branch_manager", "receptionist"].includes(p.role)),
+        chatAccess: isStylist ? undefined : ["owner", "general_manager"].includes(p.role) || (p.chat_access === true && ["branch_manager", "receptionist"].includes(p.role)),
       })),
     shifts: shifts.map((s) => ({ stylist: s.staff_id, branch: s.branch_id, day: s.weekday, start: hhmm(s.start_time), end: hhmm(s.end_time) })),
     staffServices: staffServices.map((r) => ({ stylist: r.staff_id, service: r.service_id })),   // SWAP-1: none for a stylist = every service
@@ -212,7 +215,7 @@ r.post("/notifications/seen", wrap(async (req, res) => res.json(await markNotifi
 r.post("/photos/:id/withdraw", wrap(async (req, res) => res.json(await withdrawPhoto(req.ctx, req, req.params.id))));
 
 // Customers (one per phone per salon, AC-09)
-const DESK = ["owner", "branch_manager", "receptionist"];
+const DESK = ["owner", "general_manager", "branch_manager", "receptionist"];
 const deskOnly = async (req) => { if (!DESK.includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); } };
 export function normalisePhone(raw) {
   const d = String(raw ?? "").replace(/\D/g, "");
@@ -277,7 +280,7 @@ r.put("/customers/:id/note", wrap(async (req, res) => {
 
 // Closures (owner; branch manager for own branch — R-1). Withdrawn, never deleted.
 r.post("/branches/:id/closures", wrap(async (req, res) => {
-  if (!["owner", "branch_manager"].includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  if (!OWNER_OR_MANAGER.includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
   await requireBranch(req.ctx, req, req.params.id);
   const b = parse(z.object({ name: z.string().trim().min(1).max(60), start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(), req.body);
   if (b.end_date < b.start_date) throw fail("VALIDATION_FAILED", { fields: ["end_date"] });
@@ -291,7 +294,7 @@ r.post("/branches/:id/closures", wrap(async (req, res) => {
   res.status(201).json({ id: rows[0].id, affected_bookings: affected });
 }));
 r.post("/closures/:id/withdraw", wrap(async (req, res) => {
-  if (!["owner", "branch_manager"].includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  if (!OWNER_OR_MANAGER.includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
   const cl = (await pool.query("SELECT * FROM branch_closures WHERE id=$1 AND org_id=$2", [req.params.id, req.ctx.orgId])).rows[0];
   if (!cl) { await logDenied(req.ctx, req, 404); throw notFound(); }
   await requireBranch(req.ctx, req, cl.branch_id);
@@ -301,14 +304,14 @@ r.post("/closures/:id/withdraw", wrap(async (req, res) => {
 
 // Absences (owner; BM if the stylist works at one of their branches — R-1, R-1a). Withdrawn, never deleted.
 r.post("/absences", wrap(async (req, res) => {
-  if (!["owner", "branch_manager"].includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  if (!OWNER_OR_MANAGER.includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
   const b = parse(z.object({ stylist_id: z.string(), start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().min(1).max(80) }).strict(), req.body);
   if (b.end_date < b.start_date) throw fail("VALIDATION_FAILED", { fields: ["end_date"] });
   const s = (await pool.query(
     `SELECT s.id, array_agg(a.branch_id) AS branches FROM staff s JOIN branch_access a ON a.membership_id = s.membership_id
       WHERE s.id=$1 AND s.org_id=$2 GROUP BY s.id`, [b.stylist_id, req.ctx.orgId])).rows[0];
   if (!s) { await logDenied(req.ctx, req, 404); throw notFound(); }
-  if (req.ctx.role === "branch_manager" && !s.branches.some((x) => req.ctx.branchIds.has(x))) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  if (isManagerRole(req.ctx) && !s.branches.some((x) => req.ctx.branchIds.has(x))) { await logDenied(req.ctx, req, 403); throw forbidden(); }
   const dup = (await pool.query(`SELECT 1 FROM staff_absences WHERE org_id=$4 AND staff_id=$1 AND withdrawn_at IS NULL AND daterange(start_date, end_date, '[]') && daterange($2::date, $3::date, '[]')`,
     [s.id, b.start_date, b.end_date, req.ctx.orgId])).rows[0];
   if (dup) throw fail("VALIDATION_FAILED", { fields: ["start_date"], rule: "already recorded" });
@@ -323,12 +326,12 @@ r.post("/absences", wrap(async (req, res) => {
   res.status(201).json({ id: rows[0].id, affected_bookings: affected });
 }));
 r.post("/absences/:id/withdraw", wrap(async (req, res) => {
-  if (!["owner", "branch_manager"].includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  if (!OWNER_OR_MANAGER.includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
   const a = (await pool.query(
     `SELECT ab.id, array_agg(ba.branch_id) AS branches FROM staff_absences ab JOIN staff s ON s.id = ab.staff_id
        JOIN branch_access ba ON ba.membership_id = s.membership_id WHERE ab.id=$1 AND ab.org_id=$2 GROUP BY ab.id`, [req.params.id, req.ctx.orgId])).rows[0];
   if (!a) { await logDenied(req.ctx, req, 404); throw notFound(); }
-  if (req.ctx.role === "branch_manager" && !a.branches.some((x) => req.ctx.branchIds.has(x))) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  if (isManagerRole(req.ctx) && !a.branches.some((x) => req.ctx.branchIds.has(x))) { await logDenied(req.ctx, req, 403); throw forbidden(); }
   await pool.query("UPDATE staff_absences SET withdrawn_at = $3 WHERE id=$1 AND org_id=$2", [a.id, req.ctx.orgId, realNow()]);
   res.json({ ok: true });
 }));
@@ -344,10 +347,12 @@ r.put("/branches/:id/areas", wrap(async (req, res) => res.json(await setBranchAr
 r.put("/branches/:id/map", wrap(async (req, res) => res.json(await setBranchMap(req.ctx, req, req.params.id, req.body))));
 r.put("/branches/:id/services/:serviceId", wrap(async (req, res) => res.json(await setServiceOffered(req.ctx, req, req.params.id, req.params.serviceId, req.body))));
 r.get("/changes", wrap(async (req, res) => res.json(await changesFor(req.ctx, req, req.query))));
+// Staff performance (2026-12-04): owner, General manager, branch manager; only bookings at the caller's branches.
+r.get("/staff/performance", wrap(async (req, res) => res.json(await staffPerformance(req.ctx, req, req.query))));
 
 // Weekly summary from the database (PRD §14, §30.8). Owner: all; BM: own branches; others 403.
 r.get("/summary/weekly", wrap(async (req, res) => {
-  if (!["owner", "branch_manager"].includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
+  if (!OWNER_OR_MANAGER.includes(req.ctx.role)) { await logDenied(req.ctx, req, 403); throw forbidden(); }
   const week = parse(z.object({ week_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(), req.query).week_start;
   const { rows } = await pool.query(
     `SELECT b.id AS branch_id, b.name,

@@ -41,7 +41,7 @@ export default function SignIn() {
     setBusy(false);
     if (!r.ok) return setError(r);
     setPassword("");
-    nav(r.role === "stylist" ? "/me" : r.role === "owner" || r.role === "manager" ? "/dashboard" : "/day");
+    nav(r.role === "stylist" ? "/me" : ["owner", "gm", "manager"].includes(r.role) ? "/dashboard" : "/day");
   };
 
   return (

@@ -11,7 +11,7 @@ import { localToDate, addMinutes } from "../lib/time.js";
 // Test-only password for every demo account (fictional accounts on a local or demo database only).
 export const DEMO_PASSWORD = "demo-salon-2026";
 
-const ROLE = { owner: "owner", manager: "branch_manager", receptionist: "receptionist", stylist: "stylist" };
+const ROLE = { owner: "owner", gm: "general_manager", manager: "branch_manager", receptionist: "receptionist", stylist: "stylist" };
 const m = (userId) => `m-${userId}`;
 
 export async function seed({ quiet = false, rounds = 10 } = {}) {

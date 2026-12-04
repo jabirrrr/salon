@@ -10,6 +10,7 @@ import { Check, ChevronDown } from "lucide-react";
 const FIELD = "focus-ring flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm transition-colors hover:border-line-strong data-[open=true]:border-accent data-[open=true]:ring-2 data-[open=true]:ring-accent/20 md:h-10";
 const PILL = "focus-ring inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface pl-4 pr-3 text-sm font-medium transition-colors hover:bg-panel";
 const MAX_LIST = 264;
+const SEARCH_FROM = 9;   // more choices than this: a search box at the top of the list
 
 const norm = (o) => (typeof o === "object" ? o : { value: o, label: String(o) });
 
@@ -22,12 +23,16 @@ export default function Select({ value, onChange, options, placeholder = "Choose
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [pos, setPos] = useState(null);
+  const [find, setFind] = useState("");
+  const searchable = opts.length >= SEARCH_FROM;
+  const search = useRef(null);
+  const matches = (o) => !find || o.label.toLowerCase().includes(find.trim().toLowerCase());
 
   const selected = opts.findIndex((o) => o.value === value);
   const shown = selected >= 0 ? opts[selected].label : null;
   const firstEnabled = () => opts.findIndex((o) => !o.disabled);
   const step = (from, dir) => {
-    for (let i = from + dir; i >= 0 && i < opts.length; i += dir) if (!opts[i].disabled) return i;
+    for (let i = from + dir; i >= 0 && i < opts.length; i += dir) if (!opts[i].disabled && matches(opts[i])) return i;
     return from;
   };
 
@@ -35,6 +40,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
   const openList = () => {
     if (disabled) return;
     setActive(selected >= 0 && !opts[selected].disabled ? selected : firstEnabled());
+    setFind("");
     setOpen(true);
   };
   const pick = (i) => {
@@ -67,6 +73,15 @@ export default function Select({ value, onChange, options, placeholder = "Choose
     return () => { document.removeEventListener("mousedown", down); window.removeEventListener("resize", close); window.removeEventListener("scroll", scroll, true); };
   }, [open, close]);
 
+  // With a search box, typing goes there.
+  useEffect(() => { if (open && searchable && pos) search.current?.focus(); }, [open, searchable, pos]);
+  const onFind = (text) => {
+    setFind(text);
+    const t = text.trim().toLowerCase();
+    const hit = opts.findIndex((o) => !o.disabled && (!t || o.label.toLowerCase().includes(t)));
+    setActive(hit);
+  };
+
   // Keep the highlighted row in view.
   useEffect(() => {
     if (open && active >= 0) list.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
@@ -86,7 +101,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
     else if (k === "Home") { e.preventDefault(); setActive(firstEnabled()); }
     else if (k === "End") { e.preventDefault(); setActive(opts.length - 1 - [...opts].reverse().findIndex((o) => !o.disabled)); }
     else if (k === "Enter" || k === " ") { e.preventDefault(); pick(active); }
-    else if (k.length === 1) {   // type to jump: "ba" finds "Balayage"
+    else if (k.length === 1 && !searchable) {   // type to jump: "ba" finds "Balayage"
       const now = Date.now();
       typed.current = { text: (now - typed.current.at < 700 ? typed.current.text : "") + k.toLowerCase(), at: now };
       const hit = opts.findIndex((o) => !o.disabled && o.label.toLowerCase().startsWith(typed.current.text));
@@ -126,7 +141,13 @@ export default function Select({ value, onChange, options, placeholder = "Choose
           style={{ position: "fixed", left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: pos.width, maxHeight: pos.maxHeight }}
           className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgb(22_22_46/.22)]"
         >
-          {opts.map((o, i) => (
+          {searchable && (
+            <li className="sticky top-0 z-10 -m-1 mb-1 bg-surface p-1">
+              <input ref={search} value={find} onChange={(e) => onFind(e.target.value)} onKeyDown={onKey} placeholder="Search…" aria-label="Search the list"
+                className="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-accent" />
+            </li>
+          )}
+          {opts.map((o, i) => matches(o) && (
             <li
               key={String(o.value)}
               id={`${id}-${i}`}
@@ -143,6 +164,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
             </li>
           ))}
           {!opts.length && <li className="px-3 py-2 text-sm text-muted">Nothing to choose</li>}
+          {!!opts.length && !opts.some(matches) && <li className="px-3 py-2 text-sm text-muted">No match</li>}
         </ul>,
         document.body,
       )}

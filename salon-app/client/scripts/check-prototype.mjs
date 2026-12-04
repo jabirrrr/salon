@@ -91,8 +91,8 @@ check("C-PHONE: every branch has its own fake phone number (+91-90000-001xx)",
 // address, for the owner and branch managers only (the server refuses everyone else too, test 27).
 check("U3: /whatsapp opens WhatsApp chats; chats for desk roles; WhatsApp demo at /whatsapp-demo for owner and managers only",
   src("App.jsx").includes('<Route path="/whatsapp" element={<Navigate to="/chats" replace />} />')
-  && /to: "\/chats".*roles: \["owner", "manager", "receptionist"\]/.test(src("components/Shell.jsx"))
-  && /to: "\/whatsapp-demo".*roles: \["owner", "manager"\] \}/.test(src("components/Shell.jsx"))
+  && /to: "\/chats".*roles: \["owner", "gm", "manager", "receptionist"\]/.test(src("components/Shell.jsx"))
+  && /to: "\/whatsapp-demo".*roles: \["owner", "gm", "manager"\] \}/.test(src("components/Shell.jsx"))
   && src("App.jsx").includes('"/whatsapp-demo": WhatsAppDemo'));
 const any = suggestSlots(db, { org: "demo", preferred: null, service: "haircut", customer: "C2" });
 const perStylist = Object.values(any.reduce((m, x) => ({ ...m, [x.stylist]: (m[x.stylist] ?? 0) + 1 }), {}));
@@ -177,8 +177,8 @@ check("Dashboard 'Stylists today' (Central): ST1 working 1 booking next B01; ST2
 check("Dashboard: no 'revenue' in any label or on the page; booked value says 'not collected'",
   !JSON.stringify(D.LABELS).toLowerCase().includes("revenue") && !src("pages/Dashboard.jsx").toLowerCase().includes("revenue")
   && D.LABELS.bookedValue === "Booked value (not collected)");
-check("Dashboard: owner/manager only in the menu; stylists refused by address; no phone shown",
-  src("components/Shell.jsx").includes('{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "manager"] }')
+check("Dashboard: owner/general manager/manager only in the menu; stylists refused by address; no phone shown",
+  src("components/Shell.jsx").includes('{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "gm", "manager"] }')
   && src("App.jsx").includes('<Route path="/dashboard" element={<Denied />} />') && !src("pages/Dashboard.jsx").includes("fmtPhone"));
 
 // 9. PHO-1 style photos (demo, sample images only): file checks and who may add a photo

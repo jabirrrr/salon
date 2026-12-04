@@ -10,110 +10,59 @@ import {
   affectedCount, affectedText, setupErrorMessage, serviceIdsChange, suggestShifts,
 } from "../lib/setup.js";
 
-// W4 Staff and services.
-// Owner (decisions SVC-1, STF-1): adds and edits services, switches them off; edits each person's branches and
-// weekly shifts, and can switch a person off. Adding new staff waits for the forced first-sign-in password change.
-// Branch manager (BM-2, 2026-11-27, replaces read-only R-1): the same, for their own branch only — adds stylists and
-// receptionists there, edits their branch's part of each person, adds and edits services only for their branch, and
-// switches salon-wide services on or off at their branch. The server checks every one of these again.
+// W4 Services (2026-12-04: the people moved to the Staff page, pages/Staff.jsx, which reuses AddPersonModal,
+// StaffModal and ChatAccessButton from this file).
+// Owner (decision SVC-1): adds and edits services and switches them off. General manager and branch manager (BM-2,
+// 018): the same for their own branches' services, and switch salon-wide services on or off at their branches.
+// The server checks every one of these again.
 export default function Setup() {
   const { db, user, org, myBranches } = useStore();
   const isOwner = user.role === "owner";
-  const isManager = user.role === "manager";
+  const isManager = ["manager", "gm"].includes(user.role);
   const canManage = isOwner || isManager;
   const mine = myBranches.map((b) => b.id);
-  const staff = db.users.filter((u) => u.org === user.org && (isOwner || (u.branches !== "all" && u.branches.some((b) => mine.includes(b)))));
   // a manager sees salon-wide services and their own branch's ones (not other branches' own services)
   const services = db.services.filter((s) => s.org === user.org && (isOwner || !s.branch || mine.includes(s.branch)));
   const [editService, setEditService] = useState(null); // null | "new" | service
-  const [editStaff, setEditStaff] = useState(null);
-  const [addPerson, setAddPerson] = useState(false);
-  const branchNames = (u) => {
-    if (u.branches === "all") return "All branches";
-    if (!u.branches.length) return "No branch";
-    const known = u.branches.map((b) => db.branches.find((x) => x.id === b)?.name).filter(Boolean);
-    const others = u.branches.length - known.length;   // branches this user can't see (a manager sees only theirs)
-    return known.length ? `${known.join(", ")}${others ? ` + ${others} other` : ""}` : "Another branch";
-  };
 
   return (
-    <Shell title="Staff & services" subtitle={isOwner ? org.name : `${myBranches.map((b) => b.name).join(", ")} branch${isManager ? " · you manage its staff and services" : ""}`} showBranch={false}>
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="card card-pad">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-medium"><Users size={16} /> Staff ({staff.length})</h2>
-            {canManage && <Button variant="primary" icon={UserPlus} size="sm" onClick={() => setAddPerson(true)}>Add person</Button>}
-          </div>
-          <div className="space-y-2">
-            {staff.map((u) => {
-              const off = u.active === false;
-              return (
-                <div key={u.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-3 ${off ? "bg-panel" : "bg-panel"}`}>
-                  <span className={off ? "opacity-50" : ""}><Avatar name={u.id} size="sm" /></span>
-                  <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
-                    <div className="text-sm font-medium">{u.id}</div>
-                    <div className="label">{u.label}</div>
-                  </div>
-                  {off ? (
-                    <span className="rounded-full bg-neutral-soft px-3 py-1 text-xs text-neutral">Switched off</span>
-                  ) : (
-                    <span className={`rounded-full px-3 py-1 text-xs ${u.branches !== "all" && !u.branches.length ? "bg-danger-soft text-danger" : "bg-white"}`}>{branchNames(u)}</span>
-                  )}
-                  {isOwner && !off && CHAT_ROLES.includes(u.role) && <ChatAccessButton person={u} />}
-                  {u.editId && u.role !== "owner" && (   // the server says whom this user may edit
-                    <Button variant="soft" icon={Pencil} size="sm" onClick={() => setEditStaff(u)} aria-label={`Edit ${u.id}`}>Edit</Button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-3 text-xs text-muted">
-            {isOwner
-              ? "You manage staff at every branch. A new person gets a temporary password from you and must choose their own the first time they sign in."
-              : isManager
-                ? "You manage the stylists and receptionists at your branch. For someone who also works at another branch, you change only your branch's part; switching them off or changing their services is the owner's."
-                : "You can see the staff at your branch. Only the owner can change them."}
-          </p>
-        </section>
-
-        <section className="card card-pad">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-medium"><Scissors size={16} /> Services</h2>
-            {canManage && <Button variant="primary" icon={Plus} size="sm" onClick={() => setEditService("new")}>Add service</Button>}
-          </div>
-          <div className="space-y-4">
-            {groupByAudience(services).map((g) => (
-              <div key={g.value}>
-                <h3 className="label mb-2 font-medium">{g.value === "all" ? "Everyone" : `For ${g.label.toLowerCase()}`} <span className="text-muted">· {g.services.length}</span></h3>
-                <div className="space-y-2">
-                  {g.services.map((s) => <ServiceRow key={s.id} s={s} mine={mine} onEdit={() => setEditService(s)} />)}
-                </div>
+    <Shell title="Services" subtitle={isOwner ? org.name : `${myBranches.map((b) => b.name).join(", ")}${isManager ? " · you manage their services" : ""}`} showBranch={false}>
+      <section className="card card-pad">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-medium"><Scissors size={16} /> Services</h2>
+          {canManage && <Button variant="primary" icon={Plus} size="sm" onClick={() => setEditService("new")}>Add service</Button>}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {groupByAudience(services).map((g) => (
+            <div key={g.value}>
+              <h3 className="label mb-2 font-medium">{g.value === "all" ? "Everyone" : `For ${g.label.toLowerCase()}`} <span className="text-muted">· {g.services.length}</span></h3>
+              <div className="space-y-2">
+                {g.services.map((s) => <ServiceRow key={s.id} s={s} mine={mine} onEdit={() => setEditService(s)} />)}
               </div>
-            ))}
-            {!services.length && <p className="text-sm text-muted">No services yet.</p>}
-          </div>
-          {canManage && (
-            <p className="mt-3 text-xs text-muted">
-              A switched-off service can't be booked any more. Past and already booked appointments keep it.
-              {isManager && " Services shared by every branch keep the owner's name and price; you choose whether your branch offers them."}
-            </p>
-          )}
-        </section>
-      </div>
+            </div>
+          ))}
+          {!services.length && <p className="text-sm text-muted">No services yet.</p>}
+        </div>
+        {canManage && (
+          <p className="mt-3 text-xs text-muted">
+            A switched-off service can't be booked any more. Past and already booked appointments keep it.
+            {isManager && " Services shared by every branch keep the owner's name and price; you choose whether your branches offer them."}
+          </p>
+        )}
+      </section>
 
       {editService && <ServiceModal service={editService === "new" ? null : editService} services={db.services.filter((s) => s.org === user.org)}
         branchChoices={isOwner ? db.branches.filter((b) => b.org === user.org) : myBranches} isOwner={isOwner} onClose={() => setEditService(null)} />}
-      {editStaff && <StaffModal person={editStaff} onClose={() => setEditStaff(null)} />}
-      {addPerson && <AddPersonModal onClose={() => setAddPerson(false)}
-        onEditShifts={(id) => { setAddPerson(false); const p = db.users.find((u) => u.id === id); if (p) setEditStaff(p); }} />}
     </Shell>
   );
 }
 
 /* ---------- WhatsApp chats access (owner, per person; migration 017) ---------- */
 
-const CHAT_ROLES = ["manager", "receptionist"];   // the owner always has it; stylists never
-function ChatAccessButton({ person }) {
+export const CHAT_ROLES = ["manager", "receptionist"];   // the owner and General managers always have it; stylists never
+/** Who sees the WhatsApp switch: the owner; a General manager too (the server refuses people shared with other branches). */
+export const canSwitchChats = (user) => ["owner", "gm"].includes(user.role);
+export function ChatAccessButton({ person }) {
   const { api } = useStore();
   const [busy, setBusy] = useState(false);
   const on = person.chatAccess === true;
@@ -154,10 +103,10 @@ function ServiceRow({ s, mine, onEdit }) {
   const off = s.active === false;
   const isOwner = user.role === "owner";
   // BM-2: the owner runs every service; a manager runs their own branch's services (salon-wide ones: per branch only)
-  const inCharge = isOwner || (user.role === "manager" && !!s.branch && mine.includes(s.branch));
+  const inCharge = isOwner || (["manager", "gm"].includes(user.role) && !!s.branch && mine.includes(s.branch));
   const branchName = (id) => db.branches.find((b) => b.id === id)?.name ?? id;
   const offAt = (db.servicesOff ?? []).filter((x) => x.service === s.id).map((x) => x.branch);
-  const perBranch = !s.branch && user.role === "manager" ? mine : [];   // the switches a manager gets for salon-wide services
+  const perBranch = !s.branch && ["manager", "gm"].includes(user.role) ? mine : [];   // the switches a manager gets for salon-wide services
   const setHere = async (branchId, offered) => {
     const r = await api.setServiceOffered(branchId, s.id, offered);
     api.notify(r.ok ? `${s.name}: ${offered ? "offered" : "not offered"} at ${branchName(branchId)}` : setupErrorMessage(r), r.ok ? "ok" : "error");
@@ -308,7 +257,11 @@ const ROLE_CHOICES = [
   { value: "stylist", label: "Stylist" },
   { value: "receptionist", label: "Receptionist" },
   { value: "branch_manager", label: "Branch manager" },
+  { value: "general_manager", label: "General manager" },   // 018: owner only
 ];
+/** 018: the owner adds anyone; a General manager adds branch managers, receptionists and stylists; a branch manager the last two. */
+const rolesFor = (role) => ROLE_CHOICES.filter((r) => role === "owner" || (role === "gm" ? r.value !== "general_manager"
+  : !["branch_manager", "general_manager"].includes(r.value)));
 const ADD_ERRORS = {
   STAFF_NAME_TAKEN: "Someone already has this name. Choose another one (for example ST6 or Priya K).",
   EMAIL_TAKEN: "That email is already used by another account.",
@@ -316,14 +269,15 @@ const ADD_ERRORS = {
 
 // STF-2: the owner adds a person. The server makes a temporary password and shows it ONCE (here); the person must
 // choose their own at the first sign-in (architecture M10). Stylists get their weekly shifts next, with Edit.
-function AddPersonModal({ onClose, onEditShifts }) {
+export function AddPersonModal({ onClose, onEditShifts }) {
   const { db, api, user, myBranches } = useStore();
-  const isManager = user.role === "manager";
+  const isManager = ["manager", "gm"].includes(user.role);
   // BM-2: a manager adds stylists and receptionists to their own branch(es) only
   const branches = isManager ? myBranches : db.branches.filter((b) => b.org === user.org);
-  const roles = isManager ? ROLE_CHOICES.filter((r) => r.value !== "branch_manager") : ROLE_CHOICES;
+  const roles = rolesFor(user.role);
   const [form, setForm] = useState({ name: "", role: "stylist", email: "", chat: false, branchIds: branches.length === 1 ? [branches[0].id] : [] });
-  const chatChoice = !isManager && form.role !== "stylist";   // only the owner decides WhatsApp chats; new people start off
+  // the owner (and a GM, 018) decides WhatsApp chats; new people start off; a General manager always has it
+  const chatChoice = canSwitchChats(user) && ["receptionist", "branch_manager"].includes(form.role);
   const [errors, setErrors] = useState({});
   const [result, setResult] = useState(null);
   const [created, setCreated] = useState(null); // { id, name, temporary_password, role, email }
@@ -428,13 +382,13 @@ function AddPersonModal({ onClose, onEditShifts }) {
   );
 }
 
-function StaffModal({ person, onClose }) {
+export function StaffModal({ person, onClose }) {
   const { db, api, t, nowStamp, user, myBranches } = useStore();
   const isStylist = person.role === "stylist";
   const off = person.active === false;
   const branches = db.branches.filter((b) => b.org === person.org);
   // BM-2: a manager changes only their own branches' part; another branch's access and shifts stay as they are
-  const isManager = user.role === "manager";
+  const isManager = ["manager", "gm"].includes(user.role);
   const mine = myBranches.map((b) => b.id);
   const own = (id) => !isManager || mine.includes(id);
   const shared = isManager && person.branches !== "all" && person.branches.some((b) => !mine.includes(b));

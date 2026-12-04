@@ -10,5 +10,6 @@ export const BRANCH_COLORS = {
 };
 const SPARE = ["#4f5bd5", "#e07b39", "#159a86", "#b8901a", "#c2417a"];
 
-/** The branch's colour; a branch not in the list gets a palette colour by its position. */
-export const branchColor = (id, index = 0) => BRANCH_COLORS[id] ?? SPARE[index % SPARE.length];
+/** The branch's colour; a branch not in the list gets a palette colour from its id (the same on every page). */
+const hash = (s) => [...String(s)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+export const branchColor = (id) => BRANCH_COLORS[id] ?? SPARE[hash(id) % SPARE.length];

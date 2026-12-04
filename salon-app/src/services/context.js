@@ -20,7 +20,7 @@ export async function loadContext(userId) {
   return {
     userId: r.user_id, membershipId: r.membership_id, orgId: r.org_id, orgName: r.org_name, role: r.role,
     displayName: r.display_name, email: r.email, staffId: r.staff_id, mustChangePassword: r.must_change_password,
-    chatAccess: r.role === "owner" || (r.chat_access === true && ["branch_manager", "receptionist"].includes(r.role)),   // 017
+    chatAccess: ["owner", "general_manager"].includes(r.role) || (r.chat_access === true && ["branch_manager", "receptionist"].includes(r.role)),   // 017, 018
     branchIds: new Set(branches.map((b) => b.id)),
   };
 }
@@ -42,7 +42,11 @@ export async function requireBranch(ctx, req, branchId, client = pool) {
   return rows[0];
 }
 
-export const isDesk = (ctx) => ["owner", "branch_manager", "receptionist"].includes(ctx.role);
+export const isDesk = (ctx) => ["owner", "general_manager", "branch_manager", "receptionist"].includes(ctx.role);
+// 018: a General manager does what a branch manager does at their branches, and also manages branch managers there
+export const isGM = (ctx) => ctx.role === "general_manager";
+export const isManagerRole = (ctx) => ["general_manager", "branch_manager"].includes(ctx.role);
+export const OWNER_OR_MANAGER = ["owner", "general_manager", "branch_manager"];
 export async function requireRole(ctx, req, roles) {
   if (!roles.includes(ctx.role)) { await logDenied(ctx, req, 403); throw forbidden(); }
 }

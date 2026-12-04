@@ -5,7 +5,7 @@ import { ApiError } from "../lib/errors.js";
 import { realNow } from "../services/clock.js";
 
 export const SESSION_COOKIE = "salon.sid";
-const DESK = ["owner", "branch_manager", "receptionist"];
+const DESK = ["owner", "general_manager", "branch_manager", "receptionist"];
 export const LOOKUP_LIMIT = 30;          // per staff user …
 const LOOKUP_WINDOW = "10 minutes";      // … in this window (architecture §2, API contracts §1)
 

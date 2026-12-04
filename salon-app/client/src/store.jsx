@@ -14,8 +14,8 @@ const readTimeFmt = () => {
 };
 
 const EMPTY_DB = { orgs: [], branches: [], users: [], shifts: [], services: [], customers: [], absences: [], closures: [], appointments: [], breaks: [], photos: [], staffServices: [], servicesOff: [] };
-const ROLE_UI = { owner: "owner", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
-const LABEL = { owner: "Owner", branch_manager: "Branch manager", receptionist: "Receptionist", stylist: "Stylist" };
+const ROLE_UI = { owner: "owner", general_manager: "gm", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
+const LABEL = { owner: "Owner", general_manager: "General manager", branch_manager: "Branch manager", receptionist: "Receptionist", stylist: "Stylist" };
 
 const initial = () => ({
   db: EMPTY_DB,

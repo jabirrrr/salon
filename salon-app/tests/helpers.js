@@ -34,5 +34,5 @@ export const request = () => supertest(app);
 export const EMAIL = {
   O1: "owner@demo-salon.example", BMN: "bm.north@demo-salon.example", BMC: "bm.central@demo-salon.example",
   BME: "bm.east@demo-salon.example", RC: "desk.central@demo-salon.example", RE: "desk.empty@demo-salon.example",
-  ST1: "st1@demo-salon.example", ST2: "st2@demo-salon.example", XO: "owner@other-salon.example",
+  GM: "gm@demo-salon.example", ST1: "st1@demo-salon.example", ST2: "st2@demo-salon.example", XO: "owner@other-salon.example",
 };

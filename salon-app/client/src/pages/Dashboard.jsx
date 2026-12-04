@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Select from "../components/Select.jsx";
 import { Link } from "react-router-dom";
 import {
   ArrowRight, BarChart3, Camera, Star, Trophy, ImageIcon, BellRing, CalendarCheck2, Coffee, Eye, IndianRupee, LayoutGrid, RefreshCw, Scissors, UserMinus,
@@ -44,7 +45,7 @@ export default function Dashboard() {
   const viewBranch = ids.length === 1 ? myBranches.find((b) => b.id === ids[0]) : null;
   const tableIds = ids;
   const perf = many ? branchPerformance(db, allIds, now) : [];
-  const color = (id) => branchColor(id, allIds.indexOf(id));
+  const color = (id) => branchColor(id);
   const byBranch = many && ids.length > 1 && chartBy === "branch";
   const counts = todayCounts(db, ids, now);
   const staff = staffNow(db, ids, now);
@@ -71,7 +72,11 @@ export default function Dashboard() {
     <Shell title="Dashboard" subtitle={`${fmtDateLong(now.date)} · ${who}`} showBranch={false}>
       {/* Chips + report button */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {many ? (
+        {many && myBranches.length > 6 ? (
+          // up to 30 branches: a searchable picker instead of a row of chips
+          <Select variant="pill" value={view === "all" ? "all" : ids[0]} onChange={setView} aria-label="Show branch" icon={LayoutGrid}
+            options={[{ value: "all", label: "All branches" }, ...myBranches.map((b) => ({ value: b.id, label: b.name }))]} />
+        ) : many ? (
           <div role="tablist" aria-label="Show branch" className="no-scrollbar flex w-full gap-1 overflow-x-auto rounded-3xl bg-white/70 p-1 sm:w-auto sm:flex-wrap sm:overflow-visible">
             {[{ id: "all", name: "All branches" }, ...myBranches].map((b) => {
               const on = (view === "all" ? "all" : ids[0]) === b.id;

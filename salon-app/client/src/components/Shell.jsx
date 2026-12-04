@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, CalendarDays, BellRing, Scissors, Users, Clock3, BarChart3, Settings2, LogOut, Armchair, FlaskConical, MoreHorizontal,
-  PanelLeftClose, PanelLeftOpen, MessageCircle, Smartphone,
+  PanelLeftClose, PanelLeftOpen, MessageCircle, Smartphone, UserCog,
 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { needsAction } from "../lib/rules.js";
@@ -14,19 +14,21 @@ import { useChatsWaiting } from "./useChatsWaiting.js";
 
 // Real chats are on "WhatsApp chats" (pages/Chats.jsx); "WhatsApp demo" (pages/WhatsApp.jsx) runs the real bot with fake customers.
 export const NAV = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "manager"] },
-  { to: "/day", label: "Day view", icon: CalendarDays, roles: ["owner", "manager", "receptionist"] },
-  { to: "/needs-action", label: "Needs action", icon: BellRing, roles: ["owner", "manager", "receptionist"], badge: "needs" },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "gm", "manager"] },
+  { to: "/day", label: "Day view", icon: CalendarDays, roles: ["owner", "gm", "manager", "receptionist"] },
+  { to: "/needs-action", label: "Needs action", icon: BellRing, roles: ["owner", "gm", "manager", "receptionist"], badge: "needs" },
   // WhatsApp takeover (2026-12-01): read chats, take over from the bot, reply
   // 017: the owner switches it per person; until the server says otherwise, everyone with the role has it
-  { to: "/chats", label: "WhatsApp chats", icon: MessageCircle, roles: ["owner", "manager", "receptionist"], badge: "chats",
+  { to: "/chats", label: "WhatsApp chats", icon: MessageCircle, roles: ["owner", "gm", "manager", "receptionist"], badge: "chats",
     allowed: (u) => u.role === "owner" || u.chatAccess !== false },
-  { to: "/whatsapp-demo", label: "WhatsApp demo", icon: Smartphone, roles: ["owner", "manager"] },
-  { to: "/stylists", label: "Stylists", icon: Scissors, roles: ["owner", "manager", "receptionist"] },
-  { to: "/customers", label: "Customers", icon: Users, roles: ["owner", "manager", "receptionist"] },
-  { to: "/hours", label: "Hours & closures", icon: Clock3, roles: ["owner", "manager"] },
-  { to: "/summary", label: "Weekly summary", icon: BarChart3, roles: ["owner", "manager"] },
-  { to: "/setup", label: "Staff & services", icon: Settings2, roles: ["owner", "manager"] },
+  { to: "/whatsapp-demo", label: "WhatsApp demo", icon: Smartphone, roles: ["owner", "gm", "manager"] },
+  { to: "/stylists", label: "Stylists", icon: Scissors, roles: ["owner", "gm", "manager", "receptionist"] },
+  { to: "/customers", label: "Customers", icon: Users, roles: ["owner", "gm", "manager", "receptionist"] },
+  { to: "/hours", label: "Hours & closures", icon: Clock3, roles: ["owner", "gm", "manager"] },
+  { to: "/summary", label: "Weekly summary", icon: BarChart3, roles: ["owner", "gm", "manager"] },
+  // 2026-12-04: people and their performance on "Staff"; "Services" keeps the services
+  { to: "/staff", label: "Staff", icon: UserCog, roles: ["owner", "gm", "manager"] },
+  { to: "/setup", label: "Services", icon: Settings2, roles: ["owner", "gm", "manager"] },
 ];
 
 function Logo({ withName = false, dark = false }) {

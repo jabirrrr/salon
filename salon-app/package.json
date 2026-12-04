@@ -10,7 +10,8 @@
     "reset": "node src/db/migrate.js --reset && node src/db/seed.js",
     "dev": "node --watch-path=./src src/server.js",
     "start": "node src/server.js",
-    "test": "node --test --test-concurrency=1 tests/"
+    "test": "node --test --test-concurrency=1 tests/",
+    "test:fast": "node scripts/test-parallel.mjs 4"
   },
   "engines": {
     "node": ">=20"

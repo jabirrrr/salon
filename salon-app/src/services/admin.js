@@ -9,7 +9,7 @@ import { pool, tx } from "../db/pool.js";
 import { fail, forbidden, notFound } from "../lib/errors.js";
 import { hhmm } from "../lib/time.js";
 import { now, realNow } from "./clock.js";
-import { logDenied } from "./context.js";
+import { logDenied, isGM, isManagerRole } from "./context.js";
 import { parse } from "./booking.js";
 
 async function ownerOnly(ctx, req) { if (ctx.role !== "owner") { await logDenied(ctx, req, 403); throw forbidden(); } }
@@ -17,7 +17,10 @@ async function ownerOnly(ctx, req) { if (ctx.role !== "owner") { await logDenied
 // BM-2 (2026-11-27): a branch manager does what the owner does, for their own branch(es) only. What reaches another
 // branch stays with the owner: salon-wide services, other branches' settings, and person-wide settings (switch off,
 // services) of someone who also works at another branch.
-const isManager = (ctx) => ctx.role === "branch_manager";
+// 018: a General manager has every branch-manager power at their branches, and may also manage branch managers there.
+const isManager = (ctx) => isManagerRole(ctx);
+/** Whose people a manager may edit: a branch manager edits stylists and receptionists; a GM also branch managers. */
+const editableRoles = (ctx) => (isGM(ctx) ? ["stylist", "receptionist", "branch_manager"] : ["stylist", "receptionist"]);
 const ownBranch = (ctx, branchId) => ctx.role === "owner" || (isManager(ctx) && ctx.branchIds.has(branchId));
 async function ownerOrManager(ctx, req) { if (ctx.role !== "owner" && !isManager(ctx)) { await logDenied(ctx, req, 403); throw forbidden(); } }
 async function deny(ctx, req) { await logDenied(ctx, req, 403); return forbidden(); }
@@ -197,7 +200,7 @@ export async function editStaff(ctx, req, id, body) {
     const managerLimits = isManager(ctx);
     const shared = managerLimits && oldBranches.some((br) => !ctx.branchIds.has(br));   // also works at another branch
     if (managerLimits) {
-      if (!["stylist", "receptionist"].includes(p.role) || !oldBranches.some((br) => ctx.branchIds.has(br))) throw await deny(ctx, req);
+      if (!editableRoles(ctx).includes(p.role) || !oldBranches.some((br) => ctx.branchIds.has(br))) throw await deny(ctx, req);
       if (shared && (b.active !== undefined || b.service_ids !== undefined)) throw fail("SHARED_STAFF_OWNER_ONLY");
     }
 
@@ -293,7 +296,7 @@ export async function editStaff(ctx, req, id, body) {
 // ---------- Add a person (STF-2, after the first-sign-in password change, architecture M10) ----------
 const addStaffSchema = z.object({
   name: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,29}$/, "2–30 letters, digits, spaces, dots, hyphens").min(2),
-  role: z.enum(["stylist", "receptionist", "branch_manager"]),
+  role: z.enum(["stylist", "receptionist", "branch_manager", "general_manager"]),   // 018: general_manager by the owner only
   email: z.string().trim().toLowerCase().email().max(200),
   branch_ids: z.array(z.string().min(1).max(64)).min(1).max(50),
   chat_access: z.boolean().optional(),   // 017: owner only; managers and receptionists; default off
@@ -316,9 +319,11 @@ export async function addStaff(ctx, req, body) {
   const b = parse(addStaffSchema, body);
   const wanted = [...new Set(b.branch_ids)].sort();
   // BM-2: a manager adds stylists and receptionists to their own branch(es) only
-  if (b.chat_access && (ctx.role !== "owner" || b.role === "stylist")) throw await deny(ctx, req);   // 017
+  if (b.role === "general_manager" && ctx.role !== "owner") throw await deny(ctx, req);   // 018
+  // 017: WhatsApp chats switch: owner, or a GM for people at their branches (checked below); never stylists
+  if (b.chat_access && ((ctx.role !== "owner" && !isGM(ctx)) || b.role === "stylist")) throw await deny(ctx, req);
   if (isManager(ctx)) {
-    if (b.role === "branch_manager") throw await deny(ctx, req);
+    if (!editableRoles(ctx).includes(b.role)) throw await deny(ctx, req);
     if (wanted.some((br) => !ctx.branchIds.has(br))) throw fail("OTHER_BRANCH_OWNER_ONLY");
   }
   const temp = temporaryPassword();
@@ -336,7 +341,8 @@ export async function addStaff(ctx, req, body) {
       const { rows: [u] } = await c.query(
         "INSERT INTO users (email, password_hash, display_name, must_change_password) VALUES ($1,$2,$3,true) RETURNING id", [b.email, hash, b.name]);
       const { rows: [m] } = await c.query(
-        "INSERT INTO memberships (org_id, user_id, role, active, chat_access) VALUES ($1,$2,$3,true,$4) RETURNING id", [ctx.orgId, u.id, b.role, b.chat_access === true]);
+        "INSERT INTO memberships (org_id, user_id, role, active, chat_access) VALUES ($1,$2,$3,true,$4) RETURNING id",
+        [ctx.orgId, u.id, b.role, b.chat_access === true || b.role === "general_manager"]);
       await c.query(
         "INSERT INTO branch_access (org_id, membership_id, branch_id) SELECT $1, $2, x FROM unnest($3::text[]) x", [ctx.orgId, m.id, wanted]);
       if (b.role === "stylist")
@@ -409,10 +415,11 @@ export async function setBranchAreas(ctx, req, branchId, body) {
   });
 }
 
-/** PUT /api/staff/:id/chat-access {on} — 017: may this branch manager or receptionist use WhatsApp chats? Owner only.
- *  Switching off sends the chats they were handling back to the bot at once. */
+/** PUT /api/staff/:id/chat-access {on} — 017: may this branch manager or receptionist use WhatsApp chats? Owner, or
+ *  (018) a General manager for someone who works only at the GM's branches. Switching off sends the chats they were
+ *  handling back to the bot at once. */
 export async function setChatAccess(ctx, req, id, body) {
-  await ownerOnly(ctx, req);
+  if (!isGM(ctx)) await ownerOnly(ctx, req);
   const { on } = parse(z.object({ on: z.boolean() }).strict(), body);
   return tx(async (c) => {
     const p = (await c.query(
@@ -420,6 +427,11 @@ export async function setChatAccess(ctx, req, id, body) {
          FROM memberships m LEFT JOIN staff s ON s.membership_id = m.id AND s.org_id = m.org_id
         WHERE m.org_id=$1 AND (s.id = $2 OR m.id = $2) FOR UPDATE OF m`, [ctx.orgId, String(id).slice(0, 64)])).rows[0];
     if (!p) { await logDenied(ctx, req, 404); throw notFound(); }
+    if (isGM(ctx)) {
+      const theirs = (await c.query("SELECT branch_id FROM branch_access WHERE org_id=$1 AND membership_id=$2", [ctx.orgId, p.membership_id])).rows.map((r) => r.branch_id);
+      if (!theirs.some((br) => ctx.branchIds.has(br))) throw await deny(ctx, req);
+      if (theirs.some((br) => !ctx.branchIds.has(br))) throw fail("SHARED_STAFF_OWNER_ONLY");   // also works at another branch
+    }
     if (!["branch_manager", "receptionist"].includes(p.role)) throw fail("VALIDATION_FAILED", { chat_access: "Only branch managers and receptionists have this switch." });
     let released = 0;
     if (p.chat_access !== on) {

@@ -14,17 +14,18 @@ import Hours from "./pages/Hours.jsx";
 import Summary from "./pages/Summary.jsx";
 import WhatsAppDemo from "./pages/WhatsApp.jsx";   // WhatsApp demo (2026-12-02): the real bot, nothing sent
 import Setup from "./pages/Setup.jsx";
+import Staff from "./pages/Staff.jsx";   // 2026-12-04: people + performance
 import Denied from "./pages/Denied.jsx";
 import MySchedule from "./pages/stylist/MySchedule.jsx";
 import Chats from "./pages/Chats.jsx";
 
 const PAGES = {
   "/dashboard": Dashboard, "/day": DayView, "/needs-action": NeedsAction, "/stylists": Stylists, "/customers": Customers,
-  "/hours": Hours, "/summary": Summary, "/setup": Setup, "/chats": Chats, "/whatsapp-demo": WhatsAppDemo,
+  "/hours": Hours, "/summary": Summary, "/setup": Setup, "/staff": Staff, "/chats": Chats, "/whatsapp-demo": WhatsAppDemo,
 };
 
 // Where each role lands after sign-in (and for an unknown address): owner and BM see the dashboard first.
-export const landing = (role) => (role === "stylist" ? "/me" : role === "owner" || role === "manager" ? "/dashboard" : "/day");
+export const landing = (role) => (role === "stylist" ? "/me" : ["owner", "gm", "manager"].includes(role) ? "/dashboard" : "/day");
 
 
 export default function App() {
