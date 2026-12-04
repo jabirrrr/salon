@@ -71,7 +71,14 @@ async function post(phoneNumberId, provider, payload) {
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(8000),
   });
-  if (!res.ok) throw new Error(`send failed ${res.status}`);
+  if (!res.ok) {
+    // Meta's error CODE numbers only (e.g. 190 token expired, 131042 payment method, 131030 number not allowed,
+    // 100 wrong id / permission) so the log says what to fix. Never its message text, a phone number or the token.
+    const e = (await res.json().catch(() => ({})))?.error ?? {};
+    const num = (x) => (Number.isInteger(x) ? x : null);
+    const code = [num(e.code), num(e.error_subcode)].filter((x) => x !== null).join("/");
+    throw new Error(`send failed ${res.status}${code ? ` code ${code}` : ""}`);
+  }
   const j = await res.json().catch(() => ({}));
   return { id: j?.messages?.[0]?.id ?? null };
 }
