@@ -20,13 +20,14 @@ export default function Summary() {
     <Shell title="Weekly summary" subtitle="Counted by appointment start date, per branch" showBranch={false}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1 rounded-lg bg-white p-1 border border-line">
-          <button aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronLeft size={16} /></button>
+          <button aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))} className="focus-ring touch-hit grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronLeft size={16} /></button>
           <span className="px-2 text-sm font-medium">{fmtDate(week)} – {fmtDate(addDays(week, 6))}</span>
-          <button aria-label="Next week" onClick={() => setWeek(addDays(week, 7))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
+          <button aria-label="Next week" onClick={() => setWeek(addDays(week, 7))} className="focus-ring touch-hit grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      {/* two branches side by side from tablet width, three from 1280px */}
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {rows.map(({ b, s }) => {
           const parts = [
             ["completed", "Completed", s.completed, (x) => x.state === "completed"],
@@ -50,7 +51,7 @@ export default function Summary() {
                     disabled={!n}
                     onClick={() => setList({ title: `${b.name} · ${label}`, rows: db.appointments.filter((x) => x.branch === b.id && x.date >= week && x.date <= addDays(week, 6) && match(x)) })}
                     title={n ? "Show these bookings" : "None this week"}
-                    className={`pill pill-${tone} focus-ring w-full justify-between !py-2 !pl-4 transition enabled:hover:opacity-90 disabled:cursor-default disabled:opacity-60`}
+                    className={`pill pill-${tone} focus-ring touch-hit w-full justify-between !h-9 md:!h-7 !pl-4 transition enabled:hover:opacity-90 disabled:cursor-default disabled:opacity-75`}
                   >
                     {label}
                     <span className="flex items-center gap-1">{n > 0 && <ChevronRight size={14} className="opacity-60" />}<span className="pill-badge">{n}</span></span>
@@ -67,12 +68,13 @@ export default function Summary() {
                   <span>Desk {s.desk}</span><span>WhatsApp {s.whatsapp}</span>
                 </div>
               </div>
+              {/* both values sit on one line, even when "Booked value (not collected)" wraps to two lines */}
               <div className="mt-5 grid grid-cols-2 gap-3 rounded-2xl bg-panel p-3">
-                <div>
+                <div className="flex flex-col justify-between">
                   <div className="label">Booked value (not collected)</div>
                   <div className="font-medium">{rupees(s.bookedValue)}</div>
                 </div>
-                <div>
+                <div className="flex flex-col justify-between">
                   <div className="label">Rating (internal)</div>
                   <div className="flex items-center gap-1 font-medium">{s.ratingAvg ? <><Star size={14} className="fill-warning-solid text-warning-solid" />{s.ratingAvg.toFixed(1)} <span className="text-xs font-normal text-muted">from {s.ratingCount}</span></> : <span className="text-sm font-normal text-muted">None</span>}</div>
                 </div>

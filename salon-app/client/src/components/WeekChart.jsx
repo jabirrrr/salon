@@ -15,7 +15,9 @@ export const OUTCOME_SERIES = [
 ].filter((s) => CHART_STATES.includes(s.key));
 
 const INK = "#16162e", MUTED = "#5d6080", GRID = "#eceef6";
-const H = 220, PAD = { l: 28, r: 8, t: 18, b: 26 };
+// Axis text is 12px (it was 10–10.5px, too small on a phone): a little more room on the left and at the bottom for it
+const H = 224, PAD = { l: 32, r: 8, t: 18, b: 30 };
+const bookings = (n) => `${n} booking${n === 1 ? "" : "s"}`;
 
 export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Bookings per day, last 7 days" }) {
   const [hover, setHover] = useState(null);
@@ -54,7 +56,7 @@ export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Book
             </li>
           ))}
         </ul>
-        <button onClick={() => setTable(!table)} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs hover:bg-panel">
+        <button onClick={() => setTable(!table)} className="focus-ring touch-hit ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-3 py-1 text-xs hover:bg-panel md:min-h-7">
           {table ? <><BarChart3 size={14} /> Show as chart</> : <><Table2 size={14} /> Show as table</>}
         </button>
       </div>
@@ -80,7 +82,7 @@ export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Book
             {ticks.map((v) => (
               <g key={v}>
                 <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke={GRID} strokeWidth="1" />
-                <text x={PAD.l - 6} y={y(v) + 3.5} textAnchor="end" fontSize="10" fill={MUTED}>{v}</text>
+                <text x={PAD.l - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill={MUTED}>{v}</text>
               </g>
             ))}
             {days.map((d, i) => {
@@ -104,11 +106,11 @@ export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Book
                     ) : <rect key={s.key} x={x} y={y0 - h} width={barW} height={h} fill={s.color} />;
                   })}
                   </g>
-                  {t > 0 && <text className="bar-label" style={{ animationDelay: `${i * 70 + 380}ms` }} x={cx} y={y(t) - 5} textAnchor="middle" fontSize="11" fontWeight="600" fill={INK}>{t}</text>}
-                  <text x={cx} y={H - 8} textAnchor="middle" fontSize="10.5" fill={hover === i ? INK : MUTED}>{fmtDate(d.date).slice(0, 3)}</text>
+                  {t > 0 && <text className="bar-label" style={{ animationDelay: `${i * 70 + 380}ms` }} x={cx} y={y(t) - 6} textAnchor="middle" fontSize="12" fontWeight="600" fill={INK}>{t}</text>}
+                  <text x={cx} y={H - 9} textAnchor="middle" fontSize="12" fill={hover === i ? INK : MUTED}>{fmtDate(d.date).slice(0, 3)}</text>
                   {/* hit target: the whole column, bigger than the bar */}
                   <rect x={PAD.l + colW * i} y={PAD.t} width={colW} height={plotH + PAD.b} fill="transparent" tabIndex={0}
-                    aria-label={`${fmtDate(d.date)}: ${t} bookings — ${series.map((s) => `${d[s.key] ?? 0} ${s.label}`).join(", ")}`}
+                    aria-label={`${fmtDate(d.date)}: ${bookings(t)} — ${series.map((s) => `${d[s.key] ?? 0} ${s.label}`).join(", ")}`}
                     onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}
                     style={{ outline: "none", cursor: "default" }} />
                 </g>
@@ -119,7 +121,7 @@ export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Book
           {hover != null && (
             <div role="status" className="pointer-events-none absolute top-0 z-10 w-44 rounded-xl border border-line bg-surface p-3 text-xs shadow-[0_8px_24px_-8px_rgb(22_22_46/.2)]"
               style={{ left: `clamp(0px, calc(${((PAD.l + colW * hover + colW / 2) / W) * 100}% - 5.5rem), calc(100% - 11rem))` }}>
-              <div className="mb-1 font-medium">{fmtDate(days[hover].date)} · {total(days[hover])} bookings</div>
+              <div className="mb-1 font-medium">{fmtDate(days[hover].date)} · {bookings(total(days[hover]))}</div>
               {series.map((s) => (
                 <div key={s.key} className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} aria-hidden="true" />

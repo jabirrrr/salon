@@ -226,7 +226,7 @@ export function Tabs({ tabs, value, onChange }) {
           role="tab"
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
-          className={`focus-ring inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${value === t.value ? "bg-ink text-white shadow-btn" : "text-muted hover:bg-white hover:text-ink hover:shadow-xs"}`}
+          className={`focus-ring touch-hit inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${value === t.value ? "bg-ink text-white shadow-btn" : "text-muted hover:bg-white hover:text-ink hover:shadow-xs"}`}
         >
           {t.label}
         </button>
@@ -269,7 +269,7 @@ export function TimeFormatToggle({ className = "" }) {
           aria-checked={timeFmt === v}
           onClick={() => api.setTimeFmt(v)}
           title={v === "12h" ? "Show times like 1:15 PM" : "Show times like 13:15"}
-          className={`focus-ring h-full whitespace-nowrap rounded-md px-2 font-medium transition-colors sm:px-3 ${timeFmt === v ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-ink"}`}
+          className={`focus-ring touch-hit h-full min-w-11 whitespace-nowrap rounded-md px-2 font-medium transition-colors sm:px-3 ${timeFmt === v ? "bg-ink text-white shadow-btn" : "text-muted hover:text-ink"}`}
         >
           {label}
         </button>

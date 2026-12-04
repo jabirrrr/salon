@@ -13,7 +13,7 @@ export default function GenderSwitch({ value, onChange, label = "Services for", 
     <div className="flex flex-wrap gap-1 rounded-xl bg-panel p-1" role="radiogroup" aria-label={label}>
       {choices.map((c) => (
         <button key={c.value} type="button" role="radio" aria-checked={value === c.value} onClick={() => onChange(c.value)}
-          className={`focus-ring flex-1 rounded-lg font-medium transition ${pad} ${value === c.value ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}>
+          className={`focus-ring touch-hit flex-1 rounded-lg font-medium transition ${pad} ${value === c.value ? "bg-ink text-white shadow-btn" : "text-muted hover:text-ink"}`}>
           {c.label}
         </button>
       ))}

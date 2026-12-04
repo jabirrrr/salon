@@ -108,16 +108,18 @@ export default function WhatsAppDemo() {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         {/* The pretend phone */}
         <div className="mx-auto w-full max-w-[380px]">
-          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Pretend customer">
+          {/* phones: one row that scrolls sideways (py-2 keeps the 44px tap areas inside the scroller), so the chat gets the height */}
+          <div className="no-scrollbar -mt-2 mb-1 flex gap-2 overflow-x-auto px-px py-2 md:mt-0 md:mb-3 md:flex-wrap md:overflow-visible md:p-0" role="group" aria-label="Pretend customer">
             {CUSTOMERS.map((k) => (
               <button key={k} onClick={() => setN(k)} aria-pressed={n === k}
-                className={`focus-ring flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs touch-hit ${n === k ? "bg-accent text-white" : "bg-surface ring-1 ring-line"}`}>
+                className={`focus-ring flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs touch-hit ${n === k ? "bg-accent text-white" : "bg-surface ring-1 ring-line"}`}>
                 <Avatar name={`Demo ${k}`} size="xs" /> {n === k ? who(k) : `Demo customer ${k}`}
               </button>
             ))}
           </div>
 
-          <div className="overflow-hidden rounded-[2rem] border-[6px] border-ink bg-[#efe7dd] shadow-xl">
+          {/* The phone frame (bezel) only on tablets and up: on a phone the chat is the screen */}
+          <div className="overflow-hidden rounded-2xl bg-[#efe7dd] shadow-xs md:rounded-[2rem] md:border-[6px] md:border-ink md:shadow-xl">
             <div className="flex items-center gap-3 bg-success-solid px-4 py-3 text-white">
               <Avatar name={org?.name ?? "Salon"} size="sm" />
               <div className="min-w-0 flex-1">
@@ -129,8 +131,10 @@ export default function WhatsAppDemo() {
               </button>
             </div>
 
-            {/* Fixed-height screen: the list and location sheets slide up OVER the chat, so the phone never grows */}
-            <div className="relative h-[440px] overflow-hidden">
+            {/* Fixed-height screen: the list and location sheets slide up OVER the chat, so the phone never grows.
+                Phones: the screen's height less what sits above the chat (top bar, page title, customers, chat header)
+                and below it (message box, bottom bar, safe area), so the message box shows above the bottom bar. */}
+            <div className="relative h-[max(16rem,calc(100dvh_-_26.25rem_-_max(.5rem,env(safe-area-inset-bottom))))] overflow-hidden md:h-[440px]">
             <ol ref={boxRef} className="scroll-thin h-full space-y-2 overflow-y-auto p-3" aria-label="Demo chat" aria-live="polite">
               {st && !msgs.length && (
                 <li className="mx-auto mt-24 max-w-[240px] rounded-xl bg-white/80 p-3 text-center text-xs text-muted">
@@ -147,18 +151,19 @@ export default function WhatsAppDemo() {
                     <div className={`max-w-[82%] rounded-2xl px-3 py-2 text-sm shadow-sm ${out ? "rounded-br-sm bg-[#d9fdd3]" : "rounded-bl-sm bg-white"}`}>
                       {m.from === "staff" && <div className="mb-0.5 text-xs font-medium text-accent">{m.by} (staff)</div>}
                       <span className="whitespace-pre-line break-words">{body}</span>
-                      <div className="mt-0.5 text-right text-[10px] text-muted">{clock(m.at)}</div>
+                      <div className="mt-0.5 text-right text-[11px] text-muted">{clock(m.at)}</div>
+                      {/* reply buttons: 44px high on phones (py-3), as before on wider screens */}
                       {m.choices?.kind === "buttons" && (
                         <div className="-mx-3 -mb-2 mt-1.5 divide-y divide-line border-t border-line">
                           {m.choices.options.map((o) => (
                             <button key={o.id} disabled={busy || !m.active} onClick={() => send({ tap: { id: o.id, label: o.label } })}
-                              className="focus-ring block w-full py-2 text-center text-sm font-medium text-[#027eb5] hover:bg-panel disabled:opacity-50 disabled:hover:bg-transparent">{o.label}</button>
+                              className="focus-ring block w-full py-3 text-center text-sm font-medium text-[#027eb5] hover:bg-panel disabled:opacity-50 disabled:hover:bg-transparent md:py-2">{o.label}</button>
                           ))}
                         </div>
                       )}
                       {m.choices?.kind === "list" && (
                         <button disabled={busy || !m.active} onClick={() => setListOpen(true)}
-                          className="focus-ring -mx-3 -mb-2 mt-1.5 flex w-[calc(100%+1.5rem)] items-center justify-center gap-1.5 border-t border-line py-2 text-sm font-medium text-[#027eb5] hover:bg-panel disabled:opacity-50 disabled:hover:bg-transparent">
+                          className="focus-ring -mx-3 -mb-2 mt-1.5 flex w-[calc(100%+1.5rem)] items-center justify-center gap-1.5 border-t border-line py-3 text-sm font-medium text-[#027eb5] hover:bg-panel disabled:opacity-50 disabled:hover:bg-transparent md:py-2">
                           <List size={15} aria-hidden="true" /> Choose
                         </button>
                       )}
@@ -176,12 +181,12 @@ export default function WhatsAppDemo() {
             {listOpen && lastChoices?.kind === "list" && (
               <div className="absolute inset-x-0 bottom-0 flex max-h-[80%] flex-col rounded-t-2xl bg-white shadow-xl" role="dialog" aria-label="Choose an option">
                 <div className="flex items-center justify-between px-4 py-2 text-xs font-medium text-muted">
-                  Options <button onClick={() => setListOpen(false)} className="focus-ring rounded p-1" aria-label="Close the list"><ChevronDown size={16} /></button>
+                  Options <button onClick={() => setListOpen(false)} className="focus-ring touch-hit rounded p-1.5" aria-label="Close the list"><ChevronDown size={16} /></button>
                 </div>
                 <ul className="scroll-thin min-h-0 flex-1 divide-y divide-line overflow-y-auto">
                   {lastChoices.options.map((o) => (
                     <li key={o.id}>
-                      <button disabled={busy} onClick={() => send({ tap: { id: o.id, label: o.label } })} className="focus-ring block w-full px-4 py-2.5 text-left hover:bg-panel">
+                      <button disabled={busy} onClick={() => send({ tap: { id: o.id, label: o.label } })} className="focus-ring block w-full px-4 py-3 text-left hover:bg-panel md:py-2.5">
                         <div className="text-sm">{o.label}</div>
                         {o.detail && <div className="text-xs text-muted">{o.detail}</div>}
                       </button>
@@ -197,22 +202,23 @@ export default function WhatsAppDemo() {
                 <div className="px-2 pb-1 text-xs text-muted">Send a location as if the customer is standing…</div>
                 {spots.map((b) => (
                   <button key={b.id} role="menuitem" disabled={busy} onClick={() => send({ location: { lat: b.lat + 0.004, lng: b.lng + 0.003 } })}
-                    className="focus-ring block w-full rounded-lg px-2 py-2 text-left text-sm hover:bg-panel">near {b.name}</button>
+                    className="focus-ring block w-full rounded-lg px-2 py-3 text-left text-sm hover:bg-panel md:py-2">near {b.name}</button>
                 ))}
                 <button role="menuitem" disabled={busy} onClick={() => send({ location: { lat: 12.6, lng: 79.9 } })}
-                  className="focus-ring block w-full rounded-lg px-2 py-2 text-left text-sm hover:bg-panel">far from every branch (about 40 km away)</button>
+                  className="focus-ring block w-full rounded-lg px-2 py-3 text-left text-sm hover:bg-panel md:py-2">far from every branch (about 40 km away)</button>
                 {!spots.length && <div className="px-2 py-1 text-xs text-muted">No branch has a map point yet (Hours & closures → Map).</div>}
               </div>
             )}
             </div>
 
-            <form onSubmit={sendText} className="flex items-center gap-2 bg-[#f6f1ea] p-2.5">
+            {/* phones: a 44px message box (16px text, so the phone doesn't zoom in) in the same 56px bar */}
+            <form onSubmit={sendText} className="flex items-center gap-2 bg-[#f6f1ea] p-1.5 md:p-2.5">
               <button type="button" onClick={() => setPinOpen((x) => !x)} aria-expanded={pinOpen} aria-label="Send a location" title="Send a location"
                 className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-white touch-hit"><MapPin size={18} /></button>
               <label className="sr-only" htmlFor="demo-text">Message as {who(n)}</label>
               <input id="demo-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Message" autoComplete="off"
-                className="min-w-0 flex-1 rounded-full bg-white px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-success" />
-              <button disabled={busy || !text.trim()} className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-full bg-success-solid text-white disabled:opacity-50" aria-label="Send">
+                className="h-11 min-w-0 flex-1 rounded-full bg-white px-4 text-base outline-none focus:ring-2 focus:ring-success md:h-auto md:py-2 md:text-sm" />
+              <button disabled={busy || !text.trim()} className="focus-ring touch-hit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-success-solid text-white disabled:opacity-50" aria-label="Send">
                 <Send size={15} />
               </button>
             </form>
@@ -237,7 +243,7 @@ export default function WhatsAppDemo() {
                   {!chat ? "—" : branchOfChat
                     ? <><b className="font-medium">{branchOfChat}</b> staff and the owner. Other branches don't see it.</>
                     : "Every branch, until the customer picks one."}
-                  {chat && canSeeChats && <> <Link to="/chats" className="text-accent underline-offset-2 hover:underline">Open WhatsApp chats</Link></>}
+                  {chat && canSeeChats && <> <Link to="/chats" className="touch-hit -my-1.5 inline-block py-1.5 text-accent underline-offset-2 hover:underline">Open WhatsApp chats</Link></>}
                 </dd>
               </div>
               <div>
@@ -262,7 +268,7 @@ export default function WhatsAppDemo() {
                   <span className="font-medium">{fmtDate(b.date)} · {t(b.start)}</span>
                   <span className="text-muted">{b.service} with {b.stylist} at {b.branch}</span>
                   <span className="ml-auto text-xs capitalize text-muted">{b.state.replace("_", "-")}</span>
-                  <Link to="/day" state={{ date: b.date }} className="text-xs text-accent underline-offset-2 hover:underline">Day view</Link>
+                  <Link to="/day" state={{ date: b.date }} className="touch-hit -my-1.5 inline-block py-1.5 text-xs text-accent underline-offset-2 hover:underline">Day view</Link>
                 </li>
               ))}
             </ul>

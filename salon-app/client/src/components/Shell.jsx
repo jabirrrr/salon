@@ -255,8 +255,8 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
           </NavLink>
         ))}
         {items.length > 5 && (
-          <button onClick={() => setMore((m) => !m)} className={`focus-ring flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium ${more ? "text-accent" : "text-muted"}`} aria-expanded={more}>
-            <span className={`grid h-7 w-12 place-items-center rounded-full ${more ? "bg-accent-soft" : ""}`}><MoreHorizontal size={20} aria-hidden="true" /></span>
+          <button onClick={() => setMore((m) => !m)} className={`focus-ring flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium ${more || items.slice(4).some((n) => loc.pathname.startsWith(n.to)) ? "text-accent" : "text-muted"}`} aria-expanded={more}>
+            <span className={`grid h-7 w-12 place-items-center rounded-full ${more || items.slice(4).some((n) => loc.pathname.startsWith(n.to)) ? "bg-accent-soft shadow-xs" : ""}`}><MoreHorizontal size={20} aria-hidden="true" /></span>
             More
           </button>
         )}
@@ -264,7 +264,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
       {more && (
         <div className="rise fixed inset-x-3 bottom-20 z-30 grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface p-2 shadow-lg md:hidden">
           {items.slice(4).map((n) => (
-            <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="focus-ring flex h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-panel">
+            <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className={({ isActive }) => `focus-ring flex h-11 items-center gap-2 rounded-lg px-3 text-sm ${isActive ? "bg-ink text-white shadow-btn" : "hover:bg-panel"}`}>
               <n.icon size={18} aria-hidden="true" /> {n.label}
             </NavLink>
           ))}

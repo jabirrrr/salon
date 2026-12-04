@@ -62,9 +62,12 @@ export default function Chats() {
   return (
     <Shell title="WhatsApp chats" showBranch={false}
       subtitle={waiting ? `${waiting} waiting for a person` : "Read the bot's chats and take over when a customer needs a person"}>
-      <div className="card grid grid-cols-[minmax(0,1fr)] overflow-hidden md:min-h-[60vh] md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
+      {/* Tablets and up: the panel fills the screen down to the note below it (top bar, title, note and padding:
+          15.625rem while the note takes two lines, 14.625rem from 1280px where it fits on one);
+          the list and the messages scroll inside it, so the reply box stays in view */}
+      <div className="card grid grid-cols-[minmax(0,1fr)] overflow-hidden md:h-[max(28rem,calc(100dvh_-_15.625rem))] md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] xl:h-[max(28rem,calc(100dvh_-_14.625rem))]">
         {/* Chat list: hidden on phones while a chat is open */}
-        <section aria-label="Chats" className={`border-line md:border-r ${openId ? "hidden md:block" : ""}`}>
+        <section aria-label="Chats" className={`border-line md:flex md:min-h-0 md:flex-col md:border-r ${openId ? "hidden" : ""}`}>
           {listError && <div className="p-4"><ErrorNote result={listError} /></div>}
           {list === null && !listError && <div className="p-4" role="status"><span className="sr-only">Loading chats…</span><RowsSkel rows={5} action={false} /></div>}
           {list?.length === 0 && (
@@ -74,7 +77,7 @@ export default function Chats() {
               </Empty>
             </div>
           )}
-          <ul className="scroll-thin max-h-[70vh] divide-y divide-line overflow-y-auto">
+          <ul className="scroll-thin max-h-[70vh] divide-y divide-line overflow-y-auto md:max-h-none md:min-h-0 md:flex-1">
             {(list ?? []).map((c) => (
               <li key={c.id}>
                 <button onClick={() => setOpenId(c.id)} aria-current={openId === c.id ? "true" : undefined}
@@ -101,7 +104,7 @@ export default function Chats() {
         </section>
 
         {/* The open chat */}
-        <section aria-label="Conversation" className={`flex min-w-0 flex-col ${openId ? "" : "hidden md:flex"}`}>
+        <section aria-label="Conversation" className={`flex min-h-0 min-w-0 flex-col ${openId ? "" : "hidden md:flex"}`}>
           {openId
             ? <Conversation key={openId} id={openId} onBack={() => setOpenId(null)} onChanged={loadList} branchName={branchName} when={when} notify={api.notify} />
             : <div className="grid flex-1 place-items-center p-8 text-center text-sm text-muted">Choose a chat to read it.</div>}
@@ -185,7 +188,7 @@ function Conversation({ id, onBack, onChanged, branchName, when, notify }) {
         )}
       </header>
 
-      <ol ref={boxRef} className="scroll-thin flex max-h-[55vh] min-h-[16rem] flex-1 flex-col gap-2 overflow-y-auto bg-panel/50 px-4 py-4" aria-label={`Messages with ${nameOf(c)}`}>
+      <ol ref={boxRef} className="scroll-thin flex max-h-[55vh] min-h-[16rem] flex-1 flex-col gap-2 overflow-y-auto bg-panel/50 px-4 py-4 md:max-h-none md:min-h-0" aria-label={`Messages with ${nameOf(c)}`}>
         {data.messages.length === 0 && <li className="text-center text-xs text-muted">No messages kept for this chat.</li>}
         {data.messages.map((m) => {
           const mineSide = m.from !== "customer";

@@ -29,6 +29,25 @@ function useWidth(min = 260) {
   return [ref, w];
 }
 
+// Width of a chart label in the page font (canvas measure; a generous estimate where there is no canvas).
+let measureCtx;
+function textWidth(s, size = 11, weight = 400) {
+  try {
+    measureCtx ??= document.createElement("canvas").getContext("2d");
+    measureCtx.font = `${weight} ${size}px Outfit, ui-sans-serif, system-ui, sans-serif`;
+    return measureCtx.measureText(s).width;
+  } catch {
+    return s.length * size * 0.62;
+  }
+}
+
+/** Where a label centred on cx goes so it stays inside 0..W: the middle, or inset with start / end at the edge. */
+function placeLabel(cx, w, W, edge = 2) {
+  if (cx + w / 2 > W - edge) return { anchor: "end", at: W - edge, from: W - edge - w, to: W - edge };
+  if (cx - w / 2 < edge) return { anchor: "start", at: edge, from: edge, to: edge + w };
+  return { anchor: "middle", at: cx, from: cx - w / 2, to: cx + w / 2 };
+}
+
 function Tip({ x, y, children, width }) {
   const left = Math.min(Math.max(x, 70), width - 70);
   return (
@@ -67,18 +86,36 @@ export function Meter({ pct, label }) {
 export function TrendChart({ days, valueKey = "completed", format = (v) => String(v), label }) {
   const [box, W] = useWidth();
   const [hover, setHover] = useState(null);
-  const H = 220, P = { l: 36, r: 12, t: 16, b: 28 };
+  const H = 220;
   const vals = days.map((d) => d[valueKey]);
   const max = Math.max(1, ...vals);
   const step = niceStep(max * 1.2);
   const top = Math.ceil((max * 1.2) / step) * step;   // headroom above the highest point for its label
+  const ticks = []; for (let v = 0; v <= top; v += step) ticks.push(v);
+  // the left margin fits the widest value label (₹1.2L needs more room than 12)
+  const P = { l: Math.max(36, Math.ceil(Math.max(...ticks.map((t) => textWidth(format(t))))) + 14), r: 12, t: 16, b: 28 };
   const pw = W - P.l - P.r, ph = H - P.t - P.b;
   const x = (i) => P.l + (days.length === 1 ? pw / 2 : (i / (days.length - 1)) * pw);
   const y = (v) => P.t + ph - (v / top) * ph;
   const line = vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
-  const ticks = []; for (let v = 0; v <= top; v += step) ticks.push(v);
-  const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor(pw / 70))));
+  // Day labels (UI audit 2026-12-05): spaced by their measured width so they never overlap, the last day always
+  // shown, and a label at either end inset (start / end anchored) instead of running past the chart and being cut.
+  const dayText = days.map((d) => fmtDate(d.date).slice(4));
+  const GAP = 12;
+  const every = Math.max(1, Math.ceil((Math.max(0, ...dayText.map((s) => textWidth(s))) + GAP) / (days.length > 1 ? pw / (days.length - 1) : pw)));
+  const dayLabel = (i) => ({ i, ...placeLabel(x(i), textWidth(dayText[i]), W) });
+  const xLabels = [];
+  if (days.length) {
+    const last = dayLabel(days.length - 1);
+    for (let i = 0; i < days.length - 1; i += every) {
+      const p = dayLabel(i), prev = xLabels.at(-1);
+      if ((prev && p.from < prev.to + GAP) || p.to + GAP > last.from) continue;
+      xLabels.push(p);
+    }
+    xLabels.push(last);
+  }
   const peak = vals.indexOf(Math.max(...vals));
+  const peakLabel = placeLabel(x(peak), textWidth(format(vals[peak] ?? 0), 11, 600), W);
   const onMove = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     const i = Math.round(((e.clientX - r.left - P.l) / pw) * (days.length - 1));
@@ -86,22 +123,23 @@ export function TrendChart({ days, valueKey = "completed", format = (v) => Strin
   };
   return (
     <div ref={box} className="relative" onMouseLeave={() => setHover(null)}>
-      <svg width={W} height={H} role="img" aria-label={label} onMouseMove={onMove} className="block touch-none">
+      {/* pan-y: a finger on the chart still scrolls the page on phones (the readout is for mouse hover) */}
+      <svg width={W} height={H} role="img" aria-label={label} onMouseMove={onMove} className="block touch-pan-y">
         {ticks.map((t) => (
           <g key={t}>
             <line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke={GRID} />
             <text x={P.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill={MUTED} style={{ fontVariantNumeric: "tabular-nums" }}>{format(t)}</text>
           </g>
         ))}
-        {days.map((d, i) => i % every === 0 && (
-          <text key={d.date} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={MUTED}>{fmtDate(d.date).slice(4)}</text>
+        {xLabels.map((p) => (
+          <text key={days[p.i].date} x={p.at} y={H - 8} textAnchor={p.anchor} fontSize="11" fill={MUTED}>{dayText[p.i]}</text>
         ))}
         <path d={`${line}L${x(days.length - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill={ACCENT} opacity="0.1" />
         <path d={line} fill="none" stroke={ACCENT} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {vals[peak] > 0 && hover == null && (
           <g>
             <circle cx={x(peak)} cy={y(vals[peak])} r="4" fill={ACCENT} stroke="#fff" strokeWidth="2" />
-            <text x={x(peak)} y={y(vals[peak]) - 10} textAnchor="middle" fontSize="11" fontWeight="600" fill={INK}>{format(vals[peak])}</text>
+            <text x={peakLabel.at} y={y(vals[peak]) - 10} textAnchor={peakLabel.anchor} fontSize="11" fontWeight="600" fill={INK}>{format(vals[peak])}</text>
           </g>
         )}
         {hover != null && (
@@ -132,7 +170,8 @@ export function RankedBars({ rows, format = (v) => String(v), onPick, empty = "N
   const max = fixedMax ?? Math.max(1, ...rows.map((r) => r.value ?? 0));
   if (!rows.length) return <p className="py-6 text-center text-sm text-muted">{empty}</p>;
   return (
-    <ul className="space-y-2.5">
+    // a row you can tap is 44px tall on phones (UI audit 2026-12-05); from md the rows keep their compact size
+    <ul className={onPick ? "space-y-1 md:space-y-2.5" : "space-y-2.5"}>
       {rows.map((r) => {
         const pct = r.value == null ? 0 : Math.max(r.value > 0 ? 2 : 0, (r.value / max) * 100);
         const Row = onPick ? "button" : "div";
@@ -140,7 +179,7 @@ export function RankedBars({ rows, format = (v) => String(v), onPick, empty = "N
           <li key={r.id}>
             <Row onClick={onPick ? () => onPick(r.id) : undefined} onMouseEnter={() => setHover(r.id)} onMouseLeave={() => setHover(null)}
               onFocus={() => setHover(r.id)} onBlur={() => setHover(null)}
-              className={`grid w-full grid-cols-[minmax(5.5rem,8rem)_minmax(0,1fr)] items-center gap-3 rounded-lg text-left ${onPick ? "focus-ring hover:bg-panel" : ""} px-1 py-0.5`}
+              className={`grid w-full grid-cols-[minmax(5.5rem,8rem)_minmax(0,1fr)] items-center gap-3 rounded-lg text-left ${onPick ? "focus-ring min-h-11 hover:bg-panel md:min-h-0" : ""} px-1 py-0.5`}
               aria-label={`${r.label}: ${r.value == null ? "no data" : format(r.value)}`}>
               <span className="flex min-w-0 items-center gap-2 text-sm">
                 {r.dot && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: r.dot }} aria-hidden="true" />}

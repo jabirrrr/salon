@@ -101,6 +101,10 @@ export default function BookingModal({ initial, onClose }) {
     api.notify(`${r.customer.name} added`);
   };
 
+  // Book stays disabled until these are chosen; the footer says what is still missing.
+  const missing = [!form.customer && "a customer", !form.service && "a service", !form.start && "a start time"].filter(Boolean);
+  const missingText = missing.length ? `Choose ${missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}` : missing[0]} to book.` : "";
+
   const submit = async () => {
     if (busy) return;
     if (!form.customer) return setResult({ ok: false, code: "VALIDATION_FAILED", message: "Choose a customer first." });
@@ -121,8 +125,10 @@ export default function BookingModal({ initial, onClose }) {
       onClose={onClose}
       footer={
         <>
+          {/* phones: the hint on its own line above Close and Book; wider screens: on the left of them */}
+          {missingText && <p id="booking-missing" className="basis-full self-center text-xs text-muted sm:mr-auto sm:basis-auto">{missingText}</p>}
           <Button variant="soft" onClick={onClose}>Close</Button>
-          <Button onClick={submit} icon={CheckCircle2} disabled={busy}>{busy ? "Booking…" : "Book"}</Button>
+          <Button onClick={submit} icon={CheckCircle2} disabled={busy || missing.length > 0} aria-describedby={missingText ? "booking-missing" : undefined}>{busy ? "Booking…" : "Book"}</Button>
         </>
       }
     >
@@ -136,7 +142,7 @@ export default function BookingModal({ initial, onClose }) {
                   <div className="text-sm font-medium">{chosen.name}</div>
                   <div className="label">{fmtPhone(chosen.phone)}</div>
                 </div>
-                <button className="text-xs text-link hover:underline" onClick={() => setForm((f) => ({ ...f, customer: "" }))}>Change</button>
+                <button className="focus-ring touch-hit rounded py-1.5 text-xs text-link hover:underline" onClick={() => setForm((f) => ({ ...f, customer: "" }))}>Change</button>
               </div>
             ) : (
               <div className="rounded-2xl bg-panel p-2">
@@ -144,9 +150,10 @@ export default function BookingModal({ initial, onClose }) {
                   <Search size={16} className="absolute left-3 top-3 text-muted" />
                   <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setResult(null); }} placeholder="Name or phone (e.g. 90000 00002)" className={`${inputCls} bg-white pl-9`} />
                 </div>
-                <div className="scroll-thin mt-2 max-h-36 space-y-1 overflow-y-auto">
+                {/* phones: no inner scroller (the sheet itself scrolls, one scroll); wider screens: a 144px list */}
+                <div className="scroll-thin mt-2 space-y-1 md:max-h-36 md:overflow-y-auto">
                   {matches.map((c) => (
-                    <button key={c.id} onClick={() => setForm((f) => ({ ...f, customer: c.id }))} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm hover:bg-white">
+                    <button key={c.id} onClick={() => setForm((f) => ({ ...f, customer: c.id }))} className="flex w-full items-center gap-2 rounded-xl px-2 py-2.5 text-left text-sm hover:bg-white md:py-2">
                       <Avatar name={c.name} size="xs" /> {c.name} <span className="ml-auto text-xs text-muted">{fmtPhone(c.phone)}</span>
                     </button>
                   ))}
@@ -168,7 +175,7 @@ export default function BookingModal({ initial, onClose }) {
                 ) : (
                   <button
                     onClick={() => { setAdding(true); setNewPhone(tenDigits(qDigits)); if (!qDigits) setNewName(query.trim()); }}
-                    className="mt-1 flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-xs font-medium text-accent hover:bg-white"
+                    className="mt-1 flex min-h-11 w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-xs font-medium text-accent hover:bg-white md:min-h-0"
                   >
                     <UserPlus size={14} /> Add a new customer
                   </button>
@@ -181,19 +188,24 @@ export default function BookingModal({ initial, onClose }) {
               <span className="label mb-1 block font-medium">Services for</span>
               <GenderSwitch value={gender} onChange={(g) => { setGender(g); setResult(null); }} />
             </div>
-            <Field label="Service">
-              <Select value={form.service} onChange={set("service")} options={services.map((s) => ({ value: s.id, label: `${s.name} · ${s.minutes} min` }))} />
-            </Field>
+            {/* Service and start time take the whole row, so "Beard trim · 20 min" is never cut off */}
+            <div className="col-span-2">
+              <Field label="Service">
+                <Select value={form.service} onChange={set("service")} options={services.map((s) => ({ value: s.id, label: `${s.name} · ${s.minutes} min` }))} />
+              </Field>
+            </div>
             <Field label="Stylist">
               <Select value={form.stylist} onChange={set("stylist")} options={stylistsAt(db, branch)} />
             </Field>
             <Field label="Date">
               <input type="date" value={form.date} min={now.date} onChange={set("date")} className={inputCls} />
             </Field>
-            <Field label="Start time" hint={hours ? `Branch open ${t(hours.open)}–${t(hours.close)} · past times are greyed out` : "Branch closed that day"}>
-              <Select value={form.start} onChange={set("start")} disabled={!hours} placeholder="Choose…"
-                options={times.map((x) => ({ value: x, label: tBoth(x), disabled: stamp(form.date, x) < nowStamp }))} />
-            </Field>
+            <div className="col-span-2">
+              <Field label="Start time" hint={hours ? `Branch open ${t(hours.open)}–${t(hours.close)} · past times are greyed out` : "Branch closed that day"}>
+                <Select value={form.start} onChange={set("start")} disabled={!hours} placeholder="Choose…"
+                  options={times.map((x) => ({ value: x, label: tBoth(x), disabled: stamp(form.date, x) < nowStamp }))} />
+              </Field>
+            </div>
           </div>
           {svc && <div className="text-xs text-muted">{svc.name}: {svc.minutes} minutes · {rupees(svc.price)} (price shown to desk staff only)</div>}
           {live && (live.ok ? (
@@ -223,7 +235,7 @@ export default function BookingModal({ initial, onClose }) {
               <button
                 key={`${s.date}${s.start}${s.stylist}`}
                 onClick={() => { setForm((f) => ({ ...f, date: s.date, start: s.start, stylist: s.stylist })); setResult(null); }}
-                className={`pill focus-ring w-full justify-between !gap-3 !h-8 !pl-3 !pr-1 text-left text-xs transition ${s.date === form.date && s.start === form.start && s.stylist === form.stylist ? "bg-ink text-white" : "pill-booked hover:opacity-90"}`}
+                className={`pill focus-ring w-full justify-between !gap-3 !h-11 !pl-3 !pr-1 text-left text-xs transition md:!h-8 ${s.date === form.date && s.start === form.start && s.stylist === form.stylist ? "bg-ink text-white shadow-btn" : "pill-booked hover:opacity-90"}`}
               >
                 <span>{fmtDate(s.date)} · {t(s.start)} · {s.stylist}</span>
                 <span className="pill-badge !h-5 !min-w-5 !text-xs">{svc?.minutes}</span>

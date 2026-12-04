@@ -66,7 +66,7 @@ function People() {
     <section className="card card-pad">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-medium"><Users size={16} aria-hidden="true" /> People ({shown.length}{shown.length !== everyone.length ? ` of ${everyone.length}` : ""})</h2>
-        <Button variant="primary" icon={UserPlus} size="sm" onClick={() => setAddPerson(true)}>Add person</Button>
+        <Button variant="primary" icon={UserPlus} onClick={() => setAddPerson(true)}>Add person</Button>
       </div>
       <div className={`mb-3 grid gap-2 ${myBranches.length > 1 || isOwner ? "sm:grid-cols-[minmax(0,1fr)_12rem_12rem]" : "sm:grid-cols-[minmax(0,1fr)_12rem]"}`}>
         <label className="relative block">
@@ -80,22 +80,40 @@ function People() {
       <div className="space-y-2">
         {shown.map((u) => {
           const off = u.active === false;
+          const where = branchNames(u);
+          // a GM only for people who work ONLY at the GM's branches (the server refuses the others)
+          const chat = canSwitchChats(user) && !off && CHAT_ROLES.includes(u.role)
+            && (isOwner || (u.editId && u.branches !== "all" && u.branches.every((b) => mine.includes(b))));
+          const canEdit = u.editId && u.role !== "owner";
+          // Phones and tablets (UI audit 2026-12-05): name and role get the whole first line; branches, WhatsApp and
+          // Edit follow below, always in that order, WhatsApp and Edit together on the right. From lg: fixed columns
+          // (person | branches | WhatsApp | Edit), so they line up even when a row has no WhatsApp or no Edit.
           return (
-            <div key={u.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-panel px-3 py-3">
-              <span className={off ? "opacity-50" : ""}><Avatar name={u.id} size="sm" /></span>
-              <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
-                <div className="truncate text-sm font-medium">{u.id}</div>
-                <div className="label">{u.label}</div>
+            <div key={u.id} className="flex flex-col gap-2 rounded-2xl bg-panel px-3 py-3 lg:grid lg:grid-cols-[minmax(12rem,20rem)_minmax(0,1fr)_8.5rem_5.5rem] lg:items-center lg:gap-3">
+              <div className="flex min-w-0 items-center gap-3 lg:col-start-1 lg:row-start-1">
+                <span className={off ? "opacity-50" : ""}><Avatar name={u.id} size="sm" /></span>
+                <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
+                  <div className="truncate text-sm font-medium">{u.id}</div>
+                  <div className="label truncate">{u.label}</div>
+                </div>
               </div>
-              {off
-                ? <span className="rounded-full bg-neutral-soft px-3 py-1 text-xs text-neutral">Switched off</span>
-                : <span className={`max-w-full truncate rounded-full px-3 py-1 text-xs ${u.branches !== "all" && !u.branches.length ? "bg-danger-soft text-danger" : "bg-white"}`}>{branchNames(u)}</span>}
-              {/* a GM only for people who work ONLY at the GM's branches (the server refuses the others) */}
-              {canSwitchChats(user) && !off && CHAT_ROLES.includes(u.role)
-                && (isOwner || (u.editId && u.branches !== "all" && u.branches.every((b) => mine.includes(b)))) && <ChatAccessButton person={u} />}
-              {u.editId && u.role !== "owner" && (
-                <Button variant="soft" icon={Pencil} size="sm" onClick={() => setEditStaff(u)} aria-label={`Edit ${u.id}`}>Edit</Button>
-              )}
+              <div className="flex min-h-8 flex-wrap items-center gap-2 sm:pl-11 lg:contents">
+                <div className="flex min-w-0 max-w-full lg:col-start-2 lg:row-start-1">
+                  {off
+                    ? <span className="rounded-full bg-neutral-soft px-3 py-1 text-xs text-neutral">Switched off</span>
+                    : <span title={where} className={`max-w-full truncate rounded-full px-3 py-1 text-xs ${u.branches !== "all" && !u.branches.length ? "bg-danger-soft text-danger" : "bg-white"}`}>{where}</span>}
+                </div>
+                {(chat || canEdit) && (
+                  <div className="ml-auto flex items-center gap-2 lg:contents">
+                    {chat && <ChatAccessButton person={u} className="lg:col-start-3 lg:row-start-1 lg:justify-self-start" />}
+                    {/* below 640px the pencil alone, so the branch, WhatsApp and Edit fit on one line */}
+                    {canEdit && (
+                      <Button variant="soft" icon={Pencil} size="sm" className="max-sm:min-w-0 lg:col-start-4 lg:row-start-1 lg:justify-self-end"
+                        onClick={() => setEditStaff(u)} aria-label={`Edit ${u.id}`}><span className="max-sm:hidden">Edit</span></Button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           );
         })}
@@ -150,7 +168,8 @@ function Tile({ icon: Icon, label, value, sub, children }) {
       <div className="flex items-center gap-2 text-xs font-medium text-muted"><Icon size={14} aria-hidden="true" />{label}</div>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
-          <div className="truncate text-2xl font-semibold leading-none text-ink">{value}</div>
+          {/* leading-tight: `truncate` clips to the line box, and a 24px box cut the tops and tails of ₹, commas and 9s */}
+          <div className="truncate text-2xl font-semibold leading-tight text-ink">{value}</div>
           {sub && <div className="mt-1 text-xs text-muted">{sub}</div>}
         </div>
         {children}
@@ -292,12 +311,12 @@ function Performance() {
           <div className={`grid gap-4 ${showsBranches ? "lg:grid-cols-2" : ""}`}>
             {/* What happened to each stylist's bookings */}
             <Card title="Visit outcomes" sub="Each stylist's bookings in this period" right={<OutcomeLegend />}>
-              <ul className="space-y-3">
+              <ul className="space-y-1 md:space-y-3">
                 {[...st].sort((a, b) => b.completed - a.completed).map((s) => {
                   const total = OUTCOMES.reduce((n, o) => n + outcomeValue(s, o.key), 0);
                   return (
                     <li key={s.id} className="grid grid-cols-[minmax(5rem,7rem)_minmax(0,1fr)_2.5rem] items-center gap-3">
-                      <button onClick={() => setOpen(s)} className="focus-ring flex min-w-0 items-center gap-2 rounded text-left text-sm"><Avatar name={s.name} size="xs" /><span className="truncate">{s.name}</span></button>
+                      <button onClick={() => setOpen(s)} className="focus-ring flex min-h-11 min-w-0 items-center gap-2 rounded text-left text-sm md:min-h-0"><Avatar name={s.name} size="xs" /><span className="truncate">{s.name}</span></button>
                       <OutcomeBar s={s} />
                       <span className="text-right text-xs tabular-nums text-muted">{total}</span>
                     </li>
@@ -325,7 +344,7 @@ function Performance() {
 
           {/* Every number, as a table */}
           <section className="card card-pad">
-            <button onClick={() => setShowTable((x) => !x)} aria-expanded={showTable} className="focus-ring flex w-full items-center justify-between gap-2 rounded text-left">
+            <button onClick={() => setShowTable((x) => !x)} aria-expanded={showTable} className="focus-ring -my-2.5 flex min-h-11 w-full items-center justify-between gap-2 rounded text-left md:my-0 md:min-h-0">
               <span className="flex items-center gap-2 text-base font-medium"><Table2 size={16} aria-hidden="true" /> All numbers as a table</span>
               <ChevronDown size={16} className={`text-muted transition-transform ${showTable ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
@@ -336,14 +355,15 @@ function Performance() {
                     <tr className="text-left">
                       {COLUMNS.map((c) => (
                         <th key={c.key} scope="col" className="whitespace-nowrap px-2 py-2 font-medium" aria-sort={sort.key === c.key ? (sort.desc ? "descending" : "ascending") : "none"}>
-                          <button onClick={() => sortBy(c.key)} className="focus-ring inline-flex items-center gap-1 rounded text-muted hover:text-ink">
+                          <button onClick={() => sortBy(c.key)} className="focus-ring inline-flex min-h-11 items-center gap-1 rounded text-muted hover:text-ink md:min-h-0">
                             {c.label}{sort.key === c.key && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
                           </button>
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line tabular-nums">
+                  {/* a row is tapped for its details: 44px tall on phones */}
+                  <tbody className="divide-y divide-line tabular-nums max-md:[&_td]:py-3">
                     {tableRows.map((s) => (
                       <tr key={s.id} onClick={() => setOpen(s)} className="cursor-pointer hover:bg-panel">
                         <td className="whitespace-nowrap px-2 py-2 font-medium">{s.name}{!s.active && <span className="text-xs text-muted"> (off)</span>}</td>

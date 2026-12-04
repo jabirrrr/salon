@@ -125,7 +125,7 @@ export default function NotificationBell() {
   return (
     <>
       <button ref={btn} onClick={toggle} aria-label={count ? `Notifications, ${count} new` : "Notifications"} aria-expanded={open}
-        className="focus-ring relative grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-panel">
+        className="focus-ring touch-hit relative grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-panel">
         <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
         {count > 0 && (
           <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger-solid px-1 text-[11px] font-semibold text-white">

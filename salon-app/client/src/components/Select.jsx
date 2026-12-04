@@ -8,7 +8,7 @@ import { Check, ChevronDown } from "lucide-react";
 // The list is drawn on <body> so a modal's scroll area never clips it, and it flips above when there is no room below.
 // variant "field" = form box (default), "pill" = small rounded filter in a header.
 const FIELD = "focus-ring flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm transition-colors hover:border-line-strong data-[open=true]:border-accent data-[open=true]:ring-2 data-[open=true]:ring-accent/20 md:h-10";
-const PILL = "focus-ring inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface pl-4 pr-3 text-sm font-medium transition-colors hover:bg-panel";
+const PILL = "focus-ring touch-hit inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface pl-4 pr-3 text-sm font-medium transition-colors hover:bg-panel";
 const MAX_LIST = 264;
 const SEARCH_FROM = 9;   // more choices than this: a search box at the top of the list
 

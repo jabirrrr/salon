@@ -36,7 +36,7 @@ export default function Stylists() {
         <label className="relative w-full sm:ml-auto sm:w-56">
           <span className="sr-only">Search stylists</span>
           <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search stylists" className="focus-ring h-10 w-full rounded-full border border-line bg-white pl-9 pr-4 text-sm outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search stylists" className="focus-ring h-11 w-full rounded-full border border-line bg-white pl-9 pr-4 text-sm outline-none md:h-10" />
         </label>
       </div>
 
@@ -59,7 +59,7 @@ export default function Stylists() {
           return (
             <article key={s.id} className="rise card relative p-5">
               <div className="notch">
-                <button onClick={() => setBooking({ stylist: s.id, branch: s.branches.includes(branchId) ? branchId : s.branches.find((b) => mine.includes(b)) })} aria-label={`Book with ${s.id}`} title={`Book with ${s.id}`} className="focus-ring hover:text-accent">
+                <button onClick={() => setBooking({ stylist: s.id, branch: s.branches.includes(branchId) ? branchId : s.branches.find((b) => mine.includes(b)) })} aria-label={`Book with ${s.id}`} title={`Book with ${s.id}`} className="focus-ring touch-hit hover:text-accent">
                   <CalendarPlus size={16} />
                 </button>
               </div>

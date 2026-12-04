@@ -45,7 +45,7 @@ export default function Customers() {
         <label className="relative w-full sm:ml-auto sm:w-64">
           <span className="sr-only">Search name or phone</span>
           <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone" className="focus-ring h-10 w-full rounded-full border border-line bg-white pl-9 pr-4 text-sm outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone" className="focus-ring h-11 w-full rounded-full border border-line bg-white pl-9 pr-4 text-sm outline-none md:h-10" />
         </label>
       </div>
 
@@ -82,8 +82,9 @@ export default function Customers() {
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <span className="label font-medium">Services for</span>
-                <GenderSwitch size="sm" label={`Services for ${c.name}`} value={c.gender ?? ""} onChange={async (g) => {
-                  if (g === c.gender) return;
+                {/* nothing saved yet shows as "All" (every service is listed); nothing is saved until a tap changes it */}
+                <GenderSwitch size="sm" label={`Services for ${c.name}`} value={c.gender || "all"} onChange={async (g) => {
+                  if (g === (c.gender || "all")) return;
                   const r = await api.setCustomerGender(c, g);
                   api.notify(r.ok ? `${c.name}: ${{ men: "men's", women: "women's", all: "all" }[g]} services first` : r.message ?? "Couldn't save that. Try again.", r.ok ? "ok" : "error");
                 }} />

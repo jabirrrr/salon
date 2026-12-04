@@ -126,7 +126,8 @@ h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.01em; }
 /* Small buttons keep a 44px touch target on phones without looking bigger */
 /* the tap area grows around ITS OWN control: without position:relative it stretched to the whole screen (QA 2026-12-04) */
 .touch-hit { position: relative; }
-@media (pointer: coarse) { .touch-hit::after { content: ""; position: absolute; inset: -6px; } }
+/* 8px on every side: a 28px control becomes a 44px tap area on phones (UI check 2026-12-05) */
+@media (pointer: coarse) { .touch-hit::after { content: ""; position: absolute; inset: -8px; } }
 
 /* Loading placeholder */
 .skeleton { background: linear-gradient(90deg, var(--color-panel) 0%, var(--color-panel-hover) 50%, var(--color-panel) 100%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; border-radius: 8px; }

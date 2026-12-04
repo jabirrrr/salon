@@ -57,16 +57,17 @@ export default function DayView() {
       {/* Toolbar */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1 rounded-lg bg-white p-1 border border-line">
-          <button aria-label="Previous day" onClick={() => setDate(addDays(date, -1))} className="focus-ring grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronLeft size={16} /></button>
+          {/* 32px buttons with a 48px tap area on touch screens (touch-hit) */}
+          <button aria-label="Previous day" onClick={() => setDate(addDays(date, -1))} className="focus-ring touch-hit grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronLeft size={16} /></button>
           <span className="flex items-center gap-2 px-2 text-sm font-medium"><CalendarDays size={16} className="text-muted" /> {fmtDateLong(date)}</span>
-          <button aria-label="Next day" onClick={() => setDate(addDays(date, 1))} className="focus-ring grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
+          <button aria-label="Next day" onClick={() => setDate(addDays(date, 1))} className="focus-ring touch-hit grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
         </div>
         {date !== now.date && <Button variant="soft" onClick={() => setDate(now.date)}>Back to today</Button>}
         <span className="inline-flex items-center gap-2 py-1 pl-1 pr-3 text-sm text-muted">
           <span className="grid h-7 w-7 place-items-center rounded-full bg-accent-soft text-xs font-medium text-accent">{activeCount}</span>
           still booked
         </span>
-        <button onClick={() => setHide(!hide)} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel">
+        <button onClick={() => setHide(!hide)} className="focus-ring touch-hit ml-auto inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel">
           {hide ? <EyeOff size={16} /> : <Eye size={16} />} {hide ? "Cancelled and moved hidden" : "Showing all states"}
         </button>
       </div>
@@ -82,7 +83,8 @@ export default function DayView() {
           {/* Desktop / tablet grid */}
           <div className="card hidden overflow-hidden p-4 md:block">
             <div className="scroll-thin overflow-x-auto">
-              <div className="grid min-w-[560px] gap-3" style={{ gridTemplateColumns: `52px repeat(${cols.length}, minmax(220px, 1fr))` }}>
+              {/* pb-3: room for the last hour label, which sits half below the grid's last line (no stray inner scrollbar) */}
+              <div className="grid min-w-[560px] gap-3 pb-3" style={{ gridTemplateColumns: `52px repeat(${cols.length}, minmax(220px, 1fr))` }}>
                 <div />
                 {cols.map(({ st, shift, absence }) => (
                   <div key={st} className="flex items-center gap-3 rounded-2xl bg-panel px-3 py-3">
@@ -133,20 +135,25 @@ export default function DayView() {
                         const svc = db.services.find((k) => k.id === x.service);
                         const top = (toMin(x.start) - open0) * PX;
                         const h = Math.max(apptMinutes(db, x) * PX - 4, 34);
+                        const short = h < 46;   // a 20- or 30-minute block: one line, name truncated, time always whole
+                        const state = ({ booked: "Booked", completed: "Completed", cancelled: "Cancelled", no_show: "No-show", rescheduled: "Moved" })[x.state];
                         return (
                           <button
                             key={x.id}
                             onClick={() => setOpen(x.id)}
-                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 p-3 text-left shadow-xs transition-shadow hover:shadow-md pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
+                            title={`${c.name}${x.walkIn ? " (walk-in)" : ""}${c.demo ? " · Demo" : ""} · ${t(x.start)}–${t(endOf(db, x))} · ${svc.name} · ${state}`}
+                            className={`@container focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 text-left shadow-xs transition-shadow hover:shadow-md pill-${x.state} ${short ? "px-3 py-1.5" : "p-3"} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
                             style={{ top: top + 2, height: h, display: "block" }}
                           >
-                            <div className="flex items-center gap-2">
-                              <span className="truncate text-sm font-medium text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span><DemoTag show={c.demo} />
-                              <span className="ml-auto text-xs text-ink/60">{t(x.start)}–{t(endOf(db, x))}</span>
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="min-w-0 truncate text-sm font-medium text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span>
+                              {/* short blocks keep the Demo tag when the column is wide enough (UI recheck 2026-12-05) */}
+                              {short ? (c.demo && <span className="hidden shrink-0 @[16rem]:inline-flex"><DemoTag show /></span>) : <DemoTag show={c.demo} />}
+                              <span className="ml-auto shrink-0 whitespace-nowrap text-xs text-ink/60">{t(x.start)}–{t(endOf(db, x))}</span>
                             </div>
-                            {h >= 46 && (
+                            {!short && (
                               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink/70">
-                                {svc.name} · <b className="font-medium">{({ booked: "Booked", completed: "Completed", cancelled: "Cancelled", no_show: "No-show", rescheduled: "Moved" })[x.state]}</b>
+                                {svc.name} · <b className="font-medium">{state}</b>
                                 <SourceTag source={x.source} />
                               </div>
                             )}
@@ -178,9 +185,10 @@ export default function DayView() {
 
           {/* Phone agenda (375 px) */}
           <div className="md:hidden">
-            <div className="mb-3 flex gap-2 overflow-x-auto">
+            {/* py-2 (offset by -mt-2 / mb-1): the sideways scroller would otherwise cut off the chips' 44px tap areas */}
+            <div className="-mt-2 mb-1 flex gap-2 overflow-x-auto py-2">
               {cols.map(({ st }) => (
-                <button key={st} onClick={() => setMobileStylist(st)} className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ${mSel === st ? "bg-accent text-white shadow-btn" : "bg-white shadow-xs"}`}>
+                <button key={st} onClick={() => setMobileStylist(st)} className={`focus-ring touch-hit flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ${mSel === st ? "bg-accent text-white shadow-btn" : "bg-white shadow-xs"}`}>
                   <Avatar name={st} size="xs" /> {st}
                 </button>
               ))}

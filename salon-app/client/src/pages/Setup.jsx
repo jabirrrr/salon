@@ -30,7 +30,7 @@ export default function Setup() {
       <section className="card card-pad">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-medium"><Scissors size={16} /> Services</h2>
-          {canManage && <Button variant="primary" icon={Plus} size="sm" onClick={() => setEditService("new")}>Add service</Button>}
+          {canManage && <Button variant="primary" icon={Plus} onClick={() => setEditService("new")}>Add service</Button>}
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           {groupByAudience(services).map((g) => (
@@ -62,7 +62,7 @@ export default function Setup() {
 export const CHAT_ROLES = ["manager", "receptionist"];   // the owner and General managers always have it; stylists never
 /** Who sees the WhatsApp switch: the owner; a General manager too (the server refuses people shared with other branches). */
 export const canSwitchChats = (user) => ["owner", "gm"].includes(user.role);
-export function ChatAccessButton({ person }) {
+export function ChatAccessButton({ person, className = "" }) {
   const { api } = useStore();
   const [busy, setBusy] = useState(false);
   const on = person.chatAccess === true;
@@ -77,9 +77,9 @@ export function ChatAccessButton({ person }) {
     <button type="button" onClick={flip} disabled={busy} aria-pressed={on}
       aria-label={`WhatsApp chats for ${person.id}: ${on ? "on" : "off"}`}
       title={on ? "Can read and reply to WhatsApp chats. Tap to switch off." : "Can't use WhatsApp chats. Tap to switch on."}
-      className={`focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors disabled:opacity-50 ${on
+      className={`focus-ring touch-hit inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors disabled:opacity-50 ${on
         ? "bg-success-solid text-white hover:opacity-90"
-        : "bg-surface text-muted ring-1 ring-inset ring-line hover:bg-panel hover:text-ink"}`}>
+        : "bg-surface text-muted ring-1 ring-inset ring-line hover:bg-panel hover:text-ink"} ${className}`}>
       <MessageCircle size={14} aria-hidden="true" /> WhatsApp: {on ? "on" : "off"}
     </button>
   );
@@ -89,7 +89,8 @@ export function ChatAccessButton({ person }) {
 
 function Switch({ checked, disabled, onChange, label, title }) {
   return (
-    <label className={`flex items-center gap-2 text-xs ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`} title={title}>
+    // 44px tall on phones (the whole label is the tap target); touch screens get the wider tap area too
+    <label className={`touch-hit flex min-h-11 items-center gap-2 text-xs md:min-h-0 ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`} title={title}>
       {label}
       <input type="checkbox" className="peer sr-only" checked={!!checked} disabled={disabled} onChange={onChange} />
       <span className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors peer-checked:bg-success-solid peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
@@ -357,13 +358,14 @@ export function AddPersonModal({ onClose, onEditShifts }) {
         </div>
       </div>
       <fieldset className="mt-4">
-        <legend className="label mb-2 font-medium">Branches</legend>
+        {/* the same label style as the fields above (13px / 500 / navy) */}
+        <legend className="t-label mb-2 block">Branches</legend>
         <div className="flex flex-wrap gap-2">
           {branches.map((b) => {
             const on = form.branchIds.includes(b.id);
             return (
               <button key={b.id} type="button" aria-pressed={on} onClick={() => toggleBranch(b.id)}
-                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition ${on ? "bg-accent text-white ring-accent shadow-btn" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                className={`focus-ring touch-hit min-h-11 rounded-lg px-3 py-2 text-xs font-medium ring-1 transition md:min-h-0 ${on ? "bg-accent text-white ring-accent shadow-btn" : "bg-white text-ink ring-line hover:bg-panel"}`}>
                 {b.name}
               </button>
             );
@@ -372,7 +374,7 @@ export function AddPersonModal({ onClose, onEditShifts }) {
         <FieldError text={errors.branches} />
       </fieldset>
       {chatChoice && (
-        <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm">
+        <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-2 text-sm md:min-h-0">
           <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={form.chat} onChange={(e) => set("chat")(e.target.checked)} />
           Can use WhatsApp chats <span className="text-xs text-muted">(read and reply to customers; you can change it later)</span>
         </label>
@@ -494,11 +496,16 @@ export function StaffModal({ person, onClose }) {
   return (
     <Modal title={`Edit ${person.id}`} subtitle={`${person.label}${off ? " · switched off" : ""}`} onClose={onClose} wide={isStylist}
       footer={<>
+        {/* phones: the switch has a row of its own above Cancel and Save, so those two always share one row */}
         {shared
           ? <span className="mr-auto" />   // BM-2: switching off someone who also works elsewhere is the owner's
-          : off
-            ? <Button variant="soft" icon={Power} className="mr-auto" onClick={() => setActive(true)} disabled={busy}>Switch back on</Button>
-            : <Button variant="danger" icon={Power} className="mr-auto" onClick={() => { setResult(null); setConfirmOff(true); }}>Switch off this person</Button>}
+          : (
+            <div className="flex basis-full sm:mr-auto sm:basis-auto">
+              {off
+                ? <Button variant="soft" icon={Power} onClick={() => setActive(true)} disabled={busy}>Switch back on</Button>
+                : <Button variant="danger" icon={Power} onClick={() => { setResult(null); setConfirmOff(true); }}>Switch off this person</Button>}
+            </div>
+          )}
         <Button variant="soft" onClick={onClose}>Cancel</Button>
         <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
       </>}>
@@ -511,7 +518,7 @@ export function StaffModal({ person, onClose }) {
             return (
               <button key={b.id} type="button" aria-pressed={on} onClick={() => toggleBranch(b.id)} disabled={locked}
                 title={locked ? "Another branch: only the owner changes this" : undefined}
-                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition disabled:cursor-not-allowed disabled:opacity-60 ${on ? "bg-accent text-white ring-accent shadow-btn" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                className={`focus-ring touch-hit min-h-11 rounded-lg px-3 py-2 text-xs font-medium ring-1 transition md:min-h-0 disabled:cursor-not-allowed disabled:opacity-60 ${on ? "bg-accent text-white ring-accent shadow-btn" : "bg-white text-ink ring-line hover:bg-panel"}`}>
                 {b.name}
               </button>
             );
@@ -558,7 +565,7 @@ export function StaffModal({ person, onClose }) {
                     <Select value={r.start} onChange={(v) => setRow(i, "start", v)} aria-label={`Shift ${i + 1} start`} options={times} />
                     <Select value={r.end} onChange={(v) => setRow(i, "end", v)} aria-label={`Shift ${i + 1} end`} options={times} />
                     <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} aria-label={`Remove shift ${i + 1} (${dayName(r.weekday)} ${branchName(r.branch)})`}
-                      className="focus-ring col-span-2 flex h-10 items-center justify-center gap-2 rounded-2xl text-xs text-muted hover:bg-danger-soft hover:text-danger sm:col-span-1 sm:w-9">
+                      className="focus-ring col-span-2 flex h-11 items-center justify-center gap-2 rounded-2xl text-xs text-muted hover:bg-danger-soft hover:text-danger sm:col-span-1 sm:w-9 md:h-10">
                       <Trash2 size={16} /><span className="sm:hidden">Remove this shift</span>
                     </button>
                   </div>
@@ -587,7 +594,7 @@ export function StaffModal({ person, onClose }) {
             {[[true, "Every service"], [false, "Only some"]].map(([v, label]) => (
               <button key={label} type="button" role="radio" aria-checked={allServices === v} disabled={!canSetServices}
                 onClick={() => { setAllServices(v); setCheck(null); }}
-                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition disabled:cursor-not-allowed disabled:opacity-60 ${allServices === v ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                className={`focus-ring touch-hit min-h-11 rounded-lg px-3 py-2 text-xs font-medium ring-1 transition md:min-h-0 disabled:cursor-not-allowed disabled:opacity-60 ${allServices === v ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
                 {label}
               </button>
             ))}
@@ -595,7 +602,7 @@ export function StaffModal({ person, onClose }) {
           {!allServices && (
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {services.map((s) => (
-                <label key={s.id} className={`flex items-center gap-2 rounded-xl bg-panel px-3 py-2 text-sm ${canSetServices ? "cursor-pointer" : "opacity-60"}`}>
+                <label key={s.id} className={`flex min-h-11 items-center gap-2 rounded-xl bg-panel px-3 py-2 text-sm md:min-h-0 ${canSetServices ? "cursor-pointer" : "opacity-60"}`}>
                   <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" disabled={!canSetServices} checked={picked.includes(s.id)}
                     onChange={() => { setPicked((p) => (p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id])); setCheck(null); }} />
                   {s.name}
