@@ -7,10 +7,12 @@ import { USERS } from "../data/seed.js";
 
 // W1 Sign-in. The server checks the email and password (POST /api/auth/login, PRD §5, architecture §2).
 // The demo tiles only fill in the email of a fictional demo account; the password is typed by hand.
-// One demo tile per role (developer, 2026-11-26). The other demo accounts (more managers and stylists, and the
-// access-test accounts R-Empty and X-Owner) still exist: type their email to sign in as them.
+// One demo tile per role (developer, 2026-11-26; General manager added 2026-12-05, same demo password as the others).
+// The other demo accounts (more managers and stylists, and the access-test accounts R-Empty and X-Owner) still
+// exist: type their email to sign in as them.
 const DEMO = [
   { id: "O1", title: "Owner", note: "All branches" },
+  { id: "GM-South", title: "General manager", note: "3 branches" },
   { id: "BM-Central", title: "Branch manager", note: "Chrompet" },
   { id: "R-Central", title: "Receptionist", note: "Chrompet desk" },
   { id: "ST1", title: "Stylist", note: "Chrompet" },
@@ -82,8 +84,10 @@ export default function SignIn() {
           <div className="my-7 flex items-center gap-3 text-xs text-muted">
             <span className="h-px flex-1 bg-line" /> or pick a demo account <span className="h-px flex-1 bg-line" />
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {DEMO.map((d) => {
+          {/* 5 tiles with no gaps: phones 1 + 2 + 2 (the owner across the top), tablets one row of 5,
+              wide screens 2 + 1 then 3 (the form column is too narrow for 5 across) */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:grid-cols-3">
+            {DEMO.map((d, i) => {
               const u = USERS.find((x) => x.id === d.id);
               return (
                 <button
@@ -91,7 +95,7 @@ export default function SignIn() {
                   type="button"
                   onClick={() => pick(u)}
                   title={`Fill in ${u.email} (${d.id}), then type the password`}
-                  className="focus-ring flex flex-col items-center gap-1 rounded-2xl bg-panel px-2 py-3 text-center transition-colors hover:bg-panel-hover"
+                  className={`focus-ring flex flex-col items-center gap-1 rounded-2xl bg-panel px-2 py-3 text-center transition-colors hover:bg-panel-hover ${i === 0 ? "col-span-2 sm:col-span-1 lg:col-span-2" : ""}`}
                 >
                   <Avatar name={u.name ?? d.id} size="sm" />
                   <span className="text-xs font-medium leading-tight">{d.title}</span>
