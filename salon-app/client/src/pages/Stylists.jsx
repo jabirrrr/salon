@@ -36,7 +36,7 @@ export default function Stylists() {
         <label className="relative w-full sm:ml-auto sm:w-56">
           <span className="sr-only">Search stylists</span>
           <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search stylists" className="focus-ring h-10 w-full rounded-full border border-line bg-white pl-9 pr-4 text-sm outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search stylists" className="focus-ring h-11 w-full rounded-full border border-line bg-surface pl-9 pr-4 text-base outline-none transition-colors placeholder:text-subtle hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/20 md:h-10 md:text-sm" />
         </label>
       </div>
 

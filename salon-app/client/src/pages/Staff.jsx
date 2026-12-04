@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, CalendarCheck, ChevronDown, Gauge, IndianRupee, Pencil, Repeat, Search, Star, Table2, UserPlus, UserX, Users } from "lucide-react";
+import {
+  ArrowDown, ArrowUp, CalendarCheck, ChevronDown, Gauge, IndianRupee, ListChecks, Pencil, Repeat, Search, Star, Store, Table2, TrendingUp, Trophy,
+  UserPlus, UserX, Users,
+} from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import Select from "../components/Select.jsx";
 import { request, useStore } from "../store.jsx";
@@ -19,14 +22,18 @@ export default function Staff() {
   return (
     <Shell title="Staff" subtitle={where} showBranch={false}>
       <div className="mb-4">
-        <Tabs value={tab} onChange={setTab} tabs={[{ value: "people", label: "People" }, { value: "performance", label: "Performance" }]} />
+        <Tabs id="staff-tab" panelId="staff-panel" label="Staff" value={tab} onChange={setTab} tabs={[{ value: "people", label: "People" }, { value: "performance", label: "Performance" }]} />
       </div>
-      {tab === "people" ? <People /> : <Performance />}
+      <div role="tabpanel" id="staff-panel" aria-labelledby={`staff-tab-${tab}`}>
+        {tab === "people" ? <People /> : <Performance />}
+      </div>
     </Shell>
   );
 }
 
 /* ---------------- People ---------------- */
+
+const PEOPLE_COLS = "lg:grid-cols-[minmax(11rem,1.1fr)_minmax(0,1.3fr)_9.5rem_6.5rem]";
 
 const ROLE_FILTER = [
   { value: "", label: "Every role" },
@@ -60,47 +67,64 @@ function People() {
     && (!branch || u.branches === "all" || u.branches.includes(branch)));
   const branchOptions = [{ value: "", label: isOwner ? "All branches" : "All my branches" },
     ...(isOwner ? db.branches.filter((b) => b.org === user.org) : myBranches).map((b) => ({ value: b.id, label: b.name }))];
+  // Staff who can reach only one branch get no branch filter (2026-12-04): there is nothing to choose between.
+  const pickBranch = myBranches.length > 1;
 
   return (
-    <section className="card card-pad">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-base font-medium"><Users size={16} aria-hidden="true" /> People ({shown.length}{shown.length !== everyone.length ? ` of ${everyone.length}` : ""})</h2>
+    <section className="card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 pt-4 md:px-5">
+        <h2 className="flex items-center gap-3 t-card">
+          <span className="icon-chip icon-chip-sm"><Users size={16} strokeWidth={1.75} aria-hidden="true" /></span>
+          People <span className="rounded-full bg-panel px-2 py-0.5 text-xs font-medium text-muted">{shown.length}{shown.length !== everyone.length ? ` of ${everyone.length}` : ""}</span>
+        </h2>
         <Button variant="primary" icon={UserPlus} size="sm" onClick={() => setAddPerson(true)}>Add person</Button>
       </div>
-      <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+      <div className={`grid gap-2 px-4 pb-4 md:px-5 ${pickBranch ? "sm:grid-cols-[minmax(0,1fr)_12rem_12rem]" : "sm:grid-cols-[minmax(0,1fr)_12rem]"}`}>
         <label className="relative block">
           <span className="sr-only">Search by name</span>
-          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <Search size={16} strokeWidth={1.75} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input className={`${inputCls} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" />
         </label>
-        <Select value={branch} onChange={setBranch} aria-label="Branch" options={branchOptions} />
+        {pickBranch && <Select value={branch} onChange={setBranch} aria-label="Branch" options={branchOptions} />}
         <Select value={role} onChange={setRole} aria-label="Role" options={ROLE_FILTER} />
       </div>
-      <div className="space-y-2">
+      {/* Desktop: one grid for the headings and every row, so the columns line up (also when a row has no Edit) */}
+      <div className={`hidden gap-4 border-y border-line bg-panel px-5 py-2 text-xs font-medium text-muted lg:grid ${PEOPLE_COLS}`} aria-hidden="true">
+        <span>Person</span><span>Branches</span><span>WhatsApp chats</span><span className="text-right">Manage</span>
+      </div>
+      <ul className="divide-y divide-line border-t border-line lg:border-t-0">
         {shown.map((u) => {
           const off = u.active === false;
+          const chat = canSwitchChats(user) && !off && CHAT_ROLES.includes(u.role)
+            && (isOwner || (u.editId && u.branches !== "all" && u.branches.every((b) => mine.includes(b))));
+          const edit = u.editId && u.role !== "owner"
+            && <Button variant="outline" icon={Pencil} size="sm" onClick={() => setEditStaff(u)} aria-label={`Edit ${u.id}`}>Edit</Button>;
           return (
-            <div key={u.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-panel px-3 py-3">
-              <span className={off ? "opacity-50" : ""}><Avatar name={u.id} size="sm" /></span>
-              <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
-                <div className="truncate text-sm font-medium">{u.id}</div>
-                <div className="label">{u.label}</div>
+            <li key={u.id} className={`grid gap-3 px-4 py-3 md:px-5 lg:items-center lg:gap-4 ${PEOPLE_COLS} ${off ? "bg-panel/60" : ""}`}>
+              <div className="flex min-w-0 items-center gap-3">
+                <span className={off ? "opacity-50" : ""}><Avatar name={u.id} size="sm" /></span>
+                <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
+                  <div className="truncate text-sm font-semibold">{u.id}</div>
+                  <div className="label">{u.label}</div>
+                </div>
+                {edit && <div className="shrink-0 lg:hidden">{edit}</div>}
               </div>
-              {off
-                ? <span className="rounded-full bg-neutral-soft px-3 py-1 text-xs text-neutral">Switched off</span>
-                : <span className={`max-w-full truncate rounded-full px-3 py-1 text-xs ${u.branches !== "all" && !u.branches.length ? "bg-danger-soft text-danger" : "bg-white"}`}>{branchNames(u)}</span>}
-              {/* a GM only for people who work ONLY at the GM's branches (the server refuses the others) */}
-              {canSwitchChats(user) && !off && CHAT_ROLES.includes(u.role)
-                && (isOwner || (u.editId && u.branches !== "all" && u.branches.every((b) => mine.includes(b)))) && <ChatAccessButton person={u} />}
-              {u.editId && u.role !== "owner" && (
-                <Button variant="soft" icon={Pencil} size="sm" onClick={() => setEditStaff(u)} aria-label={`Edit ${u.id}`}>Edit</Button>
-              )}
-            </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-2 pl-11 lg:contents">
+                <div className="min-w-0 max-w-full">
+                  {off
+                    ? <span className="inline-block rounded-full bg-neutral-soft px-3 py-1 text-xs text-neutral">Switched off</span>
+                    : <span className={`inline-block max-w-full truncate rounded-full px-3 py-1 text-xs ${u.branches !== "all" && !u.branches.length ? "bg-danger-soft text-danger" : "bg-panel text-ink"}`}>{branchNames(u)}</span>}
+                </div>
+                {/* a GM only for people who work ONLY at the GM's branches (the server refuses the others) */}
+                <div className={chat ? "" : "hidden lg:block"}>{chat ? <ChatAccessButton person={u} /> : <span className="text-xs text-subtle" aria-hidden="true">—</span>}</div>
+                <div className="hidden lg:block lg:text-right">{edit}</div>
+              </div>
+            </li>
           );
         })}
-        {!shown.length && <p className="py-4 text-center text-sm text-muted">Nobody matches. Clear the search or the filters.</p>}
-      </div>
-      <p className="mt-3 text-xs text-muted">
+        {!shown.length && <li className="px-4 py-8 text-center text-sm text-muted">Nobody matches. Clear the search or the filters.</li>}
+      </ul>
+      <p className="border-t border-line px-4 py-3 text-xs text-muted md:px-5">
         {isOwner
           ? "You manage staff at every branch. A new person gets a temporary password from you and must choose their own the first time they sign in."
           : user.role === "gm"
@@ -143,14 +167,18 @@ const COLUMNS = [
   { key: "busy", label: "Busy", get: (s) => s.busy_pct ?? -1 },
 ];
 
-function Tile({ icon: Icon, label, value, sub, children }) {
+// KPI card: a soft coloured icon chip, the label, a big number, one line of context, and an optional mini chart.
+function Tile({ icon: Icon, tone, label, value, sub, children }) {
   return (
-    <div className="card card-pad flex min-w-0 flex-col gap-2">
-      <div className="flex items-center gap-2 text-xs font-medium text-muted"><Icon size={14} aria-hidden="true" />{label}</div>
-      <div className="flex flex-wrap items-end justify-between gap-2">
+    <div className="card flex min-w-0 flex-col gap-3 p-4 md:p-5">
+      <div className="flex items-center gap-2.5">
+        <span className={`icon-chip icon-chip-sm ${tone}`}><Icon size={16} strokeWidth={1.75} aria-hidden="true" /></span>
+        <span className="min-w-0 text-[13px] font-medium leading-tight text-muted">{label}</span>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
         <div className="min-w-0">
-          <div className="truncate text-2xl font-semibold leading-none text-ink">{value}</div>
-          {sub && <div className="mt-1 text-xs text-muted">{sub}</div>}
+          <div className="t-kpi truncate leading-none">{value}</div>
+          {sub && <div className="mt-1.5 text-xs text-muted">{sub}</div>}
         </div>
         {children}
       </div>
@@ -158,11 +186,15 @@ function Tile({ icon: Icon, label, value, sub, children }) {
   );
 }
 
-function Card({ title, sub, right, children, className = "" }) {
+// Section card: icon chip + title (16px semibold) + a line under it, actions on the right.
+function Card({ icon: Icon, tone = "", title, sub, right, children, className = "" }) {
   return (
-    <section className={`card card-pad min-w-0 ${className}`}>
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div><h2 className="text-base font-medium">{title}</h2>{sub && <p className="text-xs text-muted">{sub}</p>}</div>
+    <section className={`card min-w-0 p-4 md:p-5 ${className}`}>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          {Icon && <span className={`icon-chip icon-chip-sm ${tone}`}><Icon size={16} strokeWidth={1.75} aria-hidden="true" /></span>}
+          <div className="min-w-0"><h2 className="t-card">{title}</h2>{sub && <p className="text-xs text-muted">{sub}</p>}</div>
+        </div>
         {right}
       </div>
       {children}
@@ -228,74 +260,84 @@ function Performance() {
   return (
     <div className="space-y-4">
       {/* Filters: one row above everything they scope */}
-      <section className="card card-pad">
+      <section className="card p-4 md:p-5">
         <div className="flex flex-wrap items-end gap-3">
-          <Tabs value={period} onChange={setPeriod} tabs={[{ value: "week", label: "This week" }, { value: "month", label: "This month" }, { value: "custom", label: "Pick dates" }]} />
+          <Tabs wrap label="Period" value={period} onChange={setPeriod} tabs={[{ value: "week", label: "This week" }, { value: "month", label: "This month" }, { value: "custom", label: "Pick dates" }]} />
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <label className="flex items-center gap-2">From <input type="date" className={`${inputCls} w-auto`} value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} /></label>
               <label className="flex items-center gap-2">to <input type="date" className={`${inputCls} w-auto`} value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} /></label>
             </div>
           )}
-          <div className="w-full sm:ml-auto sm:w-56"><Select value={branch} onChange={setBranch} aria-label="Branch" options={branchOptions} /></div>
+          {myBranches.length > 1 && <div className="w-full sm:ml-auto sm:w-56"><Select value={branch} onChange={setBranch} aria-label="Branch" options={branchOptions} /></div>}
         </div>
-        <p className="mt-2 text-xs text-muted">
+        <p className="mt-3 text-xs text-muted">
           {ready ? `${fmtDate(range.from)} – ${fmtDate(range.to)}` : "Choose a start and an end date (up to 92 days)."} · Bookings at {branch ? branchName(branch) : user.role === "owner" ? "every branch" : "your branches"}. Booked value is not money received.
         </p>
         <ErrorNote result={error} />
       </section>
 
+      {/* First load: a light placeholder in the shape of the page */}
+      {!data && loading && <PerfSkeleton />}
+
       {data && (
-        <div className={`space-y-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
+        <div className={`space-y-4 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading || undefined}>
           {/* Headline tiles */}
-          <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <Tile icon={CalendarCheck} label="Visits" value={visits} sub="completed">
-              <Sparkline values={data.days.map((d) => d.completed)} width={72} />
+          <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+            <Tile icon={CalendarCheck} tone="bg-accent-soft text-accent-ink" label="Visits" value={visits} sub="completed">
+              <Sparkline values={data.days.map((d) => d.completed)} width={76} />
             </Tile>
-            <Tile icon={IndianRupee} label="Booked value" value={compactRupees(value)} sub="not money received" />
-            <Tile icon={Star} label="Rating" value={ratingAvg == null ? "—" : ratingAvg.toFixed(1)} sub={`${ratings} rating${ratings === 1 ? "" : "s"}`}>
+            <Tile icon={IndianRupee} tone="bg-progress-soft text-progress" label="Booked value" value={compactRupees(value)} sub="not money received" />
+            <Tile icon={Star} tone="bg-warning-soft text-warning" label="Rating" value={ratingAvg == null ? "—" : ratingAvg.toFixed(1)} sub={`${ratings} rating${ratings === 1 ? "" : "s"}`}>
               <Stars value={ratingAvg} size={14} />
             </Tile>
-            <Tile icon={Gauge} label="Busy" value={busy == null ? "—" : `${busy}%`} sub="booked of shift time">
-              <div className="w-14"><Meter pct={busy} label="Busy" /></div>
+            <Tile icon={Gauge} tone="bg-info-soft text-info" label="Busy" value={busy == null ? "—" : `${busy}%`} sub="booked of shift time">
+              <div className="w-16"><Meter pct={busy} label="Busy" /></div>
             </Tile>
-            <Tile icon={Repeat} label="Repeat customers" value={served ? `${pct(back, served)}%` : "—"} sub={served ? `${back} of ${served} came back` : "no visits yet"} />
-            <Tile icon={UserX} label="No-shows" value={noShows} sub={noShowRate == null ? "—" : `${noShowRate}% of visits due`} />
+            <Tile icon={Repeat} tone="bg-success-soft text-success" label="Repeat customers" value={served ? `${pct(back, served)}%` : "—"} sub={served ? `${back} of ${served} came back` : "no visits yet"} />
+            <Tile icon={UserX} tone="bg-danger-soft text-danger" label="No-shows" value={noShows} sub={noShowRate == null ? "—" : `${noShowRate}% of visits due`} />
           </section>
 
           {/* Visits per day + ratings */}
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2" title={trendKey === "completed" ? "Visits per day" : "Booked value per day"} sub="Hover a day for its number"
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Card className="xl:col-span-2" icon={TrendingUp} title={trendKey === "completed" ? "Visits per day" : "Booked value per day"} sub="Tap or hover a day for its number"
               right={<Tabs value={trendKey} onChange={setTrendKey} tabs={[{ value: "completed", label: "Visits" }, { value: "booked_value", label: "Value" }]} />}>
               <TrendChart days={data.days} valueKey={trendKey} format={trendKey === "completed" ? (v) => String(Math.round(v)) : compactRupees}
                 label={trendKey === "completed" ? "Completed visits per day" : "Booked value per day"} />
             </Card>
-            <Card title="Ratings" sub="How customers rated their stylist">
-              <div className="mb-4 flex items-center gap-3">
-                <span className="text-4xl font-semibold text-ink">{ratingAvg == null ? "—" : ratingAvg.toFixed(1)}</span>
-                <span><Stars value={ratingAvg} size={18} /><span className="block text-xs text-muted">{ratings} rating{ratings === 1 ? "" : "s"}</span></span>
+            <Card icon={Star} tone="bg-warning-soft text-warning" title="Ratings" sub="How customers rated their stylist">
+              <div className="mb-5 flex items-center gap-4 rounded-xl bg-panel px-4 py-3">
+                <span className="text-[40px] font-semibold leading-none tracking-[-0.03em] text-ink">{ratingAvg == null ? "—" : ratingAvg.toFixed(1)}</span>
+                <span className="min-w-0">
+                  <Stars value={ratingAvg} size={18} />
+                  <span className="mt-1 block text-xs text-muted">{ratings} rating{ratings === 1 ? "" : "s"} · out of 5</span>
+                </span>
               </div>
               <StarBars counts={data.stars} />
             </Card>
           </div>
 
           {/* Stylists ranked */}
-          <Card title="Stylists" sub={`Ranked by ${m.label.toLowerCase()} · tap one for details`}
-            right={<Tabs value={measure} onChange={setMeasure} tabs={MEASURES.map((x) => ({ value: x.value, label: x.label }))} />}>
+          <Card icon={Trophy} title="Stylists" sub={`Ranked by ${m.label.toLowerCase()} · tap one for details`}
+            right={<>
+              <div className="w-full sm:hidden"><Select value={measure} onChange={setMeasure} aria-label="Rank stylists by" options={MEASURES.map((x) => ({ value: x.value, label: `Rank by ${x.label.toLowerCase()}` }))} /></div>
+              <div className="hidden sm:block"><Tabs value={measure} onChange={setMeasure} tabs={MEASURES.map((x) => ({ value: x.value, label: x.label }))} /></div>
+            </>}>
             <RankedBars rows={ranked} format={m.format} max={m.max} onPick={(id) => setOpen(st.find((s) => s.id === id))} empty="No stylists at these branches." />
           </Card>
 
-          <div className={`grid gap-4 ${showsBranches ? "lg:grid-cols-2" : ""}`}>
+          <div className={`grid gap-4 ${showsBranches ? "xl:grid-cols-2" : ""}`}>
             {/* What happened to each stylist's bookings */}
-            <Card title="Visit outcomes" sub="Each stylist's bookings in this period" right={<OutcomeLegend />}>
-              <ul className="space-y-3">
+            <Card icon={ListChecks} title="Visit outcomes" sub="Each stylist's bookings in this period">
+              <div className="mb-4"><OutcomeLegend /></div>
+              <ul className="space-y-1">
                 {[...st].sort((a, b) => b.completed - a.completed).map((s) => {
                   const total = OUTCOMES.reduce((n, o) => n + outcomeValue(s, o.key), 0);
                   return (
-                    <li key={s.id} className="grid grid-cols-[minmax(5rem,7rem)_minmax(0,1fr)_2.5rem] items-center gap-3">
-                      <button onClick={() => setOpen(s)} className="focus-ring flex min-w-0 items-center gap-2 rounded text-left text-sm"><Avatar name={s.name} size="xs" /><span className="truncate">{s.name}</span></button>
+                    <li key={s.id} className="grid grid-cols-[minmax(6rem,9rem)_minmax(0,1fr)_2.5rem] items-center gap-3">
+                      <button onClick={() => setOpen(s)} className="focus-ring flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 text-left text-sm font-medium hover:bg-panel md:min-h-10"><Avatar name={s.name} size="xs" /><span className="truncate">{s.name}</span></button>
                       <OutcomeBar s={s} />
-                      <span className="text-right text-xs tabular-nums text-muted">{total}</span>
+                      <span className="text-right text-xs font-medium tabular-nums text-muted">{total}</span>
                     </li>
                   );
                 })}
@@ -303,15 +345,18 @@ function Performance() {
             </Card>
 
             {showsBranches && (
-              <Card title="Branches" sub="Completed visits per branch">
+              <Card icon={Store} title="Branches" sub="Completed visits per branch · tap one to see only it">
                 <RankedBars rows={[...data.branches].sort((a, b) => b.completed - a.completed).map((b) => ({ id: b.id, label: b.name, value: b.completed, dot: branchColor(b.id) }))}
                   onPick={(id) => setBranch(id)} />
-                <ul className="mt-4 divide-y divide-line text-sm">
+                <ul className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
+                  <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-4 bg-panel px-3 py-2 text-xs font-medium text-muted" aria-hidden="true">
+                    <span>Branch</span><span>Booked value</span><span className="w-14 text-right">Rating</span>
+                  </li>
                   {data.branches.map((b) => (
-                    <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 py-2">
+                    <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 px-3 py-2.5">
                       <span className="flex min-w-0 items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: branchColor(b.id) }} aria-hidden="true" /><span className="truncate">{b.name}</span></span>
                       <span className="whitespace-nowrap tabular-nums text-muted" title="Booked value, not money received">{compactRupees(b.booked_value_not_collected)}</span>
-                      <span className="w-12 whitespace-nowrap text-right tabular-nums text-ink">{starsText(b.rating_avg)}</span>
+                      <span className="w-14 whitespace-nowrap text-right tabular-nums font-medium text-ink">{starsText(b.rating_avg)}</span>
                     </li>
                   ))}
                 </ul>
@@ -320,20 +365,20 @@ function Performance() {
           </div>
 
           {/* Every number, as a table */}
-          <section className="card card-pad">
-            <button onClick={() => setShowTable((x) => !x)} aria-expanded={showTable} className="focus-ring flex w-full items-center justify-between gap-2 rounded text-left">
-              <span className="flex items-center gap-2 text-base font-medium"><Table2 size={16} aria-hidden="true" /> All numbers as a table</span>
-              <ChevronDown size={16} className={`text-muted transition-transform ${showTable ? "rotate-180" : ""}`} aria-hidden="true" />
+          <section className="card p-2">
+            <button onClick={() => setShowTable((x) => !x)} aria-expanded={showTable} className="focus-ring flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-3 text-left hover:bg-panel">
+              <span className="flex items-center gap-3 t-card"><span className="icon-chip icon-chip-sm"><Table2 size={16} strokeWidth={1.75} aria-hidden="true" /></span> All numbers as a table</span>
+              <ChevronDown size={18} strokeWidth={1.75} className={`text-muted transition-transform ${showTable ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
             {showTable && (
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full text-sm">
+              <div className="scroll-thin m-2 mt-1 overflow-x-auto rounded-xl border border-line">
+                <table className="w-full min-w-[720px] text-sm">
                   <thead>
-                    <tr className="text-left">
+                    <tr className="bg-panel text-left">
                       {COLUMNS.map((c) => (
-                        <th key={c.key} scope="col" className="whitespace-nowrap px-2 py-2 font-medium" aria-sort={sort.key === c.key ? (sort.desc ? "descending" : "ascending") : "none"}>
-                          <button onClick={() => sortBy(c.key)} className="focus-ring inline-flex items-center gap-1 rounded text-muted hover:text-ink">
-                            {c.label}{sort.key === c.key && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
+                        <th key={c.key} scope="col" className="whitespace-nowrap px-3 py-1 text-xs font-medium" aria-sort={sort.key === c.key ? (sort.desc ? "descending" : "ascending") : "none"}>
+                          <button onClick={() => sortBy(c.key)} className={`focus-ring inline-flex min-h-10 items-center gap-1 rounded-md hover:text-ink ${sort.key === c.key ? "text-accent-ink" : "text-muted"}`}>
+                            {c.label}{sort.key === c.key && (sort.desc ? <ArrowDown size={12} aria-hidden="true" /> : <ArrowUp size={12} aria-hidden="true" />)}
                           </button>
                         </th>
                       ))}
@@ -341,16 +386,16 @@ function Performance() {
                   </thead>
                   <tbody className="divide-y divide-line tabular-nums">
                     {tableRows.map((s) => (
-                      <tr key={s.id} onClick={() => setOpen(s)} className="cursor-pointer hover:bg-panel">
-                        <td className="whitespace-nowrap px-2 py-2 font-medium">{s.name}{!s.active && <span className="text-xs text-muted"> (off)</span>}</td>
-                        <td className="px-2 py-2">{s.completed}</td>
-                        <td className="whitespace-nowrap px-2 py-2">{rupees(s.booked_value_not_collected)}</td>
-                        <td className="whitespace-nowrap px-2 py-2">{starsText(s.rating_avg)} <span className="text-xs text-muted">({s.ratings})</span></td>
-                        <td className="px-2 py-2">{s.no_show}</td>
-                        <td className="px-2 py-2">{s.cancelled_late + s.cancelled_customer + s.cancelled_salon}</td>
-                        <td className="px-2 py-2">{s.moved}</td>
-                        <td className="whitespace-nowrap px-2 py-2">{s.served_customers ? `${s.returning_customers}/${s.served_customers}` : "—"}</td>
-                        <td className="px-2 py-2">{s.busy_pct == null ? "—" : `${s.busy_pct}%`}</td>
+                      <tr key={s.id} onClick={() => setOpen(s)} className="h-11 cursor-pointer transition-colors hover:bg-panel">
+                        <td className="whitespace-nowrap px-3 py-2 font-medium">{s.name}{!s.active && <span className="text-xs text-muted"> (off)</span>}</td>
+                        <td className="px-3 py-2">{s.completed}</td>
+                        <td className="whitespace-nowrap px-3 py-2">{rupees(s.booked_value_not_collected)}</td>
+                        <td className="whitespace-nowrap px-3 py-2">{starsText(s.rating_avg)} <span className="text-xs text-muted">({s.ratings})</span></td>
+                        <td className="px-3 py-2">{s.no_show}</td>
+                        <td className="px-3 py-2">{s.cancelled_late + s.cancelled_customer + s.cancelled_salon}</td>
+                        <td className="px-3 py-2">{s.moved}</td>
+                        <td className="whitespace-nowrap px-3 py-2">{s.served_customers ? `${s.returning_customers}/${s.served_customers}` : "—"}</td>
+                        <td className="px-3 py-2">{s.busy_pct == null ? "—" : `${s.busy_pct}%`}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -366,11 +411,29 @@ function Performance() {
   );
 }
 
+// Loading placeholder: six tiles and two chart cards, quiet shimmer
+function PerfSkeleton() {
+  return (
+    <div className="space-y-4" aria-hidden="true">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="card space-y-3 p-4"><div className="skeleton h-10 w-10 rounded-xl" /><div className="skeleton h-3 w-20" /><div className="skeleton h-7 w-16" /></div>
+        ))}
+      </div>
+      <div className="grid gap-4 xl:grid-cols-3">
+        <div className="card p-5 xl:col-span-2"><div className="skeleton mb-4 h-4 w-40" /><div className="skeleton h-52 w-full rounded-xl" /></div>
+        <div className="card p-5"><div className="skeleton mb-4 h-4 w-24" /><div className="skeleton h-52 w-full rounded-xl" /></div>
+      </div>
+      <p className="sr-only" role="status">Loading performance…</p>
+    </div>
+  );
+}
+
 function StylistDetails({ s, days, range, branchName, onClose }) {
   const cancels = s.cancelled_late + s.cancelled_customer + s.cancelled_salon;
   const repeat = pct(s.returning_customers, s.served_customers);
   const Fact = ({ label, value, sub }) => (
-    <div className="rounded-2xl bg-panel px-3 py-2.5">
+    <div className="min-w-0 rounded-xl bg-panel px-3 py-2.5">
       <div className="text-xs text-muted">{label}</div>
       <div className="text-lg font-semibold leading-tight text-ink">{value}</div>
       {sub && <div className="text-xs text-muted">{sub}</div>}
@@ -395,12 +458,12 @@ function StylistDetails({ s, days, range, branchName, onClose }) {
         <Fact label="Repeat customers" value={repeat == null ? "—" : `${repeat}%`} sub={s.served_customers ? `${s.returning_customers} of ${s.served_customers}` : "no visits yet"} />
         <Fact label="Busy" value={s.busy_pct == null ? "—" : `${s.busy_pct}%`} sub={`${Math.round(s.booked_minutes / 60)} h of ${Math.round(s.shift_minutes / 60)} h on shift`} />
       </div>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div>
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
+        <div className="min-w-0">
           <h3 className="label mb-2 font-medium">Visits per day</h3>
           <TrendChart days={days.map((d, i) => ({ date: d.date, completed: s.daily_completed[i] ?? 0 }))} label={`${s.name}: completed visits per day`} />
         </div>
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div>
             <h3 className="label mb-2 font-medium">Outcomes</h3>
             <OutcomeBar s={s} height={12} />
@@ -417,7 +480,7 @@ function StylistDetails({ s, days, range, branchName, onClose }) {
       {s.comments.length ? (
         <ul className="space-y-2">
           {s.comments.map((c, i) => (
-            <li key={i} className="rounded-2xl bg-panel px-3 py-2 text-sm">
+            <li key={i} className="rounded-xl bg-panel px-3 py-2 text-sm">
               <div className="mb-0.5 flex items-center gap-2 text-xs text-muted"><Stars value={c.stars} size={12} /> {fmtDate(c.date)}</div>
               {c.text}
             </li>

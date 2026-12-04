@@ -89,6 +89,10 @@ check("C-PHONE: every branch has its own fake phone number (+91-90000-001xx)",
   && seed.BRANCHES.every((b) => !seed.CUSTOMERS.some((c) => c.phone === b.phone)));
 // U3: the old address /whatsapp opens the real chats (takeover, 2026-12-01); the WhatsApp demo (2026-12-02) has its own
 // address, for the owner and branch managers only (the server refuses everyone else too, test 27).
+// DEMO-TAG (QA 2026-12-04): the "Demo" tag shows only for customers made on the WhatsApp demo page; real customers
+// have no demo flag, so the tag must not default to shown.
+check("DEMO-TAG: the Demo tag is hidden unless the customer is a demo customer",
+  !src("components/ui.jsx").includes("DemoTag({ show = true })") && /export function DemoTag\(\{ show \}\)/.test(src("components/ui.jsx")));
 check("U3: /whatsapp opens WhatsApp chats; chats for desk roles; WhatsApp demo at /whatsapp-demo for owner and managers only",
   src("App.jsx").includes('<Route path="/whatsapp" element={<Navigate to="/chats" replace />} />')
   && /to: "\/chats".*roles: \["owner", "gm", "manager", "receptionist"\]/.test(src("components/Shell.jsx"))

@@ -8,7 +8,7 @@ const CHOICES = [
 
 export default function GenderSwitch({ value, onChange, label = "Services for", withAll = true, size = "md" }) {
   const choices = withAll ? CHOICES : CHOICES.slice(0, 2);
-  const pad = size === "sm" ? "min-h-9 px-3 text-xs" : "min-h-10 px-4 text-sm";
+  const pad = size === "sm" ? "min-h-11 px-3 text-xs md:min-h-10" : "min-h-11 px-4 text-sm md:min-h-10";
   return (
     <div className="flex flex-wrap gap-1 rounded-xl bg-panel p-1" role="radiogroup" aria-label={label}>
       {choices.map((c) => (

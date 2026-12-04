@@ -14,7 +14,7 @@ export const OUTCOME_SERIES = [
   { key: "cancelled", label: "Cancelled", color: "#64748b" },
 ].filter((s) => CHART_STATES.includes(s.key));
 
-const INK = "#16162e", MUTED = "#5d6080", GRID = "#eceef6";
+const INK = "#1d2233", MUTED = "#60697b", GRID = "#eef0f5";
 const H = 220, PAD = { l: 28, r: 8, t: 18, b: 26 };
 
 export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Bookings per day, last 7 days" }) {
@@ -54,8 +54,8 @@ export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Book
             </li>
           ))}
         </ul>
-        <button onClick={() => setTable(!table)} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs hover:bg-panel">
-          {table ? <><BarChart3 size={14} /> Show as chart</> : <><Table2 size={14} /> Show as table</>}
+        <button onClick={() => setTable(!table)} className="focus-ring ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-3.5 text-xs font-medium text-muted transition-colors hover:bg-panel hover:text-ink md:min-h-10">
+          {table ? <><BarChart3 size={14} strokeWidth={1.75} aria-hidden="true" /> Show as chart</> : <><Table2 size={14} strokeWidth={1.75} aria-hidden="true" /> Show as table</>}
         </button>
       </div>
 
@@ -108,7 +108,7 @@ export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Book
                   <text x={cx} y={H - 8} textAnchor="middle" fontSize="10.5" fill={hover === i ? INK : MUTED}>{fmtDate(d.date).slice(0, 3)}</text>
                   {/* hit target: the whole column, bigger than the bar */}
                   <rect x={PAD.l + colW * i} y={PAD.t} width={colW} height={plotH + PAD.b} fill="transparent" tabIndex={0}
-                    aria-label={`${fmtDate(d.date)}: ${t} bookings — ${series.map((s) => `${d[s.key] ?? 0} ${s.label}`).join(", ")}`}
+                    aria-label={`${fmtDate(d.date)}: ${t} booking${t === 1 ? "" : "s"} — ${series.map((s) => `${d[s.key] ?? 0} ${s.label}`).join(", ")}`}
                     onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}
                     style={{ outline: "none", cursor: "default" }} />
                 </g>
@@ -117,9 +117,9 @@ export default function WeekChart({ days, series = OUTCOME_SERIES, label = "Book
             {hover != null && <rect x={PAD.l + colW * hover + 2} y={PAD.t} width={colW - 4} height={plotH} fill={INK} opacity="0.04" pointerEvents="none" rx="8" />}
           </svg>
           {hover != null && (
-            <div role="status" className="pointer-events-none absolute top-0 z-10 w-44 rounded-xl border border-line bg-surface p-3 text-xs shadow-[0_8px_24px_-8px_rgb(22_22_46/.2)]"
+            <div role="status" className="pointer-events-none absolute top-0 z-10 w-44 rounded-xl border border-line bg-surface p-3 text-xs shadow-lg"
               style={{ left: `clamp(0px, calc(${((PAD.l + colW * hover + colW / 2) / W) * 100}% - 5.5rem), calc(100% - 11rem))` }}>
-              <div className="mb-1 font-medium">{fmtDate(days[hover].date)} · {total(days[hover])} bookings</div>
+              <div className="mb-1 font-medium">{fmtDate(days[hover].date)} · {total(days[hover])} booking{total(days[hover]) === 1 ? "" : "s"}</div>
               {series.map((s) => (
                 <div key={s.key} className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} aria-hidden="true" />

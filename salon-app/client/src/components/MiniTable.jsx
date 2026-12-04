@@ -12,7 +12,7 @@ export default function MiniTable({ title, rows, first, onOpen, empty = "Nothing
     <div className="rounded-2xl bg-panel p-2">
       <div className="grid grid-cols-[1.3fr_1fr_1.4fr] items-center gap-2 px-2 py-2 text-xs text-muted">
         <span className="flex items-center gap-2 font-medium text-ink">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-accent-soft text-xs text-accent">{rows.length}</span>
+          <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent-soft px-1 text-xs font-semibold text-accent-ink">{rows.length}</span>
           {title}
         </span>
         <span>When</span>
@@ -25,17 +25,17 @@ export default function MiniTable({ title, rows, first, onOpen, empty = "Nothing
             <button
               key={x.id}
               onClick={() => onOpen?.(x.id)}
-              className="grid w-full grid-cols-[1.3fr_1fr_1.4fr] items-center gap-2 rounded-xl bg-white px-2 py-2 text-left text-xs transition hover:shadow-sm"
+              className="focus-ring grid min-h-11 w-full grid-cols-[1.3fr_1fr_1.4fr] items-center gap-2 rounded-xl bg-surface px-2 py-1.5 text-left text-xs transition-shadow hover:shadow-sm md:min-h-10"
             >
               <span className="truncate">{first(x)}</span>
-              <span className="text-muted">{fmtDate(x.date).slice(0, -4)} · {t(x.start)}</span>
+              <span className="text-muted">{fmtDate(x.date)} · {t(x.start)}</span>
               <span><StatePill state={x.state} badge={apptMinutes(db, x)} /></span>
             </button>
           );
         })}
         {!rows.length && <div className="px-2 py-3 text-xs text-muted">{empty}</div>}
         {rows.length > 3 && (
-          <button onClick={() => setAll(!all)} className="focus-ring mt-1 inline-flex min-h-8 items-center rounded-lg px-2 text-xs font-medium text-link hover:underline">
+          <button onClick={() => setAll(!all)} className="focus-ring mt-1 inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium text-link hover:underline md:min-h-10">
             {all ? "Show less" : `Show ${rows.length - 3} more`}
           </button>
         )}

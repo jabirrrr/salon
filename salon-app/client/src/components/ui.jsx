@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { X, CheckCircle2, AlertTriangle, Info } from "lucide-react";
 import { useStore } from "../store.jsx";
 
@@ -37,7 +37,7 @@ export function StatePill({ state, badge, children }) {
 }
 
 /** Made on the WhatsApp demo page (fake demo customers): never a real customer. */
-export function DemoTag({ show = true }) {
+export function DemoTag({ show }) {   // only when told: real customers have no demo flag (QA 2026-12-04)
   if (!show) return null;
   return <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-warning-soft px-2 text-xs font-medium text-warning" title="Made on the WhatsApp demo page">Demo</span>;
 }
@@ -51,17 +51,20 @@ export function SourceTag({ source }) {
 }
 
 /*
-  Buttons. Sizes: xs 28px, sm 32px, md 40px (default; 44px on phones), lg 48px. Radius 8px, weight 500, icon gap 8px.
-  Variants: primary (brown), secondary (white + brown border), outline (neutral border), ghost,
-  destructive (red), link. Older names still work: accent → primary, soft → outline, danger → destructive.
+  Buttons. Sizes on desktop: xs 40px (12px text), sm 40px (compact padding, 13px text), md 40px (default), lg 48px;
+  44px for sm / md / lg on phones. Radius 10px, weight 500, icon gap 8px.
+  Variants: primary (filled indigo), secondary (white + indigo outline), outline (neutral border), ghost (low emphasis),
+  destructive (red), danger-outline (red text + outline), link. Older names still work: accent → primary, soft → outline, danger → destructive.
   `loading` keeps the button's size and shows a spinner in place of the label.
 */
 const BTN_VARIANT = {
-  primary: "bg-accent text-white hover:bg-accent-hover active:bg-accent-pressed",
-  secondary: "bg-surface text-accent ring-1 ring-inset ring-accent hover:bg-accent-soft",
+  primary: "bg-accent text-white shadow-[0_1px_2px_rgb(29_34_51/.12)] hover:bg-accent-hover active:bg-accent-pressed",
+  secondary: "bg-surface text-accent-ink ring-1 ring-inset ring-accent/45 hover:bg-accent-soft hover:ring-accent/60 active:bg-accent-soft",
   outline: "bg-surface text-ink ring-1 ring-inset ring-line hover:bg-panel hover:ring-line-strong active:bg-panel-hover",
   ghost: "text-ink hover:bg-panel active:bg-panel-hover",
   destructive: "bg-danger-solid text-white hover:bg-danger-hover active:bg-[#991b1b]",
+  // quieter but still clearly destructive: red text and outline (e.g. "Switch off this person" inside a form)
+  "danger-outline": "bg-surface text-danger ring-1 ring-inset ring-danger/35 hover:bg-danger-soft hover:ring-danger/50 active:bg-danger-soft",
   link: "text-link underline-offset-4 hover:underline !h-auto !min-w-0 !px-0",
 };
 BTN_VARIANT.accent = BTN_VARIANT.primary;
@@ -69,8 +72,8 @@ BTN_VARIANT.soft = BTN_VARIANT.outline;
 BTN_VARIANT.danger = BTN_VARIANT.destructive;
 
 const BTN_SIZE = {
-  xs: { cls: "h-7 px-3 text-[12px] gap-2 touch-hit", icon: 14 },
-  sm: { cls: "h-8 px-3 text-sm gap-2 touch-hit", icon: 14 },
+  xs: { cls: "h-10 px-3 text-[12px] gap-1.5 touch-hit", icon: 14 },
+  sm: { cls: "h-11 md:h-10 px-3.5 text-[13px] gap-2", icon: 15 },
   md: { cls: "h-11 md:h-10 px-4 text-[14px] gap-2", icon: 16 },
   lg: { cls: "h-12 px-5 text-[16px] gap-2", icon: 20 },
 };
@@ -83,11 +86,11 @@ export function Button({ variant = "primary", size = "md", loading = false, clas
       type="button"
       aria-busy={loading || undefined}
       disabled={disabled || loading}
-      className={`focus-ring relative inline-flex shrink-0 items-center justify-center rounded-full font-medium leading-5 transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${hasText && variant !== "link" ? "min-w-20" : ""} ${sz.cls} ${BTN_VARIANT[variant] ?? BTN_VARIANT.primary} ${className}`}
+      className={`focus-ring relative inline-flex shrink-0 items-center justify-center rounded-lg font-medium leading-5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ${hasText && variant !== "link" ? "min-w-20" : ""} ${sz.cls} ${BTN_VARIANT[variant] ?? BTN_VARIANT.primary} ${className}`}
       {...props}
     >
       <span className={`inline-flex items-center justify-center gap-[inherit] ${loading ? "invisible" : ""}`}>
-        {Icon && <Icon size={sz.icon} strokeWidth={2} aria-hidden="true" />}
+        {Icon && <Icon size={sz.icon} strokeWidth={1.9} aria-hidden="true" />}
         {children}
       </span>
       {loading && (
@@ -99,30 +102,32 @@ export function Button({ variant = "primary", size = "md", loading = false, clas
   );
 }
 
-// Square icon-only button with a tooltip and an accessible name. sm 32px, md 40px (44px on phones).
+// Square icon-only button with a tooltip and an accessible name. 40px on desktop, 44px on phones.
 export function IconButton({ icon: Icon, label, active, size = "md", className = "", ...props }) {
-  const sz = size === "sm" ? "h-8 w-8 touch-hit" : "h-11 w-11 md:h-10 md:w-10";
+  const sz = "h-11 w-11 md:h-10 md:w-10";
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
-      className={`focus-ring relative grid shrink-0 place-items-center rounded-lg transition-colors ${sz} ${active ? "bg-accent text-white" : "text-ink hover:bg-panel"} ${className}`}
+      className={`focus-ring relative grid shrink-0 place-items-center rounded-lg transition-colors ${sz} ${active ? "bg-accent-soft text-accent-ink" : "text-ink hover:bg-panel"} ${className}`}
       {...props}
     >
-      <Icon size={size === "sm" ? 16 : 18} strokeWidth={1.9} aria-hidden="true" />
+      <Icon size={size === "sm" ? 16 : 18} strokeWidth={1.75} aria-hidden="true" />
     </button>
   );
 }
 
 /*
-  Modal. Widths: sm 400, md 480 (default), lg 640, xl 800. Radius 16, padding 24, title 20px semibold.
-  On phones it is a bottom sheet. Escape closes it, Tab stays inside it, and focus goes back afterwards.
+  Modal. Widths: sm 400, md 480 (default), lg 640, xl 800. Radius 16, padding 24, title 18px semibold.
+  Desktop: a centred dialog. Phones: short tasks (sm / md) open as a bottom sheet; long forms (lg / xl / wide, or
+  `full`) take the whole screen. The footer (Save / Apply) stays pinned below the scrolling body and clears the
+  safe-area inset. Escape closes it, Tab stays inside it, and focus goes back afterwards.
 */
 const MODAL_W = { sm: "sm:max-w-[400px]", md: "sm:max-w-[480px]", lg: "sm:max-w-[640px]", xl: "sm:max-w-[800px]" };
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([tabindex="-1"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-export function Modal({ title, subtitle, onClose, children, footer, wide, size }) {
+export function Modal({ title, subtitle, onClose, children, footer, wide, size, full }) {
   const box = useRef(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -146,9 +151,11 @@ export function Modal({ title, subtitle, onClose, children, footer, wide, size }
     window.addEventListener("keydown", k);
     return () => { window.removeEventListener("keydown", k); if (before?.isConnected) before.focus?.({ preventScroll: true }); };
   }, []);
-  const w = MODAL_W[size ?? (wide ? "lg" : "md")];
+  const key = size ?? (wide ? "lg" : "md");
+  const w = MODAL_W[key];
+  const tall = full || key === "lg" || key === "xl";   // long forms: full height on phones
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-6" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/35 p-0 backdrop-blur-[2px] sm:items-center sm:p-6" onMouseDown={onClose}>
       <div
         ref={box}
         tabIndex={-1}
@@ -156,17 +163,22 @@ export function Modal({ title, subtitle, onClose, children, footer, wide, size }
         aria-modal="true"
         aria-label={title}
         onMouseDown={(e) => e.stopPropagation()}
-        className={`rise flex max-h-[92vh] w-full flex-col rounded-t-3xl border border-line bg-surface shadow-[0_24px_48px_-12px_rgb(22_22_46/.25)] outline-none sm:rounded-3xl ${w}`}
+        className={`rise flex w-full flex-col border-line bg-surface shadow-[0_24px_48px_-12px_rgb(29_34_51/.28)] outline-none sm:h-auto sm:max-h-[min(92dvh,56rem)] sm:rounded-3xl sm:border ${tall ? "h-[100dvh]" : "max-h-[92dvh] rounded-t-3xl border-t"} ${w}`}
       >
-        <div className="flex items-start justify-between gap-4 px-4 pb-3 pt-5 sm:px-6">
+        {!tall && <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" />}
+        <div className={`flex shrink-0 items-start justify-between gap-4 px-4 pb-3 sm:px-6 sm:pt-5 ${tall ? "border-b border-line pt-[max(1rem,env(safe-area-inset-top))] sm:border-b-0" : "pt-3"}`}>
           <div className="min-w-0">
             <h2 className="t-sub">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+            {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
           </div>
-          <IconButton icon={X} label="Close" size="sm" onClick={onClose} className="-mr-2 text-muted" />
+          <IconButton icon={X} label="Close" size="sm" onClick={onClose} className="-mr-1 text-muted hover:text-ink" />
         </div>
-        <div className="scroll-thin overflow-y-auto px-4 pb-5 sm:px-6">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-3 border-t border-line px-4 py-4 sm:px-6">{footer}</div>}
+        <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 ${tall ? "pt-4 sm:pt-0" : ""} ${footer ? "pb-5" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]"}`}>{children}</div>
+        {footer && (
+          <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] max-sm:[&>button]:flex-1 sm:rounded-b-3xl sm:px-6 sm:py-4">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -189,14 +201,14 @@ export function Field({ label, hint, error, required, children }) {
 
 // Text inputs: 40px high (44px on phones), 12px side padding, 1px border, 8px radius.
 export const inputCls =
-  "focus-ring h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none transition-colors placeholder:text-subtle hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-panel disabled:text-muted md:h-10";
+  "focus-ring h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink md:text-sm outline-none transition-colors placeholder:text-subtle hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-panel disabled:text-muted md:h-10";
 export const textareaCls =
-  "focus-ring min-h-24 w-full rounded-lg border border-line bg-surface px-3 py-3 text-sm text-ink outline-none transition-colors placeholder:text-subtle hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/20";
+  "focus-ring min-h-24 w-full rounded-lg border border-line bg-surface px-3 py-3 text-base text-ink md:text-sm outline-none transition-colors placeholder:text-subtle hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/20";
 
 export function ErrorNote({ result }) {
   if (!result || result.ok) return null;
   return (
-    <div role="alert" className="mt-3 flex gap-3 rounded-lg border border-[#fecaca] bg-danger-soft px-4 py-3 text-sm text-danger">
+    <div role="alert" className="mt-3 flex gap-3 rounded-xl border border-[#fbcaca] bg-danger-soft px-4 py-3 text-sm text-danger">
       <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div>
         <div>{result.message}</div>
@@ -209,31 +221,62 @@ export function ErrorNote({ result }) {
 export function Empty({ icon: Icon = Info, title, children }) {
   return (
     <div className="grid place-items-center rounded-2xl border border-dashed border-line-strong bg-surface px-6 py-12 text-center">
-      <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent"><Icon size={24} aria-hidden="true" /></span>
+      <span className="icon-chip mb-3 h-12 w-12"><Icon size={22} strokeWidth={1.75} aria-hidden="true" /></span>
       <div className="t-comp">{title}</div>
       {children && <div className="mt-1 max-w-sm text-sm text-muted">{children}</div>}
     </div>
   );
 }
 
-// Underlined tabs: 40px high, brown underline on the chosen one.
-export function Tabs({ tabs, value, onChange }) {
+// Pill tabs: a white track with a hairline border; the chosen tab is a pale indigo pill with indigo text.
+// Each tab is 44px high on phones and 40px on desktop. By default the row scrolls sideways inside itself; `wrap`
+// lets the tabs flow onto a second line instead (no hidden tabs on a phone).
+// Keyboard: Tab reaches the chosen tab only; Left / Right / Home / End move and choose (roving tabindex).
+// `panelId`: the id of the element showing the chosen tab's content (it gets role="tabpanel" from the page).
+// `id`: base for the tab ids (`${id}-${value}`), so a panel can point back with aria-labelledby.
+export const tabCls = (on) =>
+  `focus-ring inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors md:min-h-10 ${on ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-panel hover:text-ink"}`;
+export const tabTrack = "no-scrollbar inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-surface p-0.5";
+export const tabTrackWrap = "inline-flex max-w-full flex-wrap gap-0.5 rounded-[24px] border border-line bg-surface p-0.5";
+export function Tabs({ tabs, value, onChange, wrap = false, id, panelId, label }) {
+  const auto = useId().replace(/:/g, "");
+  const base = id ?? `tabs-${auto}`;
+  const onKey = (e) => {
+    const i = tabs.findIndex((t) => t.value === value);
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
+    onChange(next.value);
+    e.currentTarget.querySelector(`[data-tab="${CSS.escape(String(next.value))}"]`)?.focus();
+  };
   return (
-    <div role="tablist" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-white/70 p-1 [scrollbar-width:none]">
-      {tabs.map((t) => (
-        <button
-          key={t.value}
-          role="tab"
-          aria-selected={value === t.value}
-          onClick={() => onChange(t.value)}
-          className={`focus-ring inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${value === t.value ? "bg-ink text-white shadow-sm" : "text-muted hover:bg-white hover:text-ink"}`}
-        >
-          {t.label}
-        </button>
-      ))}
+    <div role="tablist" aria-label={label} className={wrap ? tabTrackWrap : tabTrack} onKeyDown={onKey}>
+      {tabs.map((t) => {
+        const on = value === t.value;
+        return (
+          <button
+            key={t.value}
+            id={`${base}-${t.value}`}
+            data-tab={t.value}
+            role="tab"
+            aria-selected={on}
+            aria-controls={panelId}
+            tabIndex={on ? 0 : -1}
+            onClick={() => onChange(t.value)}
+            className={tabCls(on)}
+          >
+            {t.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
+
+// Choice chip for forms (several can be on): 44px on phones, 40px on desktop; chosen = pale indigo, indigo text, a tick.
+export const chipCls = (on) =>
+  `focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium ring-1 ring-inset transition-colors disabled:cursor-not-allowed disabled:opacity-60 md:min-h-10 ${on ? "bg-accent-soft text-accent-ink ring-accent/40" : "bg-surface text-ink ring-line hover:bg-panel"}`;
 
 export function Toaster() {
   const { toasts, api } = useStore();
@@ -243,9 +286,9 @@ export function Toaster() {
     return () => clearTimeout(t);
   }, [toasts, api]);
   return (
-    <div className="pointer-events-none fixed bottom-20 right-4 z-[60] flex flex-col gap-2 md:bottom-6" aria-live="polite">
+    <div className="pointer-events-none fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-[60] flex flex-col items-end gap-2 md:bottom-6 md:left-auto" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className="rise pointer-events-auto flex items-center gap-3 rounded-lg bg-ink px-4 py-3 text-sm text-white shadow-lg">
+        <div key={t.id} className="rise pointer-events-auto flex max-w-full items-center gap-3 rounded-xl bg-ink px-4 py-3 text-sm text-white shadow-lg">
           {t.tone === "error" ? <AlertTriangle size={16} className="text-[#fca5a5]" aria-hidden="true" /> : <CheckCircle2 size={16} className="text-[#86efac]" aria-hidden="true" />}
           {t.text}
           <button className="focus-ring ml-2 rounded opacity-70 hover:opacity-100" aria-label="Dismiss" onClick={() => api.dismissToast(t.id)}>
@@ -261,7 +304,7 @@ export function Toaster() {
 export function TimeFormatToggle({ className = "" }) {
   const { timeFmt, api } = useStore();
   return (
-    <div role="radiogroup" aria-label="Time format" className={`inline-flex h-9 items-center rounded-lg border border-line bg-surface p-0.5 text-xs ${className}`}>
+    <div role="radiogroup" aria-label="Time format" className={`inline-flex h-[46px] items-center rounded-full border border-line bg-surface p-0.5 text-xs ${className}`}>
       {[["12h", "12 h"], ["24h", "24 h"]].map(([v, label]) => (
         <button
           key={v}
@@ -269,7 +312,7 @@ export function TimeFormatToggle({ className = "" }) {
           aria-checked={timeFmt === v}
           onClick={() => api.setTimeFmt(v)}
           title={v === "12h" ? "Show times like 1:15 PM" : "Show times like 13:15"}
-          className={`focus-ring h-full whitespace-nowrap rounded-md px-2 font-medium transition-colors sm:px-3 ${timeFmt === v ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-ink"}`}
+          className={`focus-ring h-full min-w-11 whitespace-nowrap rounded-full px-2 font-medium transition-colors md:min-w-10 sm:px-2.5 ${timeFmt === v ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-ink"}`}
         >
           {label}
         </button>
