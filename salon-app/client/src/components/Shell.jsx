@@ -203,7 +203,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Compact top toolbar, 56px: where you are working (branch), notifications, and the demo clock */}
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur-md md:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur-md md:px-5 lg:px-6">
           {/* phones: the logo on every page; the 12h / 24h switch sits in the account menu so the branch has room */}
           <div className="shrink-0 md:hidden"><Logo /></div>
           <span className="hidden h-8 min-w-0 items-center gap-2 truncate rounded-full bg-panel px-3 text-xs text-muted lg:inline-flex" title="The prototype uses a fixed clock (PRD §31.4)">
@@ -247,7 +247,8 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
             </div>
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1480px] flex-1 outline-none px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 md:px-6 md:pb-10 md:pt-7 lg:px-8" key={loc.pathname}>
+        {/* full width (developer 2026-12-04: "too much space on the sides"): no centred max width, 16/20/24px gutters */}
+        <main id="main" tabIndex={-1} className="w-full min-w-0 flex-1 outline-none px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 md:px-5 md:pb-10 md:pt-6 lg:px-6" key={loc.pathname}>
           {/* Page header: title, a line of context, and the page's own actions on the right */}
           <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
             <div className="min-w-0">

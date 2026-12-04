@@ -43,7 +43,7 @@ export default function MySchedule() {
   };
 
   return (
-    <div className="mx-auto min-h-full max-w-[420px] bg-panel/80 pb-10">
+    <div className="mx-auto min-h-full max-w-[420px] bg-panel/80 pb-10 md:max-w-2xl">
       <header className="sticky top-0 z-10 border-b border-line bg-surface px-4 pb-4 pt-5">
         <div className="flex items-center gap-3">
           <Avatar name={user.id} size="md" ring />
