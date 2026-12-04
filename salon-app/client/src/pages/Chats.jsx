@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Bot, Hand, MessageCircle, Send, Undo2 } from "lucide-react";
+import { BubblesSkel, RowsSkel } from "../components/Skeleton.jsx";
 import Shell from "../components/Shell.jsx";
 import { request, useStore } from "../store.jsx";
 import { fmtPhone } from "../lib/time.js";
@@ -65,7 +66,7 @@ export default function Chats() {
         {/* Chat list: hidden on phones while a chat is open */}
         <section aria-label="Chats" className={`border-line md:border-r ${openId ? "hidden md:block" : ""}`}>
           {listError && <div className="p-4"><ErrorNote result={listError} /></div>}
-          {list === null && !listError && <p className="p-4 text-sm text-muted">Loading chats…</p>}
+          {list === null && !listError && <div className="p-4" role="status"><span className="sr-only">Loading chats…</span><RowsSkel rows={5} action={false} /></div>}
           {list?.length === 0 && (
             <div className="p-4">
               <Empty icon={MessageCircle} title="No WhatsApp chats yet">
@@ -158,7 +159,7 @@ function Conversation({ id, onBack, onChanged, branchName, when, notify }) {
     return (
       <div className="p-4">
         <Button variant="ghost" size="sm" icon={ArrowLeft} className="md:hidden" onClick={onBack}>All chats</Button>
-        {error ? <ErrorNote result={error} /> : <p className="mt-2 text-sm text-muted">Loading the chat…</p>}
+        {error ? <ErrorNote result={error} /> : <div className="mt-2" role="status"><span className="sr-only">Loading the chat…</span><BubblesSkel /></div>}
       </div>
     );
   }

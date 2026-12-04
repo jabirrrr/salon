@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import {
   ArrowRight, BarChart3, Camera, Star, Trophy, ImageIcon, BellRing, CalendarCheck2, Coffee, Eye, IndianRupee, LayoutGrid, RefreshCw, Scissors, UserMinus,
 } from "lucide-react";
+import { AppSkeleton } from "../components/Skeleton.jsx";
 import Shell from "../components/Shell.jsx";
 import AppointmentPanel from "../components/AppointmentPanel.jsx";
 import { useStore } from "../store.jsx";
@@ -37,7 +38,7 @@ export default function Dashboard() {
   const [photo, setPhoto] = useState(null); // the style photo shown large
 
   const name = (id) => db.branches.find((b) => b.id === id)?.name ?? id;
-  if (!now?.date) return <div className="grid min-h-full place-items-center p-8 text-sm text-muted">Loading…</div>;
+  if (!now?.date) return <AppSkeleton path="/dashboard" />;
 
   const allIds = myBranches.map((b) => b.id);
   const many = allIds.length > 1;

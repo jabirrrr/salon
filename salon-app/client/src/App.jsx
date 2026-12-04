@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AppSkeleton } from "./components/Skeleton.jsx";
 import { useStore } from "./store.jsx";
 import { NAV } from "./components/Shell.jsx";
 import { Toaster } from "./components/ui.jsx";
@@ -30,11 +31,13 @@ export const landing = (role) => (role === "stylist" ? "/me" : ["owner", "gm", "
 
 export default function App() {
   const { user, myBranches, booting, mustChangePassword } = useStore();
+  const loc = useLocation();
 
   let routes;
   if (booting) {
     // Checking for an existing session (GET /api/auth/me) — don't jump to sign-in yet.
-    routes = <div className="grid min-h-full place-items-center p-8 text-sm text-muted">Loading…</div>;
+    // 2026-12-04: a skeleton of the app frame and of the page at this address, instead of a plain "Loading…"
+    routes = <AppSkeleton path={loc.pathname} />;
   } else if (!user) {
     routes = (
       <Routes>

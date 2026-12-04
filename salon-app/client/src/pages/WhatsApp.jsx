@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bot, CalendarCheck, ChevronDown, Eye, List, MapPin, MessageCircle, RotateCcw, Send, ShieldCheck, Star, Trash2 } from "lucide-react";
+import { BubblesSkel } from "../components/Skeleton.jsx";
 import Shell from "../components/Shell.jsx";
 import { request, useStore } from "../store.jsx";
 import { fmtDate } from "../lib/time.js";
@@ -137,7 +138,7 @@ export default function WhatsAppDemo() {
                   <div className="mt-2"><Button size="xs" onClick={() => send({ text: "Hi" })} disabled={busy}>Say Hi</Button></div>
                 </li>
               )}
-              {!st && !error && <li className="mt-24 text-center text-xs text-muted">Loading…</li>}
+              {!st && !error && <li role="status"><span className="sr-only">Loading the chat…</span><BubblesSkel /></li>}
               {msgs.map((m) => {
                 const out = m.from === "customer";
                 const body = m.choices ? m.choices.body : m.text;

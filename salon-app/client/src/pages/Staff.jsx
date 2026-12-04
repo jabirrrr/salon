@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, CalendarCheck, ChevronDown, Gauge, IndianRupee, Pencil, Repeat, Search, Star, Table2, UserPlus, UserX, Users } from "lucide-react";
+import { PerformanceSkel } from "../components/Skeleton.jsx";
 import Shell from "../components/Shell.jsx";
 import Select from "../components/Select.jsx";
 import { request, useStore } from "../store.jsx";
@@ -246,6 +247,8 @@ function Performance() {
         <ErrorNote result={error} />
       </section>
 
+      {/* first load: the Performance skeleton; later loads just fade the numbers on screen */}
+      {!data && !error && ready && <div role="status"><span className="sr-only">Loading performance…</span><PerformanceSkel /></div>}
       {data && (
         <div className={`space-y-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
           {/* Headline tiles */}
