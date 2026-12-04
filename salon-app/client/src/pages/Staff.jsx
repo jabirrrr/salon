@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Pencil, Search, Star, UserPlus, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarCheck, ChevronDown, Gauge, IndianRupee, Pencil, Repeat, Search, Star, Table2, UserPlus, UserX, Users } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import Select from "../components/Select.jsx";
 import { request, useStore } from "../store.jsx";
 import { addDays, fmtDate, rupees } from "../lib/time.js";
 import { Avatar, Button, Empty, ErrorNote, Modal, Tabs, inputCls } from "../components/ui.jsx";
+import { branchColor } from "../lib/branchColors.js";
+import { compactRupees, Meter, OUTCOMES, OutcomeBar, OutcomeLegend, outcomeValue, RankedBars, Sparkline, StarBars, Stars, TrendChart } from "../components/PerfCharts.jsx";
 import { AddPersonModal, ChatAccessButton, CHAT_ROLES, StaffModal, canSwitchChats } from "./Setup.jsx";
 
 // Staff (developer decision 2026-12-04): the people (moved here from "Staff & services") and their performance.
@@ -113,11 +115,21 @@ function People() {
 }
 
 /* ---------------- Performance ---------------- */
+// Visual first (2026-12-04, "performance in visuals"): headline tiles, visits per day, ratings, stylists ranked by the
+// chosen measure, each stylist's visit outcomes, branches side by side, and a full table one tap away.
 
 const isoDay = (date) => { const d = new Date(`${date}T00:00:00Z`).getUTCDay(); return d === 0 ? 7 : d; };
 const monthEnd = (date) => { const d = new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7), 0)); return d.toISOString().slice(0, 10); };
-const pct = (n, d) => (d ? `${Math.round((n / d) * 100)}%` : "—");
-const stars = (avg) => (avg == null ? "—" : `${avg.toFixed(1)} ★`);
+const pct = (n, d) => (d ? Math.round((n / d) * 100) : null);
+const starsText = (avg) => (avg == null ? "—" : `${avg.toFixed(1)} ★`);
+const sum = (rows, f) => rows.reduce((n, r) => n + (f(r) ?? 0), 0);
+
+const MEASURES = [
+  { value: "completed", label: "Visits", get: (s) => s.completed, format: (v) => String(v) },
+  { value: "value", label: "Booked value", get: (s) => s.booked_value_not_collected, format: compactRupees },
+  { value: "rating", label: "Rating", get: (s) => s.rating_avg, format: (v) => `${v.toFixed(1)} ★`, max: 5 },
+  { value: "busy", label: "Busy %", get: (s) => s.busy_pct, format: (v) => `${v}%`, max: 100 },
+];
 
 const COLUMNS = [
   { key: "name", label: "Stylist", get: (s) => s.name.toLowerCase() },
@@ -131,6 +143,33 @@ const COLUMNS = [
   { key: "busy", label: "Busy", get: (s) => s.busy_pct ?? -1 },
 ];
 
+function Tile({ icon: Icon, label, value, sub, children }) {
+  return (
+    <div className="card card-pad flex min-w-0 flex-col gap-2">
+      <div className="flex items-center gap-2 text-xs font-medium text-muted"><Icon size={14} aria-hidden="true" />{label}</div>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="min-w-0">
+          <div className="truncate text-2xl font-semibold leading-none text-ink">{value}</div>
+          {sub && <div className="mt-1 text-xs text-muted">{sub}</div>}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Card({ title, sub, right, children, className = "" }) {
+  return (
+    <section className={`card card-pad min-w-0 ${className}`}>
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div><h2 className="text-base font-medium">{title}</h2>{sub && <p className="text-xs text-muted">{sub}</p>}</div>
+        {right}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 function Performance() {
   const { now, user, myBranches, db } = useStore();
   const today = now.date;
@@ -139,7 +178,11 @@ function Performance() {
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [branch, setBranch] = useState("");
   const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [measure, setMeasure] = useState("completed");
+  const [trendKey, setTrendKey] = useState("completed");
+  const [showTable, setShowTable] = useState(false);
   const [sort, setSort] = useState({ key: "completed", desc: true });
   const [open, setOpen] = useState(null);
 
@@ -151,24 +194,40 @@ function Performance() {
   useEffect(() => {
     if (!ready) return;
     let live = true;
-    setError(null);
+    setError(null); setLoading(true);
     request("GET", `/staff/performance?from=${range.from}&to=${range.to}${branch ? `&branch_id=${encodeURIComponent(branch)}` : ""}`)
-      .then((r) => { if (!live) return; if (r.ok) setData(r.data); else { setError(r); setData(null); } });
+      .then((r) => { if (!live) return; setLoading(false); if (r.ok) setData(r.data); else { setError(r); setData(null); } });
     return () => { live = false; };
   }, [range.from, range.to, branch, ready]);
 
+  const st = data?.stylists ?? [];
+  const m = MEASURES.find((x) => x.value === measure);
+  const ranked = st.map((s) => ({ id: s.id, label: s.name, value: m.get(s) }))
+    .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
   const col = COLUMNS.find((c) => c.key === sort.key);
-  const rows = useMemo(() => [...(data?.stylists ?? [])].sort((a, b) => {
+  const tableRows = useMemo(() => [...st].sort((a, b) => {
     const x = col.get(a), y = col.get(b);
     return (x < y ? -1 : x > y ? 1 : 0) * (sort.desc ? -1 : 1);
-  }), [data, sort, col]);
+  }), [st, sort, col]);
   const sortBy = (key) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "name" }));
   const branchOptions = [{ value: "", label: user.role === "owner" ? "All branches" : "All my branches" },
     ...myBranches.map((b) => ({ value: b.id, label: b.name }))];
   const branchName = (id) => db.branches.find((b) => b.id === id)?.name ?? id;
 
+  // Headline numbers for the whole scope
+  const visits = sum(st, (s) => s.completed);
+  const value = sum(st, (s) => s.booked_value_not_collected);
+  const ratings = sum(st, (s) => s.ratings);
+  const ratingAvg = ratings ? sum(st, (s) => (s.rating_avg ?? 0) * s.ratings) / ratings : null;
+  const busy = pct(sum(st, (s) => s.booked_minutes), sum(st, (s) => s.shift_minutes));
+  const served = sum(st, (s) => s.served_customers), back = sum(st, (s) => s.returning_customers);
+  const noShows = sum(st, (s) => s.no_show);
+  const noShowRate = pct(noShows, visits + noShows);
+  const showsBranches = (data?.branches.length ?? 0) > 1;
+
   return (
     <div className="space-y-4">
+      {/* Filters: one row above everything they scope */}
       <section className="card card-pad">
         <div className="flex flex-wrap items-end gap-3">
           <Tabs value={period} onChange={setPeriod} tabs={[{ value: "week", label: "This week" }, { value: "month", label: "This month" }, { value: "custom", label: "Pick dates" }]} />
@@ -181,111 +240,177 @@ function Performance() {
           <div className="w-full sm:ml-auto sm:w-56"><Select value={branch} onChange={setBranch} aria-label="Branch" options={branchOptions} /></div>
         </div>
         <p className="mt-2 text-xs text-muted">
-          {ready ? `${fmtDate(range.from)} – ${fmtDate(range.to)}` : "Choose a start and an end date (up to 92 days)."} · Counts only bookings at {branch ? branchName(branch) : user.role === "owner" ? "every branch" : "your branches"}.
-          Booked value is not money received.
+          {ready ? `${fmtDate(range.from)} – ${fmtDate(range.to)}` : "Choose a start and an end date (up to 92 days)."} · Bookings at {branch ? branchName(branch) : user.role === "owner" ? "every branch" : "your branches"}. Booked value is not money received.
         </p>
         <ErrorNote result={error} />
       </section>
 
       {data && (
-        <section aria-label="Branch totals" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {data.branches.map((b) => (
-            <div key={b.id} className="card card-pad">
-              <div className="mb-2 text-sm font-medium">{b.name}</div>
-              <dl className="grid grid-cols-3 gap-2 text-sm">
-                <div><dt className="label">Visits</dt><dd className="font-medium">{b.completed}</dd></div>
-                <div><dt className="label">Booked value</dt><dd className="font-medium">{rupees(b.booked_value_not_collected)}</dd></div>
-                <div><dt className="label">Rating</dt><dd className="font-medium">{stars(b.rating_avg)}</dd></div>
-              </dl>
-            </div>
-          ))}
-        </section>
-      )}
+        <div className={`space-y-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
+          {/* Headline tiles */}
+          <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <Tile icon={CalendarCheck} label="Visits" value={visits} sub="completed">
+              <Sparkline values={data.days.map((d) => d.completed)} width={72} />
+            </Tile>
+            <Tile icon={IndianRupee} label="Booked value" value={compactRupees(value)} sub="not money received" />
+            <Tile icon={Star} label="Rating" value={ratingAvg == null ? "—" : ratingAvg.toFixed(1)} sub={`${ratings} rating${ratings === 1 ? "" : "s"}`}>
+              <Stars value={ratingAvg} size={14} />
+            </Tile>
+            <Tile icon={Gauge} label="Busy" value={busy == null ? "—" : `${busy}%`} sub="booked of shift time">
+              <div className="w-14"><Meter pct={busy} label="Busy" /></div>
+            </Tile>
+            <Tile icon={Repeat} label="Repeat customers" value={served ? `${pct(back, served)}%` : "—"} sub={served ? `${back} of ${served} came back` : "no visits yet"} />
+            <Tile icon={UserX} label="No-shows" value={noShows} sub={noShowRate == null ? "—" : `${noShowRate}% of visits due`} />
+          </section>
 
-      {data && (
-        <section className="card card-pad">
-          <h2 className="mb-3 text-base font-medium">Stylists</h2>
-          {!rows.length && <Empty icon={Users} title="No stylists at these branches" />}
-          {/* Laptop: a sortable table */}
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left">
-                  {COLUMNS.map((c) => (
-                    <th key={c.key} scope="col" className="whitespace-nowrap px-2 py-2 font-medium" aria-sort={sort.key === c.key ? (sort.desc ? "descending" : "ascending") : "none"}>
-                      <button onClick={() => sortBy(c.key)} className="focus-ring inline-flex items-center gap-1 rounded text-muted hover:text-ink">
-                        {c.label}{sort.key === c.key && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
-                      </button>
-                    </th>
+          {/* Visits per day + ratings */}
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card className="lg:col-span-2" title={trendKey === "completed" ? "Visits per day" : "Booked value per day"} sub="Hover a day for its number"
+              right={<Tabs value={trendKey} onChange={setTrendKey} tabs={[{ value: "completed", label: "Visits" }, { value: "booked_value", label: "Value" }]} />}>
+              <TrendChart days={data.days} valueKey={trendKey} format={trendKey === "completed" ? (v) => String(Math.round(v)) : compactRupees}
+                label={trendKey === "completed" ? "Completed visits per day" : "Booked value per day"} />
+            </Card>
+            <Card title="Ratings" sub="How customers rated their stylist">
+              <div className="mb-4 flex items-center gap-3">
+                <span className="text-4xl font-semibold text-ink">{ratingAvg == null ? "—" : ratingAvg.toFixed(1)}</span>
+                <span><Stars value={ratingAvg} size={18} /><span className="block text-xs text-muted">{ratings} rating{ratings === 1 ? "" : "s"}</span></span>
+              </div>
+              <StarBars counts={data.stars} />
+            </Card>
+          </div>
+
+          {/* Stylists ranked */}
+          <Card title="Stylists" sub={`Ranked by ${m.label.toLowerCase()} · tap one for details`}
+            right={<Tabs value={measure} onChange={setMeasure} tabs={MEASURES.map((x) => ({ value: x.value, label: x.label }))} />}>
+            <RankedBars rows={ranked} format={m.format} max={m.max} onPick={(id) => setOpen(st.find((s) => s.id === id))} empty="No stylists at these branches." />
+          </Card>
+
+          <div className={`grid gap-4 ${showsBranches ? "lg:grid-cols-2" : ""}`}>
+            {/* What happened to each stylist's bookings */}
+            <Card title="Visit outcomes" sub="Each stylist's bookings in this period" right={<OutcomeLegend />}>
+              <ul className="space-y-3">
+                {[...st].sort((a, b) => b.completed - a.completed).map((s) => {
+                  const total = OUTCOMES.reduce((n, o) => n + outcomeValue(s, o.key), 0);
+                  return (
+                    <li key={s.id} className="grid grid-cols-[minmax(5rem,7rem)_minmax(0,1fr)_2.5rem] items-center gap-3">
+                      <button onClick={() => setOpen(s)} className="focus-ring flex min-w-0 items-center gap-2 rounded text-left text-sm"><Avatar name={s.name} size="xs" /><span className="truncate">{s.name}</span></button>
+                      <OutcomeBar s={s} />
+                      <span className="text-right text-xs tabular-nums text-muted">{total}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+
+            {showsBranches && (
+              <Card title="Branches" sub="Completed visits per branch">
+                <RankedBars rows={[...data.branches].sort((a, b) => b.completed - a.completed).map((b) => ({ id: b.id, label: b.name, value: b.completed, dot: branchColor(b.id) }))}
+                  onPick={(id) => setBranch(id)} />
+                <ul className="mt-4 divide-y divide-line text-sm">
+                  {data.branches.map((b) => (
+                    <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 py-2">
+                      <span className="flex min-w-0 items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: branchColor(b.id) }} aria-hidden="true" /><span className="truncate">{b.name}</span></span>
+                      <span className="whitespace-nowrap tabular-nums text-muted" title="Booked value, not money received">{compactRupees(b.booked_value_not_collected)}</span>
+                      <span className="w-12 whitespace-nowrap text-right tabular-nums text-ink">{starsText(b.rating_avg)}</span>
+                    </li>
                   ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((s) => (
-                  <tr key={s.id} onClick={() => setOpen(s)} className="cursor-pointer hover:bg-panel">
-                    <td className="px-2 py-2"><button className="focus-ring flex items-center gap-2 rounded font-medium" onClick={(e) => { e.stopPropagation(); setOpen(s); }}><Avatar name={s.name} size="xs" />{s.name}{!s.active && <span className="text-xs text-muted">(off)</span>}</button></td>
-                    <td className="px-2 py-2">{s.completed}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">{rupees(s.booked_value_not_collected)}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">{stars(s.rating_avg)} <span className="text-xs text-muted">({s.ratings})</span></td>
-                    <td className="px-2 py-2">{s.no_show}</td>
-                    <td className="px-2 py-2">{s.cancelled_late + s.cancelled_customer + s.cancelled_salon}</td>
-                    <td className="px-2 py-2">{s.moved}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">{s.served_customers ? `${s.returning_customers}/${s.served_customers}` : "—"}</td>
-                    <td className="px-2 py-2">{s.busy_pct == null ? "—" : `${s.busy_pct}%`}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </ul>
+              </Card>
+            )}
           </div>
-          {/* Phone: one card per stylist */}
-          <div className="space-y-2 md:hidden">
-            <div className="flex items-center gap-2 text-xs text-muted">
-              Sort by <div className="w-40"><Select value={sort.key} onChange={(k) => setSort({ key: k, desc: k !== "name" })} aria-label="Sort by" options={COLUMNS.map((c) => ({ value: c.key, label: c.label }))} /></div>
-            </div>
-            {rows.map((s) => (
-              <button key={s.id} onClick={() => setOpen(s)} className="focus-ring block w-full rounded-2xl bg-panel p-3 text-left">
-                <div className="mb-2 flex items-center gap-2 text-sm font-medium"><Avatar name={s.name} size="xs" />{s.name}<span className="ml-auto text-xs text-muted">{stars(s.rating_avg)}</span></div>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <span><span className="label block">Visits</span>{s.completed}</span>
-                  <span><span className="label block">Booked value</span>{rupees(s.booked_value_not_collected)}</span>
-                  <span><span className="label block">Busy</span>{s.busy_pct == null ? "—" : `${s.busy_pct}%`}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
+
+          {/* Every number, as a table */}
+          <section className="card card-pad">
+            <button onClick={() => setShowTable((x) => !x)} aria-expanded={showTable} className="focus-ring flex w-full items-center justify-between gap-2 rounded text-left">
+              <span className="flex items-center gap-2 text-base font-medium"><Table2 size={16} aria-hidden="true" /> All numbers as a table</span>
+              <ChevronDown size={16} className={`text-muted transition-transform ${showTable ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+            {showTable && (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left">
+                      {COLUMNS.map((c) => (
+                        <th key={c.key} scope="col" className="whitespace-nowrap px-2 py-2 font-medium" aria-sort={sort.key === c.key ? (sort.desc ? "descending" : "ascending") : "none"}>
+                          <button onClick={() => sortBy(c.key)} className="focus-ring inline-flex items-center gap-1 rounded text-muted hover:text-ink">
+                            {c.label}{sort.key === c.key && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
+                          </button>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line tabular-nums">
+                    {tableRows.map((s) => (
+                      <tr key={s.id} onClick={() => setOpen(s)} className="cursor-pointer hover:bg-panel">
+                        <td className="whitespace-nowrap px-2 py-2 font-medium">{s.name}{!s.active && <span className="text-xs text-muted"> (off)</span>}</td>
+                        <td className="px-2 py-2">{s.completed}</td>
+                        <td className="whitespace-nowrap px-2 py-2">{rupees(s.booked_value_not_collected)}</td>
+                        <td className="whitespace-nowrap px-2 py-2">{starsText(s.rating_avg)} <span className="text-xs text-muted">({s.ratings})</span></td>
+                        <td className="px-2 py-2">{s.no_show}</td>
+                        <td className="px-2 py-2">{s.cancelled_late + s.cancelled_customer + s.cancelled_salon}</td>
+                        <td className="px-2 py-2">{s.moved}</td>
+                        <td className="whitespace-nowrap px-2 py-2">{s.served_customers ? `${s.returning_customers}/${s.served_customers}` : "—"}</td>
+                        <td className="px-2 py-2">{s.busy_pct == null ? "—" : `${s.busy_pct}%`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
-      {open && <StylistDetails s={open} range={range} branchName={branchName} onClose={() => setOpen(null)} />}
+      {open && <StylistDetails s={open} days={data?.days ?? []} range={range} branchName={branchName} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function StylistDetails({ s, range, branchName, onClose }) {
+function StylistDetails({ s, days, range, branchName, onClose }) {
   const cancels = s.cancelled_late + s.cancelled_customer + s.cancelled_salon;
-  const Row = ({ label, value, hint }) => (
-    <div className="flex items-baseline justify-between gap-3 border-b border-line py-2 text-sm last:border-0">
-      <span className="text-muted">{label}{hint && <span className="block text-xs">{hint}</span>}</span><span className="font-medium">{value}</span>
+  const repeat = pct(s.returning_customers, s.served_customers);
+  const Fact = ({ label, value, sub }) => (
+    <div className="rounded-2xl bg-panel px-3 py-2.5">
+      <div className="text-xs text-muted">{label}</div>
+      <div className="text-lg font-semibold leading-tight text-ink">{value}</div>
+      {sub && <div className="text-xs text-muted">{sub}</div>}
     </div>
   );
   return (
-    <Modal title={s.name} subtitle={`${fmtDate(range.from)} – ${fmtDate(range.to)} · ${s.branch_ids.map(branchName).join(", ") || "no branch of yours"}`} onClose={onClose}
+    <Modal title={s.name} subtitle={`${fmtDate(range.from)} – ${fmtDate(range.to)} · ${s.branch_ids.map(branchName).join(", ") || "no branch of yours"}`} onClose={onClose} wide
       footer={<Button onClick={onClose}>Close</Button>}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <h3 className="label mb-1 font-medium">Visits and value</h3>
-          <Row label="Completed visits" value={s.completed} />
-          <Row label="Still booked" value={s.still_booked} />
-          <Row label="Booked value" hint="not money received" value={rupees(s.booked_value_not_collected)} />
-          <Row label="Busy" hint={`${Math.round(s.booked_minutes / 60)} h booked of ${Math.round(s.shift_minutes / 60)} h on shift`} value={s.busy_pct == null ? "—" : `${s.busy_pct}%`} />
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <Avatar name={s.name} size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2"><Stars value={s.rating_avg} size={18} /><span className="text-sm font-medium">{starsText(s.rating_avg)}</span><span className="text-xs text-muted">{s.ratings} rating{s.ratings === 1 ? "" : "s"}</span></div>
+          <div className="mt-2 flex items-center gap-3">
+            <span className="w-24 text-xs text-muted">Busy {s.busy_pct == null ? "—" : `${s.busy_pct}%`}</span>
+            <div className="max-w-xs flex-1"><Meter pct={s.busy_pct} label={`${s.name} busy`} /></div>
+          </div>
         </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Fact label="Visits" value={s.completed} sub={`${s.still_booked} still booked`} />
+        <Fact label="Booked value" value={compactRupees(s.booked_value_not_collected)} sub="not money received" />
+        <Fact label="Repeat customers" value={repeat == null ? "—" : `${repeat}%`} sub={s.served_customers ? `${s.returning_customers} of ${s.served_customers}` : "no visits yet"} />
+        <Fact label="Busy" value={s.busy_pct == null ? "—" : `${s.busy_pct}%`} sub={`${Math.round(s.booked_minutes / 60)} h of ${Math.round(s.shift_minutes / 60)} h on shift`} />
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
-          <h3 className="label mb-1 font-medium">Customers</h3>
-          <Row label="Rating" hint={`${s.ratings} rating${s.ratings === 1 ? "" : "s"}`} value={stars(s.rating_avg)} />
-          <Row label="Repeat customers" hint="had visited the salon before" value={s.served_customers ? `${s.returning_customers} of ${s.served_customers} (${pct(s.returning_customers, s.served_customers)})` : "—"} />
-          <Row label="No-shows" value={s.no_show} />
-          <Row label="Cancelled" hint={`${s.cancelled_late} late · ${s.cancelled_customer} by customer · ${s.cancelled_salon} by salon`} value={cancels} />
-          <Row label="Moved" value={s.moved} />
+          <h3 className="label mb-2 font-medium">Visits per day</h3>
+          <TrendChart days={days.map((d, i) => ({ date: d.date, completed: s.daily_completed[i] ?? 0 }))} label={`${s.name}: completed visits per day`} />
+        </div>
+        <div className="space-y-4">
+          <div>
+            <h3 className="label mb-2 font-medium">Outcomes</h3>
+            <OutcomeBar s={s} height={12} />
+            <div className="mt-2"><OutcomeLegend /></div>
+            <p className="mt-2 text-xs text-muted">{s.no_show} no-show · {cancels} cancelled ({s.cancelled_late} late, {s.cancelled_customer} by customer, {s.cancelled_salon} by salon) · {s.moved} moved</p>
+          </div>
+          <div>
+            <h3 className="label mb-2 font-medium">Stars</h3>
+            <StarBars counts={s.stars} />
+          </div>
         </div>
       </div>
       <h3 className="label mb-2 mt-4 font-medium">Latest comments</h3>
@@ -293,7 +418,7 @@ function StylistDetails({ s, range, branchName, onClose }) {
         <ul className="space-y-2">
           {s.comments.map((c, i) => (
             <li key={i} className="rounded-2xl bg-panel px-3 py-2 text-sm">
-              <div className="mb-0.5 flex items-center gap-1 text-xs text-muted"><Star size={12} aria-hidden="true" /> {c.stars} · {fmtDate(c.date)}</div>
+              <div className="mb-0.5 flex items-center gap-2 text-xs text-muted"><Stars value={c.stars} size={12} /> {fmtDate(c.date)}</div>
               {c.text}
             </li>
           ))}

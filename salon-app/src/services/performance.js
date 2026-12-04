@@ -85,6 +85,22 @@ export async function staffPerformance(ctx, req, query) {
                                OR s.id = ANY($3))
       ORDER BY s.display_name`, [ctx.orgId, scope, perStaff.map((r) => r.staff_id)])).rows;
 
+  // For the charts (2026-12-04): day by day, and how many of each star
+  const daily = (await pool.query(
+    `SELECT a.staff_id, (a.start_at AT TIME ZONE br.timezone)::date::text AS day,
+            count(*) FILTER (WHERE a.status = 'completed')::int AS completed,
+            coalesce(sum(a.price_at_booking) FILTER (WHERE a.status IN ('booked', 'completed')), 0)::numeric AS booked_value
+       ${IN_SCOPE} GROUP BY a.staff_id, day`, args)).rows;
+  const starRows = (await pool.query(
+    `SELECT a.staff_id, a.rating, count(*)::int AS n ${IN_SCOPE} AND a.rating IS NOT NULL GROUP BY a.staff_id, a.rating`, args)).rows;
+  const dates = [];
+  for (let d = q.from; d <= q.to; d = addDays(d, 1)) dates.push(d);
+  const series = (rows) => dates.map((d) => {
+    const hit = rows.filter((r) => r.day === d);
+    return { date: d, completed: hit.reduce((n, r) => n + r.completed, 0), booked_value: hit.reduce((n, r) => n + Number(r.booked_value), 0) };
+  });
+  const stars = (rows) => [1, 2, 3, 4, 5].map((k) => rows.filter((r) => r.rating === k).reduce((n, r) => n + r.n, 0));
+
   const shape = (r, extra = {}) => ({
     completed: r?.completed ?? 0, still_booked: r?.still_booked ?? 0, booked_value_not_collected: num(r?.booked_value) ?? 0,
     no_show: r?.no_show ?? 0, cancelled_late: r?.cancelled_late ?? 0, cancelled_customer: r?.cancelled_customer ?? 0,
@@ -105,8 +121,12 @@ export async function staffPerformance(ctx, req, query) {
         served_customers: rp[s.id]?.served ?? 0, returning_customers: rp[s.id]?.returning ?? 0,
         shift_minutes: shift, busy_pct: shift ? Math.round((base.booked_minutes / shift) * 100) : null,
         comments: comments.filter((c) => c.staff_id === s.id).map((c) => ({ stars: c.rating, text: c.rating_comment, date: c.day })),
+        daily_completed: series(daily.filter((r) => r.staff_id === s.id)).map((x) => x.completed),
+        stars: stars(starRows.filter((r) => r.staff_id === s.id)),   // how many 1★ … 5★
       };
     }),
     branches: perBranch.map((b) => ({ id: b.bid, name: b.name, ...shape(b) })),
+    days: series(daily),          // every day of the period: completed visits, booked value (not collected)
+    stars: stars(starRows),       // the whole scope: how many 1★ … 5★
   };
 }

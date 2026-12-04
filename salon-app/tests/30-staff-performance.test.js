@@ -44,6 +44,15 @@ test("owner: every stylist; numbers match a separate count; no 'revenue'", async
   assert.equal(st1.busy_pct, st1.shift_minutes ? Math.round((st1.booked_minutes / st1.shift_minutes) * 100) : null);
   assert.ok(st1.returning_customers <= st1.served_customers);
   assert.ok(r.body.branches.length === 5);
+  // charts: one entry per day; the days add up to the totals; star counts add up to the number of ratings
+  assert.equal(r.body.days.length, 14);
+  assert.equal(r.body.days[0].date, FROM); assert.equal(r.body.days.at(-1).date, TO);
+  const all = r.body.stylists.reduce((n, s) => n + s.completed, 0);
+  assert.equal(r.body.days.reduce((n, d) => n + d.completed, 0), all);
+  assert.equal(st1.daily_completed.length, 14);
+  assert.equal(st1.daily_completed.reduce((n, x) => n + x, 0), st1.completed);
+  assert.equal(st1.stars.reduce((n, x) => n + x, 0), st1.ratings);
+  assert.equal(r.body.stars.reduce((n, x) => n + x, 0), r.body.stylists.reduce((n, s) => n + s.ratings, 0));
 });
 
 test("branch manager: only their branch's stylists and bookings; a branch filter; GM: their three branches", async () => {
