@@ -5,7 +5,8 @@
 //
 // Booking flow v2 (developer decision 2026-11-27, migration 011): name (new customers) -> gender, asked once and saved
 // (only filters the service list) -> area (typed, matched to the branches' areas, never stored) -> nearest branch ->
-// service -> the next free times at that branch -> summary -> 1 Confirm / 2 Other times / 3 Not now.
+// service (with its price, A1) -> preferred stylist (A2) -> the next free times at that branch -> summary ->
+// 1 Confirm / 2 Other times / 3 Not now. After a visit: a stylist rating, then the branch's Google review link (A3).
 import { byDistance } from "./geo.js";
 export const IDLE_MS = 30 * 60 * 1000;          // PRD §22.1 (proposal): 30 minutes idle -> start again
 export const MAX_NAME_TRIES = 3;
@@ -54,6 +55,37 @@ export function matchBranches(input, branches) {
   }));
 }
 
+/**
+ * A2: the stylists whose name matches a typed name (same normalising and typo rule as areas). The whole name exactly
+ * wins, then one word of it ("Priya" for "Priya R"), then small typos. stylists: [{ id, name }].
+ */
+export function matchStylists(input, stylists) {
+  const q = normArea(input);
+  if (q.length < 2 || q.length > 40) return [];
+  const whole = (s) => normArea(s.name);
+  const words = (s) => String(s.name ?? "").split(/\s+/).map(normArea).filter(Boolean);
+  const exact = stylists.filter((s) => whole(s) === q);
+  if (exact.length) return exact;
+  const word = stylists.filter((s) => words(s).includes(q));
+  if (word.length) return word;
+  const near = (a) => { const k = typoAllowance(a.length); return k > 0 && Math.abs(a.length - q.length) <= k && editDistance(a, q) <= k; };
+  return stylists.filter((s) => near(whole(s)) || words(s).some(near));
+}
+
+/** A1: Indian rupees — ₹, Indian digit grouping (₹1,50,000), no decimals for whole rupees. "" when there is no price. */
+export function rupees(v) {
+  if (v === null || v === undefined || v === "") return "";
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return "";
+  const [int, dec] = n.toFixed(2).split(".");
+  const head = int.slice(0, -3), tail = int.slice(-3);
+  return `₹${head ? head.replace(/\B(?=(\d{2})+$)/g, ",") + "," : ""}${tail}${dec === "00" ? "" : "." + dec}`;
+}
+/** "45 min · ₹400" (the price left out when unknown, e.g. a chat started before prices were shown). */
+const detailOf = (minutes, price) => `${minutes} min${rupees(price) ? ` · ${rupees(price)}` : ""}`;
+/** A service line: "Haircut – Men · 45 min · ₹400". */
+export const serviceLine = (x) => `${x.name} · ${detailOf(x.minutes, x.price)}`;
+
 // plain sentences for the booking refusals (PRD §27): never an error code
 const SENTENCE = {
   STAFF_CONFLICT: "Sorry, that time was just taken.",
@@ -79,19 +111,45 @@ const GENDER_WORDS = { 1: "men", men: "men", man: "men", male: "men", 2: "women"
 const AREA_Q = "Which area are you in? Send your location (📎 → Location), choose your branch, or type your area or address (for example Selaiyur or Pammal).";
 // "Not now", not "Cancel" (developer decision 2026-12-03): customers can't cancel bookings on WhatsApp (CHG-1)
 const CONFIRM_CHOICES = "1 Confirm\n2 Other times\n3 Not now";
-// D13 rating list (also sent by whatsapp-feedback.js): row 1 = 5 stars … row 5 = 1 star
+// D13 rating list (also sent by whatsapp-feedback.js): row 1 = 5 stars … row 5 = 1 star; A3: row 6 = Skip
 export const RATING_LABELS = ["★★★★★ Excellent", "★★★★ Good", "★★★ OK", "★★ Poor", "★ Bad"];
 const RATING_STARS = [5, 4, 3, 2, 1];
+const RATING_CHOICES = [...RATING_LABELS, "Skip"].map((x, n) => `${n + 1} ${x}`).join("\n");
+/** A3: the after-visit question (whatsapp-feedback.js sends it under the thank-you). */
+export const ratingQuestion = (stylist) => `How would you rate ${stylist || "your stylist"}?\n${RATING_CHOICES}`;
+// typed words for the rows ("ok" alone is left out: it is too often just "OK, thanks")
+const RATING_WORDS = { excellent: 5, good: 4, poor: 2, bad: 1 };
+/** The answer to the rating question: 1–5 stars, 0 = Skip, null = not an answer to it. */
+function starsOf(t) {
+  const i = pick(t, RATING_STARS.length + 1);
+  if (i >= 0) return i < RATING_STARS.length ? RATING_STARS[i] : 0;
+  if (/^(skip|no|no thanks|not now|later)$/.test(t)) return 0;
+  const m = /^([1-5])\s*stars?$/.exec(t);
+  if (m) return Number(m[1]);
+  const drawn = (t.match(/[★⭐]/g) ?? []).length;                       // "★★★★" or a pasted row label
+  if (drawn >= 1 && drawn <= 5) return drawn;
+  return RATING_WORDS[t.replace(/[★⭐]/g, "").trim()] ?? null;
+}
+// A2: the preferred-stylist question (the branch's stylists come as a tap-to-choose list; any name can be typed)
+const STYLIST_Q = "Do you have a preferred stylist? Choose one, or type their name.";
+const ANY_STYLIST = /^(any|any ?one|any ?body|any stylist|no|no preference|none|no one|doesn'?t matter)$/;
+const SHOWN_STYLISTS = 9;                                                 // + "1 Any stylist" = WhatsApp's 10 list rows
+// A4: with more than 10 branches the area question shows 9 at a time and "10 More branches"
+const BRANCH_PAGE = 9;
 const pick = (t, n) => { const m = /^\s*(\d{1,2})\s*$/.exec(t); const i = m ? Number(m[1]) : NaN; return i >= 1 && i <= n ? i - 1 : -1; };
 const branchOf = (b) => ({ id: b.id, name: b.name, address: b.address, phone: b.phone ?? "" });
+const kmText = (k) => (k >= 10 ? String(Math.round(k)) : String(k));
 
 /**
  * One incoming message -> { customerId?, replies: [{ kind, text }] }. Saves the sender's state through d.saveSession.
  * d: { org:{name}, realNow(), loadSession(sender), saveSession(sender, state, context), clearSession(sender),
  *      findCustomer(sender) -> {id, display_name, gender}, createCustomer(sender, name), saveGender(customerId, gender),
- *      listBranches() -> [{id, name, address, phone, areas}], listServices(gender),
- *      findTimes(serviceId, branchId, customerId) -> [{branch_id, stylist_id, stylist, date, time, day, time12, label}],
- *      book(customerId, slot, serviceId), myBookings(customerId), contact(customerId), saveRating, saveComment }
+ *      listBranches() -> [{id, name, address, phone, areas}], listServices(gender, branchId) -> [{id, name, minutes, price}],
+ *      findTimes(serviceId, branchId, customerId, stylistId?) -> [{branch_id, stylist_id, stylist, date, time, day, time12, label}],
+ *      listStylists(serviceId, branchId, customerId) -> [{id, name, last}], allStylists() -> [{id, name}],
+ *      stylistBranches(serviceId, stylistId, customerId, fromBranchId) -> [{branch, km, first: slot|null}],
+ *      book(customerId, slot, serviceId), myBookings(customerId), contact(customerId), saveRating, saveComment,
+ *      reviewLink(customerId, appointmentId) }
  */
 /** extra.location = {lat,lng} from a WhatsApp location pin (already checked by the door; never stored). */
 export async function handleMessage(d, sender, rawText, extra = {}) {
@@ -113,11 +171,18 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
     await d.saveSession(sender, "gender", {});
     return out([say("chat", `${prefix}${GENDER_Q}`)]);
   };
-  const askArea = async (prefix = "") => {
-    // The branches as numbered choices (WhatsApp shows them as a list button: one tap, no typing). At most 10 rows.
-    const branches = (await d.listBranches()).slice(0, 10);
-    await d.saveSession(sender, "area", { branches: branches.map((b) => ({ ...branchOf(b), areas: b.areas ?? [] })) });
-    return out([say("chat", `${prefix}${AREA_Q}` + (branches.length ? "\n" + branches.map((b, i) => `${i + 1} ${b.name}`).join("\n") : ""))]);
+  const askArea = async (prefix = "", offset = 0) => {
+    // The branches as numbered choices (WhatsApp shows them as a list button: one tap, no typing). At most 10 rows:
+    // up to 10 branches all at once; more than 10 (A4) -> 9 at a time and "10 More branches".
+    const all = await d.listBranches();
+    const paged = all.length > 10;
+    const from = paged && offset < all.length ? offset : 0;
+    const branches = paged ? all.slice(from, from + BRANCH_PAGE) : all;
+    const more = paged && from + BRANCH_PAGE < all.length;
+    await d.saveSession(sender, "area", { branches: branches.map((b) => ({ ...branchOf(b), areas: b.areas ?? [] })), offset: from, more });
+    const rows = branches.map((b, i) => `${i + 1} ${b.name}`).concat(more ? [`${BRANCH_PAGE + 1} More branches`] : []);
+    const head = from ? `${prefix}More branches. Choose yours, or type your area or send your location:` : `${prefix}${AREA_Q}`;
+    return out([say("chat", head + (rows.length ? "\n" + rows.join("\n") : ""))]);
   };
   const startBooking = (prefix = "") => (customer.gender ? askArea(prefix) : askGender(prefix));
   const showServices = async (branch, prefix = "") => {
@@ -127,7 +192,7 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
       return out([say("chat", `${prefix}Sorry, there is nothing to book on WhatsApp right now. Please call ${branch.name} on ${branch.phone}.\n${menu}`)]);
     }
     await d.saveSession(sender, "service", { branch: branchOf(branch), services });
-    return out([say("chat", `${prefix}Which service would you like?\n` + services.map((x, i) => `${i + 1} ${x.name} · ${x.minutes} min`).join("\n"))]);
+    return out([say("chat", `${prefix}Which service would you like?\n` + services.map((x, i) => `${i + 1} ${serviceLine(x)}`).join("\n"))]);
   };
   const branchChoice = (list, withAreas) => list.map((b, i) =>
     `${i + 1} ${b.name}${withAreas ? (b.areas?.length ? ` (${b.areas.join(", ")})` : "") : b.km != null ? ` · ${b.km} km` : ` (${b.address})`}`).join("\n");
@@ -166,19 +231,72 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
     return out([say("chat", (several ? "These branches serve that area. Which one would you like?\n"
       : "Sorry, I couldn't find a branch for that area. Please choose a branch:\n") + branchChoice(list, !several))]);
   };
+  // what a booking-in-progress carries from step to step (stylist: {id, name} when the customer chose one, A2)
+  const baseOf = (ctx) => ({ branch: ctx.branch, serviceId: ctx.serviceId, serviceName: ctx.serviceName, minutes: ctx.minutes,
+    price: ctx.price ?? null, stylist: ctx.stylist ?? null });
   const offerTimes = async (ctx, prefix = "") => {
-    const base = { branch: ctx.branch, serviceId: ctx.serviceId, serviceName: ctx.serviceName, minutes: ctx.minutes };
-    const slots = await d.findTimes(base.serviceId, base.branch.id, customer.id);
+    const base = baseOf(ctx);
+    const slots = await d.findTimes(base.serviceId, base.branch.id, customer.id, base.stylist?.id ?? null);
     if (!slots.length) {
+      if (base.stylist) return stylistElsewhere(base, true, prefix);       // A2: maybe free at another branch
       await d.saveSession(sender, "menu", {});
       return out([say("slot_list", `${prefix}Sorry, ${base.branch.name} has no free times for ${base.serviceName} in the coming days. Please call ${base.branch.name} on ${base.branch.phone}.\n1 Book`)]);
     }
     await d.saveSession(sender, "slot", { ...base, slots });
-    const head = prefix ? `${prefix}Here are other free times:` : `Here are the next free times for ${base.serviceName} at ${base.branch.name}:`;
+    const head = prefix ? `${prefix}Here are other free times:`
+      : `Here are the next free times for ${base.serviceName}${base.stylist ? ` with ${base.stylist.name}` : ""} at ${base.branch.name}:`;
     return out([say(prefix ? "slot_taken_suggestions" : "slot_list", `${head}\n${slots.map((x, i) => `${i + 1} ${x.label}`).join("\n")}`)]);
   };
   const summary = (ctx) =>
-    `${ctx.serviceName} (${ctx.minutes} min) at ${ctx.branch.name}, ${ctx.branch.address} — ${ctx.slot.day}, ${ctx.slot.time12} with ${ctx.slot.stylist}. Shall I book it?\n${CONFIRM_CHOICES}`;
+    `${ctx.serviceName} (${detailOf(ctx.minutes, ctx.price)}) at ${ctx.branch.name}, ${ctx.branch.address} — ${ctx.slot.day}, ${ctx.slot.time12} with ${ctx.slot.stylist}. Shall I book it?\n${CONFIRM_CHOICES}`;
+
+  // ---- A2: preferred stylist ----
+  const askStylist = async (base, prefix = "") => {
+    const here = await d.listStylists(base.serviceId, base.branch.id, customer.id);
+    if (!here.length) return offerTimes({ ...base, stylist: null }, prefix);   // nobody here does it: "no free times"
+    const stylists = here.slice(0, SHOWN_STYLISTS).map((x) => ({ id: x.id, name: x.name, last: !!x.last }));
+    // hereIds: everyone at this branch who does the service, also those past the 9 shown (a typed name may be one of them)
+    await d.saveSession(sender, "stylist", { ...base, stylist: null, stylists, hereIds: here.map((x) => x.id) });
+    return out([say("chat", `${prefix}${STYLIST_Q}\n1 Any stylist\n` +
+      stylists.map((x, i) => `${i + 2} ${x.name}${x.last ? " (your last visit)" : ""}`).join("\n"))]);
+  };
+  /** The customer chose a stylist (tapped or typed): their times here, or where else they are free. */
+  const chooseStylist = (ctx, st) => {
+    const base = { ...baseOf(ctx), stylist: { id: st.id, name: st.name } };
+    return (ctx.hereIds ?? []).includes(st.id) ? offerTimes(base) : stylistElsewhere(base, false);
+  };
+  /**
+   * The chosen stylist has no free times here (worksHere) or doesn't work here: the nearest other branch where they
+   * work, offer the service and are free. 1 See times there / 2 Any stylist here / 3 Choose another stylist.
+   */
+  const stylistElsewhere = async (base, worksHere, prefix = "") => {
+    const st = base.stylist;
+    const others = await d.stylistBranches(base.serviceId, st.id, customer.id, base.branch.id);
+    const best = others.find((o) => o.first);
+    let text, options;
+    if (best) {
+      const at = `${best.branch.name}${best.km != null ? ` (${kmText(best.km)} km)` : ""}`, when = `${best.first.day}, ${best.first.time12}`;
+      text = worksHere ? `${st.name} has no free times at ${base.branch.name} in the coming days, but is free at ${at} from ${when}.`
+        : `${st.name} works at ${at}, not at ${base.branch.name}, and is free there from ${when}.`;
+      options = [["other", `See times at ${best.branch.name}`], ["any", `Any stylist at ${base.branch.name}`], ["another", "Choose another stylist"]];
+    } else {
+      text = worksHere || others.length ? `Sorry, ${st.name} has no free times for ${base.serviceName} in the coming days.`
+        : `Sorry, ${st.name} doesn't do ${base.serviceName} at any of our branches.`;
+      options = [["any", `Any stylist at ${base.branch.name}`], ["another", "Choose another stylist"]];
+    }
+    const lines = options.map(([, label], i) => `${i + 1} ${label}`).join("\n");
+    await d.saveSession(sender, "stylist_other", { ...base, other: best ? branchOf(best.branch) : null, options: options.map(([k]) => k), lines });
+    return out([say("chat", `${prefix}${text}\n${lines}`)]);
+  };
+
+  // ---- A3: after the visit ----
+  /** The same closing for every star value and for Skip: only the branch's link (or none) changes it (no review gating). */
+  const closing = async (appointmentId) => {
+    const link = appointmentId ? await d.reviewLink(customer.id, appointmentId) : null;
+    await d.saveSession(sender, "menu", {});
+    return out([say("thank_you", `Thanks, ${customer.display_name}! See you next time. 💇` +
+      (link ? `\nIf you have a minute, please review us on Google: ${link}` : ""))]);
+  };
 
   // ---- unknown sender: W-03 / W-04 ----
   if (!customer) {
@@ -232,8 +350,7 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
   if (s?.state === "feedback_comment") {
     const ctx = s.context ?? {};
     if (t !== "1" && !/^no\b/.test(t)) await d.saveComment(cid, ctx.appointmentId, String(rawText ?? "").trim());
-    await d.saveSession(sender, "menu", {});
-    return out([say("thank_you", `Thanks, ${customer.display_name}! See you next time. 💇`)]);
+    return closing(ctx.appointmentId);                                       // A3: then the Google review link
   }
 
   // words that work in any step ("cancel" on the summary means: don't book this one)
@@ -280,7 +397,8 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
     case "area": {
       if (extra.location) return (await fromPoint(extra.location, "your location")) ?? chooseAny("");
       const list = ctx.branches ?? [];
-      const i = pick(t, list.length);                                        // tapped (or typed) a branch number
+      const i = pick(t, list.length + (ctx.more ? 1 : 0));                   // tapped (or typed) a branch number
+      if (ctx.more && (i === list.length || ["more", "more branches"].includes(t))) return askArea("", (ctx.offset ?? 0) + BRANCH_PAGE);
       if (i >= 0) return showServices(list[i], `Your branch: ${list[i].name} (${list[i].address}).\n`);
       return fromArea(rawText);                                              // the typed area is matched, never stored
     }
@@ -295,14 +413,34 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
     }
     case "service": {
       const i = pick(t, ctx.services.length);
-      if (i < 0) return out([say("chat", "Please reply with the number of a service:\n" + ctx.services.map((x, n) => `${n + 1} ${x.name}`).join("\n"))]);
+      if (i < 0) return out([say("chat", "Please reply with the number of a service:\n" + ctx.services.map((x, n) => `${n + 1} ${serviceLine(x)}`).join("\n"))]);
       const svc = ctx.services[i];
-      return offerTimes({ branch: ctx.branch, serviceId: svc.id, serviceName: svc.name, minutes: svc.minutes });
+      return askStylist({ branch: ctx.branch, serviceId: svc.id, serviceName: svc.name, minutes: svc.minutes, price: svc.price ?? null });
+    }
+    case "stylist": {                                                        // A2: "Do you have a preferred stylist?"
+      const list = ctx.stylists ?? [];
+      const i = pick(t, list.length + 1);
+      if (i === 0 || ANY_STYLIST.test(t)) return offerTimes({ ...baseOf(ctx), stylist: null });
+      if (i > 0) return chooseStylist(ctx, list[i - 1]);
+      const found = matchStylists(rawText, await d.allStylists());          // a typed name: any stylist of the salon
+      if (found.length === 1) return chooseStylist(ctx, found[0]);
+      if (!found.length) return askStylist(baseOf(ctx), "Sorry, I couldn't find a stylist with that name. ");
+      const several = found.slice(0, SHOWN_STYLISTS).map((x) => ({ id: x.id, name: x.name }));
+      await d.saveSession(sender, "stylist", { ...ctx, stylists: several });
+      return out([say("chat", "Which one do you mean?\n1 Any stylist\n" + several.map((x, n) => `${n + 2} ${x.name}`).join("\n"))]);
+    }
+    case "stylist_other": {                                                  // A2: the stylist is free at another branch (or nowhere)
+      const options = ctx.options ?? [];
+      const what = options[pick(t, options.length)];
+      if (what === "other" && ctx.other) return offerTimes({ ...baseOf(ctx), branch: ctx.other });
+      if (what === "any") return offerTimes({ ...baseOf(ctx), stylist: null });
+      if (what === "another") return askStylist({ ...baseOf(ctx), stylist: null });
+      return out([say("chat", `Please reply with a number:\n${ctx.lines ?? ""}`)]);
     }
     case "slot": {
       const i = pick(t, ctx.slots.length);
       if (i < 0) return out([say("chat", "Please reply with the number of a time, or send HI to start again.")]);
-      const next = { branch: ctx.branch, serviceId: ctx.serviceId, serviceName: ctx.serviceName, minutes: ctx.minutes, slot: ctx.slots[i] };
+      const next = { ...baseOf(ctx), slot: ctx.slots[i] };
       await d.saveSession(sender, "confirm", next);
       return out([say("summary", summary(next))]);
     }
@@ -317,7 +455,7 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
       try {
         const done = await d.book(cid, slot, ctx.serviceId);
         await d.saveSession(sender, "booked", {});
-        return out([say("confirmation", `You're booked! ✅ ${ctx.serviceName}, ${done.when} at ${done.branch} with ${done.stylist}.\n📍 ${done.address} ${done.map_url}\nNeed to change it? Tap Request a change, or call ${done.branch} on ${done.phone}.\n1 Book another\n2 My bookings\n3 Request a change`)]);
+        return out([say("confirmation", `You're booked! ✅ ${ctx.serviceName} (${detailOf(ctx.minutes, done.price ?? ctx.price)}), ${done.when} at ${done.branch} with ${done.stylist}.\n📍 ${done.address} ${done.map_url}\nNeed to change it? Tap Request a change, or call ${done.branch} on ${done.phone}.\n1 Book another\n2 My bookings\n3 Request a change`)]);
       } catch (e) {
         if (e.name === "STAFF_CONFLICT" && e.details?.already_booked) {       // W-14: a double tap
           await d.saveSession(sender, "menu", {});
@@ -336,12 +474,17 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
         return offerTimes(ctx, `${SENTENCE[e.name]} `);                       // W-13: nothing saved, fresh list
       }
     }
-    // ---- after the visit, star rating (D13-W). No longer started since D13-G (Google link instead); kept so a rating
-    //      request already sent on 2026-11-26 can still be answered ----
+    // ---- A3: after the visit (whatsapp-feedback.js asked "How would you rate <stylist>?"): stars -> optional comment
+    //      -> the closing with the Google link; Skip -> the same closing. Anything else: answered normally, the
+    //      question lapses. Also answers a D13-W request (2026-11-26), whose context has only the appointmentId ----
     case "feedback": {
-      const i = pick(t, RATING_STARS.length);
-      if (i < 0) return out([say("feedback_request", "Please choose a rating:\n" + RATING_LABELS.map((x, n) => `${n + 1} ${x}`).join("\n"))]);
-      const saved = await d.saveRating(cid, ctx.appointmentId, RATING_STARS[i]);
+      const stars = starsOf(t);
+      if (stars === null) {
+        if (/^\d{1,2}$/.test(t)) return out([say("feedback_request", `Please choose a rating:\n${RATING_CHOICES}`)]);
+        return greet();
+      }
+      if (stars === 0) return closing(ctx.appointmentId);
+      const saved = await d.saveRating(cid, ctx.appointmentId, stars);
       if (!saved) { await d.saveSession(sender, "menu", {}); return out([say("chat", `Thanks, ${customer.display_name}! This visit already has a rating.\n${menu}`)]); }
       await d.saveSession(sender, "feedback_comment", { appointmentId: ctx.appointmentId });
       return out([say("chat", "Thank you! Anything you'd like to add? (optional)\n1 No, that's all")]);

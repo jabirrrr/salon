@@ -1,6 +1,7 @@
-// After-visit WhatsApp thank-you with the branch's Google review link (D13-G, replaces the star rating of D13-W).
-// Staff mark a visit completed -> ONE message, the same for every customer (no rating first: no "review gating").
-// Through the Kapso number; no network (fake sender). All links here are made up.
+// After-visit WhatsApp message (A3, developer 2026-12-04; before: D13-G, the Google link with no rating).
+// Staff mark a visit completed -> ONE message: the thank-you and "How would you rate <stylist>?" (6 choices with Skip).
+// The Google link comes in the closing, the same for every answer (tests/28). Through the Kapso number; no network
+// (fake sender). All links here are made up.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 
@@ -58,7 +59,7 @@ test("owner saves a branch's Google review link; non-Google or http links are re
   assert.equal(trail.at(-1).field, "google_review_url");
 });
 
-test("visit completed at a branch WITH a link → one thank-you with the Google link, through Kapso", async () => {
+test("visit completed → one message: the thank-you and the stylist rating question (the link comes later), through Kapso", async () => {
   const a = await pastVisitFor(ME, "Jabir", 30);
   await setLink(owner, a.branch_id, LINK);                                          // the visit's own branch
   fakeOutbox.clear();
@@ -66,22 +67,28 @@ test("visit completed at a branch WITH a link → one thank-you with the Google 
   assert.equal(res.status, 200, JSON.stringify(res.body));
   const sent = fakeOutbox.all().filter((m) => m.to === ME);
   assert.equal(sent.length, 1);
-  assert.match(sent[0].body, /^Thanks for visiting .+, Jabir! We hope you loved your .+ with .+\. 💇\nIf you have a minute, please review us on Google: https:\/\/g\.page\/r\/TEST-ONLY/);
+  assert.match(sent[0].body, /^Thanks for visiting .+, Jabir! We hope you loved your .+ with (.+)\. 💇\nHow would you rate \1\?\n1 ★★★★★ Excellent\n2 ★★★★ Good\n3 ★★★ OK\n4 ★★ Poor\n5 ★ Bad\n6 Skip$/);
+  assert.doesNotMatch(sent[0].body, /Google/, "the link comes in the closing, after the rating or Skip (no review gating)");
   assert.equal(sent[0].provider, "kapso"); assert.equal(sent[0].phoneNumberId, KPNID);
-  assert.equal(sent[0].interactive, null, "plain text: no star list, no buttons");
+  assert.equal(sent[0].interactive?.type, "list", "the stars come as a tap-to-choose list");
+  assert.deepEqual(sent[0].interactive.action.sections[0].rows.map((r) => [r.id, r.title]),
+    [["1", "★★★★★ Excellent"], ["2", "★★★★ Good"], ["3", "★★★ OK"], ["4", "★★ Poor"], ["5", "★ Bad"], ["6", "Skip"]]);
+  const s = (await pool.query("SELECT state, context FROM whatsapp_sessions WHERE sender_e164=$1", [ME])).rows[0];
+  assert.equal(s.state, "feedback", "the chat waits for the stars"); assert.equal(s.context.appointmentId, a.id);
+  assert.equal((await pool.query("SELECT kind FROM whatsapp_messages WHERE direction='out' ORDER BY id DESC LIMIT 1")).rows[0].kind, "feedback_request");
   fakeOutbox.clear();
   assert.equal(await requestFeedback("demo", a.id), "skipped", "sent only once");
   assert.equal(fakeOutbox.all().length, 0);
 });
 
-test("branch WITHOUT a link → the thank-you alone, no Google line", async () => {
+test("branch WITHOUT a link → the same thank-you and rating question, no Google line", async () => {
   const a = await pastVisitFor(ME, "Jabir", 32);
   await setLink(owner, a.branch_id, null);
   fakeOutbox.clear();
   assert.equal((await complete(a.id)).status, 200);
   const sent = fakeOutbox.all().filter((m) => m.to === ME);
   assert.equal(sent.length, 1);
-  assert.match(sent[0].body, /^Thanks for visiting .+! We hope you loved your .+\. 💇$/);
+  assert.match(sent[0].body, /^Thanks for visiting .+! We hope you loved your .+\. 💇\nHow would you rate .+\?\n1 ★★★★★ Excellent\n[^]*\n6 Skip$/);
   assert.doesNotMatch(sent[0].body, /Google/);
 });
 

@@ -57,6 +57,28 @@ test("booking confirmation keeps all its text in the body and offers 2 buttons",
   assert.deepEqual(i.action.buttons.map((b) => b.reply.title), ["Book another", "My bookings"]);
 });
 
+test("Part A lists: service lines with prices, the stylist question, More branches, the rating question, stylist elsewhere", () => {
+  // A1: each row shows its price — in the description, or at the end of the title when name and minutes fit in 24
+  const svc = toInteractive("Which service would you like?\n1 Beard trim · 20 min · ₹150\n2 Hair colour – Women · 120 min · ₹1,800\n3 Haircut – Men · 45 min · ₹400");
+  assert.equal(svc.type, "list");
+  assert.deepEqual(svc.action.sections[0].rows.map((r) => [r.id, r.title, r.description]),
+    [["1", "Beard trim · 20 min", "₹150"], ["2", "Hair colour – Women", "120 min · ₹1,800"], ["3", "Haircut – Men · 45 min", "₹400"]]);
+  // A2: Any stylist first, then the branch's stylists (a list, as one label is over 20 letters)
+  const st = toInteractive("Do you have a preferred stylist? Choose one, or type their name.\n1 Any stylist\n2 ST2 (your last visit)\n3 ST1");
+  assert.equal(st.type, "list");
+  assert.deepEqual(st.action.sections[0].rows.map((r) => r.title), ["Any stylist", "ST2 (your last visit)", "ST1"]);
+  const other = toInteractive("ST2 has no free times at Chrompet in the coming days, but is free at Anna Nagar (16 km) from Tue 1 Dec, 10:00 AM.\n1 See times at Anna Nagar\n2 Any stylist at Chrompet\n3 Choose another stylist");
+  assert.deepEqual(other.action.sections[0].rows.map((r) => r.title), ["See times at Anna Nagar", "Any stylist at Chrompet", "Choose another stylist"]);
+  // A4: 9 branches + "10 More branches" = WhatsApp's 10 rows
+  const area = toInteractive("Which area are you in?\n" + Array.from({ length: 9 }, (_, k) => `${k + 1} Branch ${k + 1}`).join("\n") + "\n10 More branches");
+  assert.equal(area.action.sections[0].rows.length, 10);
+  assert.deepEqual(area.action.sections[0].rows[9], { id: "10", title: "More branches" });
+  // A3: the thank-you stays the body; 5 star rows and Skip
+  const r = toInteractive("Thanks for visiting Chrompet, Asha! We hope you loved your Haircut – Men with ST2. 💇\nHow would you rate ST2?\n1 ★★★★★ Excellent\n2 ★★★★ Good\n3 ★★★ OK\n4 ★★ Poor\n5 ★ Bad\n6 Skip");
+  assert.equal(r.type, "list"); assert.match(r.body.text, /^Thanks for visiting Chrompet, Asha! .+\nHow would you rate ST2\?$/);
+  assert.deepEqual(r.action.sections[0].rows.map((x) => x.title), ["★★★★★ Excellent", "★★★★ Good", "★★★ OK", "★★ Poor", "★ Bad", "Skip"]);
+});
+
 test("no numbered choices, numbers out of order, or more than 10 → plain text (null)", () => {
   assert.equal(toInteractive("Welcome to Demo Salon! What's your name?"), null);
   assert.equal(toInteractive("Pick:\n1 A\n3 B"), null);

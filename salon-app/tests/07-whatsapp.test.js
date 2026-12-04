@@ -60,7 +60,7 @@ const count = async (sql, args = []) => Number((await pool.query(sql, args)).row
 const rows = () => count("SELECT (SELECT count(*) FROM whatsapp_messages) + (SELECT count(*) FROM whatsapp_sessions) + (SELECT count(*) FROM customers) + (SELECT count(*) FROM appointments) AS n").then(Number);
 const lineNo = (text, word) => { const l = text.split("\n").find((x) => x.includes(word)); return l ? l.split(" ")[0] : null; };
 const session = async (who) => (await pool.query("SELECT state, context FROM whatsapp_sessions WHERE sender_e164=$1", [who])).rows[0];
-/** Flow v2: menu -> Book -> (gender, first time only: "Show all") -> area -> service -> the time list at that branch. */
+/** Flow v2: menu -> Book -> (gender, first time only: "Show all") -> area -> service -> Any stylist (A2) -> the time list at that branch. */
 async function timesFor(who, service = "Haircut – Men", area = "Tambaram") {
   await say(who, "hi");
   let r = (await say(who, "1"))[0];
@@ -68,7 +68,8 @@ async function timesFor(who, service = "Haircut – Men", area = "Tambaram") {
   assert.match(r, /Which area are you in\?/);
   const services = (await say(who, area))[0];
   assert.match(services, /Which service would you like\?/);
-  return (await say(who, lineNo(services, service)))[0];
+  assert.match((await say(who, lineNo(services, service)))[0], /^Do you have a preferred stylist\?/);
+  return (await say(who, "1"))[0];                                          // 1 Any stylist
 }
 
 // ---------- 1. Meta's set-up check ----------
@@ -204,7 +205,10 @@ test("Regular customer books: gender once → area → nearest branch → servic
   const services = (await say(ASHA, "Tambaram"))[0];
   assert.match(services, /^Your nearest branch is Tambaram \(3 Demo Lane, Tambaram\)\.\nWhich service would you like\?/);
   assert.match(services, /Haircut/); assert.match(services, /Hair colour/); assert.doesNotMatch(services, /Bridal/);
-  const slots = (await say(ASHA, lineNo(services, "Haircut – Men")))[0];
+  assert.match(services, /\n\d+ Haircut – Men · 45 min · ₹400\n/, "A1: the price on every service line");
+  // Tambaram's one stylist (Asha's last visit was with ST2 at Chrompet, so nobody is marked here)
+  assert.match((await say(ASHA, lineNo(services, "Haircut – Men")))[0], /^Do you have a preferred stylist\? .+\n1 Any stylist\n2 ST3$/);
+  const slots = (await say(ASHA, "1"))[0];
   assert.match(slots, /^Here are the next free times for Haircut – Men at Tambaram:/);
   const offered = slots.split("\n").filter((l) => /^\d+ /.test(l));
   assert.ok(offered.length >= 1 && offered.length <= 10);
@@ -213,10 +217,10 @@ test("Regular customer books: gender once → area → nearest branch → servic
   assert.equal(offered[1], "2 Sun 29 Nov · 7:15 PM · ST3");
   // the 2nd time: 18:30 stays free for the 30-minute boundary check of the WhatsApp rules test below
   const summary = (await say(ASHA, "2"))[0];
-  assert.equal(summary, "Haircut – Men (45 min) at Tambaram, 3 Demo Lane, Tambaram — Sun 29 Nov, 7:15 PM with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Not now");
+  assert.equal(summary, "Haircut – Men (45 min · ₹400) at Tambaram, 3 Demo Lane, Tambaram — Sun 29 Nov, 7:15 PM with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Not now");
   assert.equal((await pool.query("SELECT count(*)::int n FROM appointments WHERE customer_id='C1' AND source='whatsapp' AND status='booked'")).rows[0].n, seeded.length, "nothing booked before Confirm");
   const confirm = (await say(ASHA, "1"))[0];
-  assert.match(confirm, /You're booked! ✅ Haircut – Men, Sun 29 Nov, 19:15 at Tambaram with ST3/); assert.match(confirm, /call Tambaram on \+919000000103/);
+  assert.match(confirm, /You're booked! ✅ Haircut – Men \(45 min · ₹400\), Sun 29 Nov, 19:15 at Tambaram with ST3/); assert.match(confirm, /call Tambaram on \+919000000103/);
   const a = (await pool.query("SELECT * FROM appointments WHERE customer_id='C1' AND source='whatsapp' AND status='booked' AND id <> ALL($1)", [seeded])).rows;
   assert.equal(a.length, 1); assert.equal(a[0].created_by, null); assert.equal(a[0].org_id, "demo");
   const ev = (await pool.query("SELECT * FROM appointment_events WHERE appointment_id=$1", [a[0].id])).rows;
@@ -305,7 +309,7 @@ test("WhatsApp rules: 30 minutes' notice, 14 days, WhatsApp-bookable services on
 test("A stale slot list from the chat is re-checked at tap time (nothing bypasses the rules)", async () => {
   const list = await timesFor(NEW2, "Hair colour – Women");
   assert.match(list, /free times for Hair colour – Women at Tambaram/);
-  assert.match((await say(NEW2, "1"))[0], /^Hair colour – Women \(120 min\) at Tambaram/);
+  assert.match((await say(NEW2, "1"))[0], /^Hair colour – Women \(120 min · ₹1,800\) at Tambaram/);
   // make the stored summary point to a bridal (non-WhatsApp) service by tampering the saved context: still refused
   await pool.query("UPDATE whatsapp_sessions SET context = jsonb_set(context, '{serviceId}', '\"bridal\"') WHERE sender_e164=$1", [NEW2]);
   const before = await count("SELECT count(*) n FROM appointments");

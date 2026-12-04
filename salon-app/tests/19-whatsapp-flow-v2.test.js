@@ -1,6 +1,7 @@
 // WhatsApp booking flow v2 (developer decision 2026-11-27, migration 011): name -> gender (asked once, saved) ->
-// area (matched to the branches' areas, never stored) -> nearest branch -> service (filtered by audience) ->
-// next free times at that branch -> summary -> 1 Confirm / 2 Other times / 3 Not now.
+// area (matched to the branches' areas, never stored) -> nearest branch -> service (filtered by audience, with its
+// price) -> preferred stylist (A2, 2026-12-04; "1 Any stylist" here) -> next free times at that branch -> summary ->
+// 1 Confirm / 2 Other times / 3 Not now.
 // No network: the fake sender records messages (NODE_ENV=test). Every name, number and secret here is made up.
 import { createHmac } from "node:crypto";
 import { test, before, after } from "node:test";
@@ -76,7 +77,7 @@ test("area matching: case, spaces, dots and hyphens ignored; one typo for 4–6 
 });
 
 // ---------- the whole new flow ----------
-test("new customer: name → gender → area → nearest branch → service → times → summary → Confirm → booked at that branch", async () => {
+test("new customer: name → gender → area → nearest branch → service → stylist → times → summary → Confirm → booked at that branch", async () => {
   assert.match(await say(MEERA, "Hello"), /What's your name\?/);
   assert.equal(await say(MEERA, "Meera Iyer"), "Thanks, Meera Iyer! Which services should I show you?\n1 Men\n2 Women\n3 Show all");
   assert.equal(await say(MEERA, "2"), "Which area are you in? Send your location (📎 → Location), choose your branch, or type your area or address (for example Selaiyur or Pammal).\n" +
@@ -84,7 +85,8 @@ test("new customer: name → gender → area → nearest branch → service → 
   assert.equal((await customer(MEERA)).gender, "women");
   const services = await say(MEERA, "selaiyur");
   assert.match(services, /^Your nearest branch is Tambaram \(3 Demo Lane, Tambaram\)\.\nWhich service would you like\?\n/);
-  const times = await say(MEERA, lineNo(services, "Haircut – Women"));
+  assert.equal(await say(MEERA, lineNo(services, "Haircut – Women")), "Do you have a preferred stylist? Choose one, or type their name.\n1 Any stylist\n2 ST3");
+  const times = await say(MEERA, "1");
   assert.match(times, /^Here are the next free times for Haircut – Women at Tambaram:\n/);
   const list = choices(times);
   assert.ok(list.length >= 5 && list.length <= 10, `between 5 and 10 times (${list.length})`);
@@ -92,10 +94,10 @@ test("new customer: name → gender → area → nearest branch → service → 
   assert.ok(new Set(list.map((l) => l.split(" · ")[0].replace(/^\d+ /, ""))).size >= 2, "the list spans more than one day (no day step)");
   const summary = await say(MEERA, "2");
   const pickedDay = list[1].replace(/^2 /, "").split(" · ");
-  assert.equal(summary, `Haircut – Women (45 min) at Tambaram, 3 Demo Lane, Tambaram — ${pickedDay[0]}, ${pickedDay[1]} with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Not now`);
+  assert.equal(summary, `Haircut – Women (45 min · ₹600) at Tambaram, 3 Demo Lane, Tambaram — ${pickedDay[0]}, ${pickedDay[1]} with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Not now`);
   const c = await customer(MEERA);
   assert.equal((await bookingsOf(c.id)).length, 0, "nothing booked before Confirm");
-  assert.match(await say(MEERA, "1"), /^You're booked! ✅ Haircut – Women, .+ at Tambaram with ST3\.\n📍 3 Demo Lane, Tambaram .+\nNeed to change it\? Tap Request a change, or call Tambaram on \+919000000103\.\n1 Book another\n2 My bookings\n3 Request a change$/);
+  assert.match(await say(MEERA, "1"), /^You're booked! ✅ Haircut – Women \(45 min · ₹600\), .+ at Tambaram with ST3\.\n📍 3 Demo Lane, Tambaram .+\nNeed to change it\? Tap Request a change, or call Tambaram on \+919000000103\.\n1 Book another\n2 My bookings\n3 Request a change$/);
   const mine = await bookingsOf(c.id);
   assert.equal(mine.length, 1);
   assert.equal(mine[0].branch_id, "south"); assert.equal(mine[0].staff_id, "ST3"); assert.equal(mine[0].source, "whatsapp"); assert.equal(mine[0].service_id, "haircut-women");
@@ -145,7 +147,8 @@ test("unknown area → told so, then every active branch of the salon with its a
   assert.match(await say(ARJUN, "9"), /^Please reply with the number of a branch:\n1 Anna Nagar/);
   const services = await say(ARJUN, "5");
   assert.match(services, /^Your branch: Vandalur \(5 Mock Road, Vandalur\)\.\nWhich service/);
-  const times = await say(ARJUN, lineNo(services, "Haircut"));
+  assert.match(await say(ARJUN, lineNo(services, "Haircut")), /^Do you have a preferred stylist\?.*\n1 Any stylist\n2 ST5$/);
+  const times = await say(ARJUN, "1");
   assert.match(times, /at Vandalur:/);
   for (const l of choices(times)) assert.match(l, / · ST5$/);
   const { context } = (await pool.query("SELECT context FROM whatsapp_sessions WHERE sender_e164=$1", [ARJUN])).rows[0];
@@ -185,23 +188,24 @@ test("audience: women see women's + everyone's services, men see men's + everyon
 test("summary: 2 Other times → a fresh list; 3 Not now (or the word cancel) → menu, nothing booked", async () => {
   await say(VIKRAM, "Hi"); await say(VIKRAM, "Vikram S"); await say(VIKRAM, "1");
   const services = await say(VIKRAM, "Selaiyur");
-  const first = await say(VIKRAM, lineNo(services, "Hair colour – Men"));   // Vikram chose Men
+  assert.match(await say(VIKRAM, lineNo(services, "Hair colour – Men")), /preferred stylist/);   // Vikram chose Men
+  const first = await say(VIKRAM, "1");                                       // Any stylist
   assert.match(first, /free times for Hair colour – Men at Tambaram/);
-  assert.match(await say(VIKRAM, "1"), /^Hair colour – Men \(60 min\) at Tambaram, 3 Demo Lane, Tambaram — .+ Shall I book it\?/);
+  assert.match(await say(VIKRAM, "1"), /^Hair colour – Men \(60 min · ₹900\) at Tambaram, 3 Demo Lane, Tambaram — .+ Shall I book it\?/);
   const again = await say(VIKRAM, "2");
   assert.match(again, /^Here are the next free times for Hair colour – Men at Tambaram:/);
   assert.deepEqual(choices(again), choices(first), "nothing changed in between, so the same times");
-  assert.match(await say(VIKRAM, "3"), /^Hair colour – Men \(60 min\) at Tambaram/);
+  assert.match(await say(VIKRAM, "3"), /^Hair colour – Men \(60 min · ₹900\) at Tambaram/);
   assert.equal(await say(VIKRAM, "3"), "OK, nothing is booked. What would you like to do?\n1 Book\n2 My bookings\n3 Help\n(Reply with a number)");
   const c = await customer(VIKRAM);
   assert.equal((await bookingsOf(c.id)).length, 0);
   // the word "cancel" on the summary cancels this booking-in-progress (not the "call the branch" reply)
-  await say(VIKRAM, "1"); await say(VIKRAM, "Selaiyur"); await say(VIKRAM, "1");
+  await say(VIKRAM, "1"); await say(VIKRAM, "Selaiyur"); await say(VIKRAM, "1"); await say(VIKRAM, "1");
   assert.match(await say(VIKRAM, "1"), /Shall I book it\?/);
   assert.match(await say(VIKRAM, "Cancel"), /^OK, nothing is booked\./);
   assert.equal((await bookingsOf(c.id)).length, 0);
   // and a reply that is none of the three asks again
-  await say(VIKRAM, "1"); await say(VIKRAM, "Selaiyur"); await say(VIKRAM, "1"); await say(VIKRAM, "1");
+  await say(VIKRAM, "1"); await say(VIKRAM, "Selaiyur"); await say(VIKRAM, "1"); await say(VIKRAM, "1"); await say(VIKRAM, "1");
   assert.match(await say(VIKRAM, "maybe"), /^Please reply 1 to book it, 2 for other times or 3 for not now\.\n1 Confirm\n2 Other times\n3 Not now$/);
 });
 
@@ -215,7 +219,8 @@ test("the time list skips times that overlap the customer's own booking at anoth
      VALUES ('demo','south','ST3',$1,'haircut','2026-12-02T05:30:00Z','2026-12-02T06:15:00Z','2026-12-02T06:15:00Z','booked','front_desk','m-O1',400)`, [c.id]);
   const services = await say(TARA, "radha nagar");
   assert.match(services, /^Your nearest branch is Chrompet/);
-  const wed = choices(await say(TARA, lineNo(services, "Haircut"))).filter((l) => l.includes("Wed 2 Dec")).map((l) => l.replace(/^\d+ /, ""));
+  assert.match(await say(TARA, lineNo(services, "Haircut")), /preferred stylist/);
+  const wed = choices(await say(TARA, "1")).filter((l) => l.includes("Wed 2 Dec")).map((l) => l.replace(/^\d+ /, ""));
   // Chrompet (id central) is closed Mon–Tue and has no time left on Sunday evening, so Wednesday comes first: ST1 from 10:00
   assert.ok(wed.includes("Wed 2 Dec · 10:00 AM · ST1"), wed.join(" | "));
   assert.ok(!wed.includes("Wed 2 Dec · 10:45 AM · ST1") && !wed.includes("Wed 2 Dec · 11:30 AM · ST1"), "10:45 and 11:30 overlap her 11:00 booking");
