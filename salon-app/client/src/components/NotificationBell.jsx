@@ -135,7 +135,7 @@ export default function NotificationBell() {
       </button>
       {open && createPortal(
         <div ref={panel} role="dialog" aria-label="Notifications" style={{ top: pos.top, right: pos.right }}
-          className="rise fixed z-[60] w-[min(380px,calc(100vw-16px))] overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-[0_16px_40px_-12px_rgb(22_22_46/.35)]">
+          className="rise fixed z-[60] w-[min(380px,calc(100vw-16px))] overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-xl">
           <div className="border-b border-line px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div>

@@ -137,7 +137,7 @@ export default function DayView() {
                           <button
                             key={x.id}
                             onClick={() => setOpen(x.id)}
-                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 p-3 text-left transition-shadow hover:shadow-[0_2px_8px_-2px_rgb(22_22_46/.18)] pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
+                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 p-3 text-left shadow-xs transition-shadow hover:shadow-md pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
                             style={{ top: top + 2, height: h, display: "block" }}
                           >
                             <div className="flex items-center gap-2">
@@ -180,7 +180,7 @@ export default function DayView() {
           <div className="md:hidden">
             <div className="mb-3 flex gap-2 overflow-x-auto">
               {cols.map(({ st }) => (
-                <button key={st} onClick={() => setMobileStylist(st)} className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ${mSel === st ? "bg-accent text-white" : "bg-white"}`}>
+                <button key={st} onClick={() => setMobileStylist(st)} className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ${mSel === st ? "bg-accent text-white shadow-btn" : "bg-white shadow-xs"}`}>
                   <Avatar name={st} size="xs" /> {st}
                 </button>
               ))}

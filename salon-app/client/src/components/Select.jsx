@@ -139,7 +139,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
           role="listbox"
           onMouseDown={(e) => e.preventDefault()}   // keep focus on the box
           style={{ position: "fixed", left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: pos.width, maxHeight: pos.maxHeight }}
-          className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgb(22_22_46/.22)]"
+          className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg"
         >
           {searchable && (
             <li className="sticky top-0 z-10 -m-1 mb-1 bg-surface p-1">

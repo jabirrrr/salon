@@ -363,7 +363,7 @@ export function AddPersonModal({ onClose, onEditShifts }) {
             const on = form.branchIds.includes(b.id);
             return (
               <button key={b.id} type="button" aria-pressed={on} onClick={() => toggleBranch(b.id)}
-                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition ${on ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition ${on ? "bg-accent text-white ring-accent shadow-btn" : "bg-white text-ink ring-line hover:bg-panel"}`}>
                 {b.name}
               </button>
             );
@@ -511,7 +511,7 @@ export function StaffModal({ person, onClose }) {
             return (
               <button key={b.id} type="button" aria-pressed={on} onClick={() => toggleBranch(b.id)} disabled={locked}
                 title={locked ? "Another branch: only the owner changes this" : undefined}
-                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition disabled:cursor-not-allowed disabled:opacity-60 ${on ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition disabled:cursor-not-allowed disabled:opacity-60 ${on ? "bg-accent text-white ring-accent shadow-btn" : "bg-white text-ink ring-line hover:bg-panel"}`}>
                 {b.name}
               </button>
             );

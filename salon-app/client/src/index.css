@@ -52,6 +52,17 @@
 
   /* Motion */
   --default-transition-duration: 160ms;
+  /* Shadows (developer 2026-12-04: "subtle" drop shadows): one scale, tinted navy, soft. Raised controls use btn,
+     pop-ups use lg / xl. A shadow is never the only sign of a state: colour and the focus outline stay. */
+  --shadow-xs: 0 1px 2px rgb(22 22 46 / .06);
+  --shadow-sm: 0 1px 2px rgb(22 22 46 / .06), 0 2px 6px -2px rgb(22 22 46 / .08);
+  --shadow-md: 0 2px 4px -1px rgb(22 22 46 / .06), 0 6px 16px -6px rgb(40 46 110 / .16);
+  --shadow-lg: 0 4px 8px -2px rgb(22 22 46 / .06), 0 14px 32px -10px rgb(40 46 110 / .22);
+  --shadow-xl: 0 8px 16px -6px rgb(22 22 46 / .08), 0 24px 48px -14px rgb(40 46 110 / .26);
+  --shadow-btn: 0 1px 2px rgb(22 22 46 / .12), 0 3px 8px -3px rgb(22 22 46 / .30);
+  --shadow-btn-hover: 0 2px 4px rgb(22 22 46 / .12), 0 6px 14px -4px rgb(22 22 46 / .32);
+  --shadow-btn-danger: 0 1px 2px rgb(185 28 28 / .14), 0 3px 8px -3px rgb(185 28 28 / .36);
+  --shadow-card-hover: 0 2px 4px -1px rgb(22 22 46 / .05), 0 12px 28px -12px rgb(60 70 140 / .26);
 }
 
 html, body, #root { height: 100%; }
@@ -143,4 +154,12 @@ h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.01em; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Clickable cards (Dashboard tiles …) lift a little on hover; nothing moves when the device asks for less motion */
+a.card, button.card { transition: box-shadow 160ms ease, transform 160ms ease; }
+a.card:hover, button.card:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) {
+  a.card:hover, button.card:hover { transform: none; }
+  .lift-on-hover:hover { transform: none !important; }
 }

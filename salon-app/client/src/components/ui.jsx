@@ -57,11 +57,11 @@ export function SourceTag({ source }) {
   `loading` keeps the button's size and shows a spinner in place of the label.
 */
 const BTN_VARIANT = {
-  primary: "bg-accent text-white hover:bg-accent-hover active:bg-accent-pressed",
-  secondary: "bg-surface text-accent ring-1 ring-inset ring-accent hover:bg-accent-soft",
-  outline: "bg-surface text-ink ring-1 ring-inset ring-line hover:bg-panel hover:ring-line-strong active:bg-panel-hover",
+  primary: "bg-accent text-white shadow-btn hover:bg-accent-hover hover:shadow-btn-hover hover:-translate-y-px lift-on-hover active:translate-y-0 active:bg-accent-pressed active:shadow-xs",
+  secondary: "bg-surface text-accent shadow-xs ring-1 ring-inset ring-accent hover:bg-accent-soft hover:shadow-sm",
+  outline: "bg-surface text-ink shadow-xs ring-1 ring-inset ring-line hover:bg-panel hover:shadow-sm hover:ring-line-strong active:bg-panel-hover active:shadow-none",
   ghost: "text-ink hover:bg-panel active:bg-panel-hover",
-  destructive: "bg-danger-solid text-white hover:bg-danger-hover active:bg-[#991b1b]",
+  destructive: "bg-danger-solid text-white shadow-btn-danger hover:bg-danger-hover hover:-translate-y-px lift-on-hover active:translate-y-0 active:bg-[#991b1b] active:shadow-xs",
   link: "text-link underline-offset-4 hover:underline !h-auto !min-w-0 !px-0",
 };
 BTN_VARIANT.accent = BTN_VARIANT.primary;
@@ -83,7 +83,7 @@ export function Button({ variant = "primary", size = "md", loading = false, clas
       type="button"
       aria-busy={loading || undefined}
       disabled={disabled || loading}
-      className={`focus-ring relative inline-flex shrink-0 items-center justify-center rounded-full font-medium leading-5 transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${hasText && variant !== "link" ? "min-w-20" : ""} ${sz.cls} ${BTN_VARIANT[variant] ?? BTN_VARIANT.primary} ${className}`}
+      className={`focus-ring relative inline-flex shrink-0 items-center justify-center rounded-full font-medium leading-5 transition-[color,background-color,box-shadow,transform] disabled:cursor-not-allowed disabled:opacity-45 disabled:translate-y-0 disabled:shadow-none ${hasText && variant !== "link" ? "min-w-20" : ""} ${sz.cls} ${BTN_VARIANT[variant] ?? BTN_VARIANT.primary} ${className}`}
       {...props}
     >
       <span className={`inline-flex items-center justify-center gap-[inherit] ${loading ? "invisible" : ""}`}>
@@ -156,7 +156,7 @@ export function Modal({ title, subtitle, onClose, children, footer, wide, size }
         aria-modal="true"
         aria-label={title}
         onMouseDown={(e) => e.stopPropagation()}
-        className={`rise flex max-h-[92vh] w-full flex-col rounded-t-3xl border border-line bg-surface shadow-[0_24px_48px_-12px_rgb(22_22_46/.25)] outline-none sm:rounded-3xl ${w}`}
+        className={`rise flex max-h-[92vh] w-full flex-col rounded-t-3xl border border-line bg-surface shadow-xl outline-none sm:rounded-3xl ${w}`}
       >
         <div className="flex items-start justify-between gap-4 px-4 pb-3 pt-5 sm:px-6">
           <div className="min-w-0">
@@ -226,7 +226,7 @@ export function Tabs({ tabs, value, onChange }) {
           role="tab"
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
-          className={`focus-ring inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${value === t.value ? "bg-ink text-white shadow-sm" : "text-muted hover:bg-white hover:text-ink"}`}
+          className={`focus-ring inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${value === t.value ? "bg-ink text-white shadow-btn" : "text-muted hover:bg-white hover:text-ink hover:shadow-xs"}`}
         >
           {t.label}
         </button>

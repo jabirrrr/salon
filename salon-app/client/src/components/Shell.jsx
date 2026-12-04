@@ -119,7 +119,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
               title={collapsed ? n.label : undefined}
               aria-label={collapsed ? n.label : undefined}
               className={({ isActive }) =>
-                `focus-ring relative flex h-11 shrink-0 items-center gap-3 rounded-full text-sm font-medium transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${isActive ? "bg-sidebar-active text-white shadow-sm" : "hover:bg-sidebar-hover hover:text-ink"}`
+                `focus-ring relative flex h-11 shrink-0 items-center gap-3 rounded-full text-sm font-medium transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${isActive ? "bg-sidebar-active text-white shadow-btn" : "hover:bg-sidebar-hover hover:text-ink"}`
               }
             >
               {({ isActive }) => (
@@ -169,7 +169,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
               )}
             </button>
             {menu && (
-              <div role="menu" className="rise absolute bottom-0 left-full z-40 ml-2 w-60 rounded-xl border border-line bg-surface p-2 text-ink shadow-[0_12px_32px_-8px_rgb(22_22_46/.3)]">
+              <div role="menu" className="rise absolute bottom-0 left-full z-40 ml-2 w-60 rounded-xl border border-line bg-surface p-2 text-ink shadow-lg">
                 <div className="px-2 py-2">
                   <div className="text-sm font-medium">{user.id}</div>
                   <div className="label">{user.label} · {org.name}</div>
@@ -211,7 +211,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
                 <Avatar name={user.id} size="sm" />
               </button>
               {phoneMenu && (
-                <div role="menu" aria-label="Account" className="rise absolute right-0 top-full z-40 mt-2 w-[min(15rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-2 text-ink shadow-[0_12px_32px_-8px_rgb(22_22_46/.3)]">
+                <div role="menu" aria-label="Account" className="rise absolute right-0 top-full z-40 mt-2 w-[min(15rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-2 text-ink shadow-lg">
                   <div className="flex items-center gap-3 px-2 py-2">
                     <Avatar name={user.id} size="sm" />
                     <div className="min-w-0">
@@ -247,7 +247,7 @@ export default function Shell({ title, subtitle, actions, children, showBranch =
           <NavLink key={n.to} to={n.to} className={({ isActive }) => `focus-ring relative flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium ${isActive ? "text-accent" : "text-muted"}`}>
             {({ isActive }) => (
               <>
-                <span className={`grid h-7 w-12 place-items-center rounded-full ${isActive ? "bg-accent-soft" : ""}`}><n.icon size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                <span className={`grid h-7 w-12 place-items-center rounded-full ${isActive ? "bg-accent-soft shadow-xs" : ""}`}><n.icon size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {n.label.split(" ")[0]}
                 {badge(n) > 0 && <span className="absolute right-2.5 top-0.5 h-2 w-2 rounded-full bg-danger-solid" aria-label={badgeLabel(n)} />}
               </>

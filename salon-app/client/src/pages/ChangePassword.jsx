@@ -71,7 +71,7 @@ export default function ChangePassword() {
             {show ? <EyeOff size={14} /> : <Eye size={14} />} {show ? "Hide passwords" : "Show passwords"}
           </button>
           <ErrorNote result={error && { ok: false, ...error }} />
-          <button type="submit" disabled={busy} className="focus-ring flex w-full items-center justify-center gap-2 rounded-lg bg-accent py-3 text-sm font-medium text-white transition hover:bg-accent-hover disabled:opacity-60">
+          <button type="submit" disabled={busy} className="focus-ring flex w-full items-center justify-center gap-2 rounded-lg bg-accent py-3 text-sm font-medium text-white shadow-btn transition hover:bg-accent-hover hover:shadow-btn-hover disabled:opacity-60">
             <KeyRound size={16} /> {busy ? "Saving…" : "Save my password"}
           </button>
         </form>

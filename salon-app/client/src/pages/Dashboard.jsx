@@ -82,7 +82,7 @@ export default function Dashboard() {
               const on = (view === "all" ? "all" : ids[0]) === b.id;
               return (
                 <button key={b.id} role="tab" aria-selected={on} onClick={() => setView(b.id)}
-                  className={`focus-ring inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors sm:px-4 ${on ? "bg-ink text-white shadow-sm" : "text-muted hover:bg-white hover:text-ink"}`}>
+                  className={`focus-ring inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors sm:px-4 ${on ? "bg-ink text-white shadow-btn" : "text-muted hover:bg-white hover:text-ink"}`}>
                   {b.id === "all" ? <LayoutGrid size={14} aria-hidden="true" /> : <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: color(b.id) }} aria-hidden="true" />}
                   {b.name}
                 </button>
@@ -94,7 +94,7 @@ export default function Dashboard() {
           <CalendarCheck2 size={14} aria-hidden="true" /> <span className="sm:hidden">Updated {t(now.time)}</span><span className="hidden sm:inline">Last updated: {fmtDate(now.date)}, {t(now.time)}</span>
           <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
         </button>
-        <Link to="/summary" className="focus-ring ml-auto inline-flex min-h-9 items-center gap-2 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover">
+        <Link to="/summary" className="focus-ring ml-auto inline-flex min-h-9 items-center gap-2 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white shadow-btn transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-accent-hover hover:shadow-btn-hover lift-on-hover">
           <BarChart3 size={14} /> Weekly report
         </Link>
       </div>
@@ -121,7 +121,7 @@ export default function Dashboard() {
               <div role="radiogroup" aria-label="Colour the bars by" className="inline-flex rounded-full bg-panel p-0.5 text-xs">
                 {[["outcome", "By outcome"], ["branch", "By branch"]].map(([k, l]) => (
                   <button key={k} role="radio" aria-checked={chartBy === k} onClick={() => setChartBy(k)}
-                    className={`focus-ring min-h-8 rounded-full px-3 font-medium ${chartBy === k ? "bg-ink text-white" : "text-muted hover:text-ink"}`}>{l}</button>
+                    className={`focus-ring min-h-8 rounded-full px-3 font-medium ${chartBy === k ? "bg-ink text-white shadow-btn" : "text-muted hover:text-ink"}`}>{l}</button>
                 ))}
               </div>
             )}
@@ -152,7 +152,7 @@ export default function Dashboard() {
               return (
                 <li key={x.branch}>
                   <button onClick={() => setView(on ? "all" : x.branch)} aria-pressed={on}
-                    className={`focus-ring flex h-full w-full flex-col gap-3 rounded-2xl p-4 text-left transition-colors ${v.card} ${on ? "ring-2 ring-ink" : "hover:bg-panel-hover"}`}
+                    className={`focus-ring flex h-full w-full flex-col gap-3 rounded-2xl p-4 text-left shadow-xs transition-[background-color,box-shadow] hover:shadow-md ${v.card} ${on ? "ring-2 ring-ink" : "hover:bg-panel-hover"}`}
                     title={on ? "Show all branches" : `Show only ${name(x.branch)}`}>
                     <div className="flex items-center gap-2">
                       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-xs font-medium">{x.rank ?? "–"}</span>
@@ -264,7 +264,7 @@ export default function Dashboard() {
           <div role="tablist" aria-label="Bookings" className="flex flex-wrap gap-2">
             {TABS.map((x) => (
               <button key={x.value} role="tab" aria-selected={tab === x.value} onClick={() => setTab(x.value)}
-                className={`focus-ring rounded-full px-4 py-2 text-xs font-medium transition ${tab === x.value ? "bg-accent text-white" : "border border-line bg-white hover:bg-panel"}`}>
+                className={`focus-ring rounded-full px-4 py-2 text-xs font-medium transition ${tab === x.value ? "bg-accent text-white shadow-btn" : "border border-line bg-white hover:bg-panel"}`}>
                 {x.label}
               </button>
             ))}
@@ -417,7 +417,7 @@ const STATUS_TONE = {
 
 function Tile({ icon: Icon, alert = false, value, label, sub, to }) {
   return (
-    <Link to={to} className="card focus-ring group flex min-w-0 flex-col gap-1.5 p-3.5 transition-colors hover:border-line-strong sm:gap-2 sm:p-5">
+    <Link to={to} className="card focus-ring group flex min-w-0 flex-col gap-1.5 p-3.5 sm:gap-2 sm:p-5">
       <div className="flex items-start gap-2 text-sm leading-5 text-muted sm:items-center">
         <Icon size={16} className="mt-0.5 shrink-0 sm:mt-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 sm:truncate">{label}</span>

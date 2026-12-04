@@ -74,7 +74,7 @@ export default function SignIn() {
               </span>
             </label>
             <ErrorNote result={error && { ok: false, ...error }} />
-            <button type="submit" disabled={busy} className="focus-ring flex w-full items-center justify-center gap-2 rounded-lg bg-accent py-3 text-sm font-medium text-white transition hover:bg-accent-hover disabled:opacity-60">
+            <button type="submit" disabled={busy} className="focus-ring flex w-full items-center justify-center gap-2 rounded-lg bg-accent py-3 text-sm font-medium text-white shadow-btn transition hover:bg-accent-hover hover:shadow-btn-hover disabled:opacity-60">
               <LogIn size={16} /> {busy ? "Signing in…" : "Sign in"}
             </button>
           </form>
