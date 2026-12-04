@@ -95,9 +95,82 @@ export default function Dashboard() {
         </button>
       </div>
 
+      {/* Visual overview first (developer 2026-12-04: "the visual graphics on top"): summary cards, the charts and
+          the branch ranking, then today's Needs action, bookings and breaks, then branches and stylists today. */}
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
+        <Tile icon={CalendarCheck2} tone="bg-accent-soft text-accent-ink" value={counts.bookingsToday} label={LABELS.bookingsToday}
+          sub={`${counts.completed} completed · ${counts.stillToCome} still to come`} to="/day" />
+        <Tile icon={BellRing} tone={counts.needsAction > 0 ? "bg-danger-soft text-danger" : "bg-success-soft text-success"} alert={counts.needsAction > 0} value={counts.needsAction} label={LABELS.needsAction}
+          sub={counts.needsAction ? "Bookings that can't happen as planned" : "Nothing to fix"} to="/needs-action" />
+        <Tile icon={Scissors} tone="bg-success-soft text-success" value={staff.working.length} label="Stylists working now"
+          sub={`${staff.onBreak.length} on break · ${staff.absent.length} absent today`} to="/stylists" />
+        <Tile icon={IndianRupee} tone="bg-progress-soft text-progress" value={rupees(counts.bookedValue)} label={LABELS.bookedValue}
+          sub="Today, booked + completed" to="/summary" />
+      </div>
+
+      {/* Graphs: bookings per day (by outcome or by branch) + how they ended */}
+      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className="card min-w-0 p-4 md:p-5" aria-labelledby="wk-h">
+          <SectionHead id="wk-h" icon={BarChart3} title={`Bookings, last 7 days${viewBranch && many ? ` · ${viewBranch.name}` : ""}`}
+            sub="Counted by appointment date, ending today. Moved bookings are counted once, at their new time."
+            right={many && ids.length > 1 && (
+              <div role="radiogroup" aria-label="Colour the bars by" className="inline-flex rounded-full border border-line bg-surface p-1">
+                {[["outcome", "By outcome"], ["branch", "By branch"]].map(([k, l]) => (
+                  <button key={k} role="radio" aria-checked={chartBy === k} onClick={() => setChartBy(k)} className={tabCls(chartBy === k)}>{l}</button>
+                ))}
+              </div>
+            )} />
+          {byBranch
+            ? <WeekChart key="branch" days={last7ByBranch(db, ids, now)} series={branchSeries} label="Bookings per day by branch, last 7 days" />
+            : <WeekChart key="outcome" days={days} />}
+        </section>
+        <section className="card min-w-0 p-4 md:p-5" aria-labelledby="end-h">
+          <SectionHead id="end-h" icon={PieChart} title="How bookings ended" sub={`Last 7 days${viewBranch && many ? ` · ${viewBranch.name}` : many ? " · all branches" : ""}`} />
+          <Donut totals={totals} />
+        </section>
+      </div>
+
+      {/* Which branch is doing well (owner / managers with more than one branch): always compares every branch */}
+      {many && (
+        <section className="card mt-5 p-4 md:p-5" aria-labelledby="perf-h">
+          <SectionHead id="perf-h" icon={Trophy} title="Which branch is doing well"
+            sub={`Last 7 days · ranked by share of bookings completed · fewer than ${MIN_TO_RANK} bookings is not ranked · click a branch to see only it`} />
+          <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))]">
+            {perf.map((x) => {
+              const v = VERDICT[x.verdict];
+              const on = ids.length === 1 && ids[0] === x.branch;
+              return (
+                <li key={x.branch}>
+                  <button onClick={() => setView(on ? "all" : x.branch)} aria-pressed={on}
+                    className={`focus-ring flex h-full w-full flex-col gap-3 rounded-2xl p-4 text-left transition-colors ${on ? "bg-accent-soft ring-2 ring-accent" : `${v.card} hover:bg-panel-hover`}`}
+                    title={on ? "Show all branches" : `Show only ${name(x.branch)}`}>
+                    <div className="flex items-center gap-2">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface text-xs font-semibold">{x.rank ?? "–"}</span>
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color(x.branch) }} aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate font-medium">{name(x.branch)}</span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${v.pill}`}>{v.label}</span>
+                    </div>
+                    <div>
+                      <div className="mb-1 flex justify-between text-xs"><span className="text-muted">Completed</span><span className="font-medium">{x.completed} of {x.total}{x.total ? ` · ${x.donePct}%` : ""}</span></div>
+                      <div className="h-2 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-success-solid" style={{ width: `${x.donePct}%` }} /></div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      <div className="rounded-xl bg-surface/90 px-2 py-2"><div className="label">Bookings</div><div className="font-medium">{x.total}</div></div>
+                      <div className="rounded-xl bg-surface/90 px-2 py-2"><div className="label">Lost</div><div className="font-medium">{x.lost}{x.total ? <span className="font-normal text-muted"> · {x.lostPct}%</span> : ""}</div></div>
+                      <div className="rounded-xl bg-surface/90 px-2 py-2"><div className="label">Rating</div><div className="flex items-center gap-1 font-medium">{x.rating ? <><Star size={11} className="fill-warning-solid text-warning-solid" aria-hidden="true" />{x.rating.toFixed(1)}</> : <span className="font-normal text-muted">none</span>}</div></div>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {/* Today first: what needs fixing, the bookings themselves, and breaks. Phones: in that order. Tablet / laptop:
           Needs action and breaks side by side above the bookings. Wide screens: bookings left, the two cards right. */}
-      <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_380px] 2xl:gap-5">
+      <div className="mt-5 grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_380px] 2xl:gap-5">
         <section className="card min-w-0 p-4 md:p-5 lg:col-start-1 lg:row-start-1 2xl:col-start-2" aria-labelledby="na-h">
           <SectionHead id="na-h" icon={BellRing} tone={na.length ? "bg-danger-soft text-danger" : "bg-success-soft text-success"} title="Needs action"
             right={na.length > 0 && <Link to="/needs-action" className="focus-ring inline-flex min-h-11 md:min-h-10 items-center gap-1 rounded-md px-1 text-xs font-medium text-link hover:underline">See all <ArrowRight size={14} aria-hidden="true" /></Link>} />
@@ -200,18 +273,6 @@ export default function Dashboard() {
         </section>
       </div>
 
-      {/* Summary cards */}
-      <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
-        <Tile icon={CalendarCheck2} tone="bg-accent-soft text-accent-ink" value={counts.bookingsToday} label={LABELS.bookingsToday}
-          sub={`${counts.completed} completed · ${counts.stillToCome} still to come`} to="/day" />
-        <Tile icon={BellRing} tone={counts.needsAction > 0 ? "bg-danger-soft text-danger" : "bg-success-soft text-success"} alert={counts.needsAction > 0} value={counts.needsAction} label={LABELS.needsAction}
-          sub={counts.needsAction ? "Bookings that can't happen as planned" : "Nothing to fix"} to="/needs-action" />
-        <Tile icon={Scissors} tone="bg-success-soft text-success" value={staff.working.length} label="Stylists working now"
-          sub={`${staff.onBreak.length} on break · ${staff.absent.length} absent today`} to="/stylists" />
-        <Tile icon={IndianRupee} tone="bg-progress-soft text-progress" value={rupees(counts.bookedValue)} label={LABELS.bookedValue}
-          sub="Today, booked + completed" to="/summary" />
-      </div>
-
       {/* Today: branch cards + every stylist on shift. Rows always fill the width (no blank column). */}
       <section className="card mt-5 p-4 md:p-5" aria-labelledby="today-h">
         <SectionHead id="today-h" icon={Store} title={viewBranch ? `${viewBranch.name} today` : "Branches today"}
@@ -290,65 +351,6 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
-
-      {/* Which branch is doing well (owner / managers with more than one branch): always compares every branch */}
-      {many && (
-        <section className="card mt-5 p-4 md:p-5" aria-labelledby="perf-h">
-          <SectionHead id="perf-h" icon={Trophy} title="Which branch is doing well"
-            sub={`Last 7 days · ranked by share of bookings completed · fewer than ${MIN_TO_RANK} bookings is not ranked · click a branch to see only it`} />
-          <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))]">
-            {perf.map((x) => {
-              const v = VERDICT[x.verdict];
-              const on = ids.length === 1 && ids[0] === x.branch;
-              return (
-                <li key={x.branch}>
-                  <button onClick={() => setView(on ? "all" : x.branch)} aria-pressed={on}
-                    className={`focus-ring flex h-full w-full flex-col gap-3 rounded-2xl p-4 text-left transition-colors ${on ? "bg-accent-soft ring-2 ring-accent" : `${v.card} hover:bg-panel-hover`}`}
-                    title={on ? "Show all branches" : `Show only ${name(x.branch)}`}>
-                    <div className="flex items-center gap-2">
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface text-xs font-semibold">{x.rank ?? "–"}</span>
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color(x.branch) }} aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate font-medium">{name(x.branch)}</span>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${v.pill}`}>{v.label}</span>
-                    </div>
-                    <div>
-                      <div className="mb-1 flex justify-between text-xs"><span className="text-muted">Completed</span><span className="font-medium">{x.completed} of {x.total}{x.total ? ` · ${x.donePct}%` : ""}</span></div>
-                      <div className="h-2 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-success-solid" style={{ width: `${x.donePct}%` }} /></div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs">
-                      <div className="rounded-xl bg-surface/90 px-2 py-2"><div className="label">Bookings</div><div className="font-medium">{x.total}</div></div>
-                      <div className="rounded-xl bg-surface/90 px-2 py-2"><div className="label">Lost</div><div className="font-medium">{x.lost}{x.total ? <span className="font-normal text-muted"> · {x.lostPct}%</span> : ""}</div></div>
-                      <div className="rounded-xl bg-surface/90 px-2 py-2"><div className="label">Rating</div><div className="flex items-center gap-1 font-medium">{x.rating ? <><Star size={11} className="fill-warning-solid text-warning-solid" aria-hidden="true" />{x.rating.toFixed(1)}</> : <span className="font-normal text-muted">none</span>}</div></div>
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {/* Graphs: bookings per day (by outcome or by branch) + how they ended */}
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className="card min-w-0 p-4 md:p-5" aria-labelledby="wk-h">
-          <SectionHead id="wk-h" icon={BarChart3} title={`Bookings, last 7 days${viewBranch && many ? ` · ${viewBranch.name}` : ""}`}
-            sub="Counted by appointment date, ending today. Moved bookings are counted once, at their new time."
-            right={many && ids.length > 1 && (
-              <div role="radiogroup" aria-label="Colour the bars by" className="inline-flex rounded-full border border-line bg-surface p-1">
-                {[["outcome", "By outcome"], ["branch", "By branch"]].map(([k, l]) => (
-                  <button key={k} role="radio" aria-checked={chartBy === k} onClick={() => setChartBy(k)} className={tabCls(chartBy === k)}>{l}</button>
-                ))}
-              </div>
-            )} />
-          {byBranch
-            ? <WeekChart key="branch" days={last7ByBranch(db, ids, now)} series={branchSeries} label="Bookings per day by branch, last 7 days" />
-            : <WeekChart key="outcome" days={days} />}
-        </section>
-        <section className="card min-w-0 p-4 md:p-5" aria-labelledby="end-h">
-          <SectionHead id="end-h" icon={PieChart} title="How bookings ended" sub={`Last 7 days${viewBranch && many ? ` · ${viewBranch.name}` : many ? " · all branches" : ""}`} />
-          <Donut totals={totals} />
-        </section>
-      </div>
 
       {/* Trending styles (owner only; demo with sample images only): the styles stylists pick most in their notes, at the bottom. */}
       {isOwner && (
