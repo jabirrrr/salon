@@ -1,12 +1,16 @@
-// After-visit message on WhatsApp (decision D13-G, replaces the star rating of D13-W, developer 2026-11-26).
-// Called right after staff mark a visit completed. Sends ONE thank-you per visit with the branch's Google review link
-// (if the owner set one), the same for every customer: no rating first, so nobody is filtered ("review gating").
+// After-visit message on WhatsApp. Called right after staff mark a visit completed; ONE per visit.
+// A3 (developer 2026-12-04): the thank-you, then "How would you rate <stylist>?" (1 ★★★★★ Excellent … 5 ★ Bad, 6 Skip)
+// in the same message, and the chat waits in the "feedback" step (whatsapp-chat.js). The branch's Google review link
+// comes in the closing message, the SAME for every star value and for Skip, so nobody is filtered ("review gating").
+// (Before: D13-G sent the link in the thank-you, with no rating.) Real WhatsApp allows free text only within 24 hours
+// of the customer's last message; templates are a later step.
 // Only to a customer who may chat (allow-list, or the W-LIVE switch), through the number the salon is linked to.
 // A failure never undoes "completed". Never logged: phone numbers, names, message text.
 import { pool } from "../db/pool.js";
 import { config } from "../config.js";
 import { sendText } from "./whatsapp-sender.js";
-import { senderAllowed } from "./whatsapp-db.js";
+import { senderAllowed, makeDeps } from "./whatsapp-db.js";
+import { ratingQuestion } from "./whatsapp-chat.js";
 import { isDemoNumber } from "./whatsapp-demo-numbers.js";
 
 /** Which provider carries the salon's linked number: Kapso or Meta, or null if the number is neither. */
@@ -21,7 +25,7 @@ export function doorFor(phoneNumberId) {
 export async function requestFeedback(orgId, appointmentId) {
   try {
     const a = (await pool.query(
-      `SELECT a.id, a.customer_id, c.phone_e164, c.display_name AS customer, b.name AS branch, b.google_review_url, s.name AS service,
+      `SELECT a.id, a.customer_id, c.phone_e164, c.display_name AS customer, b.name AS branch, s.name AS service,
               st.display_name AS stylist, o.whatsapp_phone_number_id AS pnid
          FROM appointments a
          JOIN customers c ON c.id = a.customer_id AND c.org_id = a.org_id
@@ -42,13 +46,15 @@ export async function requestFeedback(orgId, appointmentId) {
       [appointmentId, orgId]);
     if (claimed.rowCount !== 1) return "skipped";
 
-    const text = `Thanks for visiting ${a.branch}, ${a.customer}! We hope you loved your ${a.service} with ${a.stylist}. 💇` +
-      (a.google_review_url ? `\nIf you have a minute, please review us on Google: ${a.google_review_url}` : "");
+    const text = `Thanks for visiting ${a.branch}, ${a.customer}! We hope you loved your ${a.service} with ${a.stylist}. 💇\n` +
+      ratingQuestion(a.stylist);
     if (!demo) await sendText(a.pnid, a.phone_e164, text, provider);
     await pool.query(
       `INSERT INTO whatsapp_messages (org_id, direction, kind, customer_id, body, chat_id)
-       VALUES ($1,'out','thank_you',$2,$3,(SELECT id FROM whatsapp_chats WHERE org_id=$1 AND sender_e164=$4))`,
+       VALUES ($1,'out','feedback_request',$2,$3,(SELECT id FROM whatsapp_chats WHERE org_id=$1 AND sender_e164=$4))`,
       [orgId, a.customer_id, text, a.phone_e164]);
+    // the chat now waits for the stars (any other message is answered normally and the question lapses)
+    await makeDeps({ id: orgId }).saveSession(a.phone_e164, "feedback", { appointmentId: a.id, stylist: a.stylist });
     return "sent";
   } catch (e) {
     console.error(`[whatsapp] feedback request failed: ${e?.name ?? "Error"} ${String(e?.message ?? "").slice(0, 40)}`);

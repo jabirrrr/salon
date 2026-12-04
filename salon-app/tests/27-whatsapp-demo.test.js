@@ -148,3 +148,36 @@ test("CHG-1: 'Request a change' after booking and from My bookings: the booking'
   assert.match(lastBot(st).text, /^Thanks! I've asked the Chrompet team/);
   assert.equal(st.chat.status, "waiting");
 });
+
+test("A3 on the demo phone: the desk completes the visit → the rating question → stars → comment → the Google link; nothing sent", async () => {
+  const owner = await as(EMAIL.O1);
+  const LINK = "https://g.page/r/TEST-ONLY-demo-chrompet/review";
+  await pool.query("UPDATE branches SET google_review_url=$1 WHERE id='central'", [LINK]);
+  fakeOutbox.clear();
+  let st = await send(owner, { text: "Hi" }, 2);
+  st = await send(owner, { text: "Demo Sita" }, 2);
+  st = await tap(owner, st, /all/i, 2);
+  st = await send(owner, { location: { lat: 12.9516, lng: 80.1462 } }, 2);
+  if (!/^Your nearest branch is Chrompet/.test(lastBot(st).text)) st = await tap(owner, st, /Chrompet/, 2);
+  assert.match(lastBot(st).text, /Which service would you like\?\n1 \S.* · \d+ min · ₹[\d,]+\n/, "prices on the service list");
+  st = await tap(owner, st, /^Haircut – Men/, 2);
+  assert.deepEqual(lastBot(st).choices.options.map((o) => o.label), ["Any stylist", "ST1", "ST2"], "Chrompet's stylists");
+  st = await tap(owner, st, /^ST1$/, 2);
+  assert.match(lastBot(st).text, /^Here are the next free times for Haircut – Men with ST1 at Chrompet:/);
+  for (let i = 0; i < 4 && !st.bookings.length; i++) st = await tap(owner, st, /confirm/i, 2);
+  assert.equal(st.bookings.length, 1, lastBot(st).text);
+  const id = st.bookings[0].id;
+  // the visit is over (moved to an early morning before the demo clock), then the desk marks it completed (Day view)
+  await pool.query("UPDATE appointments SET start_at='2026-11-28T00:30:00Z', end_at='2026-11-28T01:15:00Z', block_end_at='2026-11-28T01:15:00Z' WHERE id=$1", [id]);
+  const done = await post(owner, `/api/appointments/${id}/complete`);
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  st = (await owner.get("/api/whatsapp-demo/2")).body;
+  assert.match(lastBot(st).text, /^Thanks for visiting Chrompet, Demo Sita! We hope you loved your Haircut – Men with ST1\. 💇\nHow would you rate ST1\?/);
+  assert.deepEqual(lastBot(st).choices.options.map((o) => o.label), ["★★★★★ Excellent", "★★★★ Good", "★★★ OK", "★★ Poor", "★ Bad", "Skip"]);
+  st = await tap(owner, st, /Good$/, 2);
+  assert.match(lastBot(st).text, /^Thank you! Anything you'd like to add\?/);
+  st = await tap(owner, st, /^No, that's all$/, 2);
+  assert.equal(lastBot(st).text, `Thanks, Demo Sita! See you next time. 💇\nIf you have a minute, please review us on Google: ${LINK}`);
+  assert.equal((await pool.query("SELECT rating FROM appointments WHERE id=$1", [id])).rows[0].rating, 4);
+  assert.equal(fakeOutbox.all().length, 0, "nothing left the server");
+});

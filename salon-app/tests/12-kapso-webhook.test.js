@@ -124,7 +124,7 @@ test("other Kapso events (delivered, read...) and our own outbound echoes → 20
   assert.equal(fakeOutbox.all().length, 0);
 });
 
-test("a full booking chat through the Kapso door: name → gender → area → branch → service → time → summary → confirmed", async () => {
+test("a full booking chat through the Kapso door: name → gender → area → branch → service → stylist → time → summary → confirmed", async () => {
   const say = async (text) => { fakeOutbox.clear(); assert.equal((await kapso(payload(ME, text))).status, 200); return fakeOutbox.all().map((m) => m.body).join("\n"); };
   await say("Hi");                                      // greeting (or name question if new)
   let r = await say("Hi");
@@ -133,6 +133,7 @@ test("a full booking chat through the Kapso door: name → gender → area → b
   if (/Which services should I show you/.test(r)) r = await say("1");
   assert.match(r, /Which area are you in/);
   r = await say("Pammal"); assert.match(r, /Your nearest branch is Pallavaram/); assert.match(r, /Which service/);
+  r = await say("1"); assert.match(r, /preferred stylist/i);
   r = await say("1"); assert.match(r, /free times for .+ at Pallavaram/i);
   r = await say("1"); assert.match(r, /Shall I book it\?/);
   r = await say("1");

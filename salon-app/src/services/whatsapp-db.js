@@ -1,10 +1,10 @@
 // The real dependencies of the chat engine: the database, the shared slot search and the shared booking rules.
 // Every query is scoped by org_id; the org itself came from Meta's phone_number_id after the signature was valid.
-import { geocode } from "./geo.js";
+import { geocode, km } from "./geo.js";
 import { DateTime } from "luxon";
 import { pool } from "../db/pool.js";
 import { config } from "../config.js";
-import { addDays, addMinutes, localToDate, toLocal, TZ } from "../lib/time.js";
+import { addDays, addMinutes, isoWeekday, localToDate, toLocal, TZ } from "../lib/time.js";
 import { now, realNow } from "./clock.js";
 import { searchSlots } from "./slots.js";
 import { botContext, bookViaWhatsapp } from "./whatsapp-booking.js";
@@ -25,6 +25,49 @@ export async function orgByPhoneNumberId(phoneNumberId) {
 
 export function makeDeps(org) {
   const orgId = org.id;
+
+  /** The next free times at one branch (see findTimes), at most `max`; only stylistId's when given. */
+  async function times(serviceId, branchId, customerId, stylistId, max) {
+    const ctx = await botContext(orgId);
+    const branch = ctx.branches.find((b) => b.id === branchId);
+    if (!branch) return [];
+    const zone = branch.timezone ?? TZ;
+    const svc = (await pool.query("SELECT duration_minutes FROM services WHERE id=$1 AND org_id=$2 AND active AND bookable_on_whatsapp", [serviceId, orgId])).rows[0];
+    if (!svc) return [];
+    // speed (Neon): only the weekdays someone (or this stylist) has a shift here; searchSlots finds nothing on the others
+    const workdays = new Set((await pool.query(
+      "SELECT DISTINCT weekday FROM shifts WHERE org_id=$1 AND branch_id=$2 AND ($3::text IS NULL OR staff_id=$3)",
+      [orgId, branchId, stylistId ?? null])).rows.map((r) => Number(r.weekday)));
+    if (!workdays.size) return [];
+    const today = toLocal(now(), zone).date;
+    const earliest = addMinutes(now(), org.min_notice_minutes);
+    const mine = customerId ? (await pool.query(
+      `SELECT start_at, end_at FROM appointments WHERE org_id=$1 AND customer_id=$2 AND status IN ('booked','completed') AND end_at > $3`,
+      [orgId, customerId, now()])).rows : [];
+    const picks = [];
+    for (let i = 0; i <= org.booking_horizon_days && picks.length < max; i++) {
+      const date = addDays(today, i);
+      if (!workdays.has(isoWeekday(date))) continue;
+      let found;
+      const query = { service_id: serviceId, branch_id: branchId, date, ...(stylistId ? { stylist_id: stylistId } : {}) };
+      try { found = await searchSlots(ctx, FAKE_REQ, query, { notBefore: earliest }); }
+      catch (e) { if (["404", "SERVICE_INACTIVE"].includes(e.name)) return picks; throw e; }
+      let perDay = 0;
+      for (const k of found) {
+        const [dd, tt] = k.start.split("T");
+        const start = localToDate(dd, tt, zone);
+        if (start < earliest) continue;
+        const end = addMinutes(start, svc.duration_minutes);
+        if (mine.some((a) => a.start_at < end && start < a.end_at)) continue;
+        const day = dayLabel(dd, zone), time12 = DateTime.fromFormat(tt, "HH:mm").toFormat("h:mm a");
+        picks.push({ branch_id: k.branch.id, stylist_id: k.stylist.id, stylist: k.stylist.label, date: dd, time: tt, day, time12,
+          label: `${day} · ${time12} · ${k.stylist.label}` });
+        if (++perDay >= TIMES_PER_DAY || picks.length >= max) break;
+      }
+    }
+    return picks;
+  }
+
   return {
     org,
     realNow,
@@ -53,6 +96,12 @@ export function makeDeps(org) {
       await pool.query(
         `UPDATE appointments SET rating_comment=$4 WHERE id=$1 AND org_id=$2 AND customer_id=$3 AND status='completed'
            AND rating IS NOT NULL AND rating_comment IS NULL`, [appointmentId, orgId, customerId, String(text).slice(0, 500)]);
+    },
+    /** A3: the Google review link of the visit's branch (null when the owner set none). Own visits only. */
+    async reviewLink(customerId, appointmentId) {
+      return (await pool.query(
+        `SELECT b.google_review_url FROM appointments a JOIN branches b ON b.id = a.branch_id AND b.org_id = a.org_id
+          WHERE a.id=$1 AND a.org_id=$2 AND a.customer_id=$3`, [appointmentId, orgId, customerId])).rows[0]?.google_review_url ?? null;
     },
 
     async findCustomer(sender) {
@@ -84,11 +133,12 @@ export function makeDeps(org) {
           GROUP BY b.id, b.name, b.address, b.phone, b.lat, b.lng, b.range_km ORDER BY b.name`, [orgId])).rows;
     },
 
-    /** Only WhatsApp-bookable, active services for this audience (PRD W-05, max 10): 'all' always, men/women by the saved choice. */
+    /** Only WhatsApp-bookable, active services for this audience (PRD W-05, max 10): 'all' always, men/women by the saved choice.
+     *  A1: with the price (numeric -> a string such as "400.00"; the chat shows it as ₹400). */
     async listServices(gender = "all", branchId = null) {
       // BM-2: only services offered at the chosen branch (salon-wide and not switched off there, or that branch's own)
       return (await pool.query(
-        `SELECT id, name, duration_minutes AS minutes FROM services s
+        `SELECT id, name, duration_minutes AS minutes, price FROM services s
           WHERE org_id=$1 AND active AND bookable_on_whatsapp AND (audience='all' OR $2='all' OR audience=$2)
             AND ($3::text IS NULL OR ((s.branch_id IS NULL OR s.branch_id = $3)
               AND NOT EXISTS (SELECT 1 FROM branch_services_off o WHERE o.org_id = s.org_id AND o.branch_id = $3 AND o.service_id = s.id)))
@@ -100,39 +150,64 @@ export function makeDeps(org) {
      * (WhatsApp list limit) and at most 4 a day so several days show. The shared desk search (branch hours, closures,
      * absences, breaks, shifts, existing bookings, checkBooking) plus the WhatsApp rules: minimum notice, horizon,
      * and none that overlaps the customer's own bookings (the same customer rule checkBooking applies at booking).
+     * A2: stylistId (optional) = only that stylist's times (searchSlots filters by stylist_id).
      */
-    async findTimes(serviceId, branchId, customerId) {
-      const ctx = await botContext(orgId);
-      const branch = ctx.branches.find((b) => b.id === branchId);
-      if (!branch) return [];
-      const zone = branch.timezone ?? TZ;
-      const svc = (await pool.query("SELECT duration_minutes FROM services WHERE id=$1 AND org_id=$2 AND active AND bookable_on_whatsapp", [serviceId, orgId])).rows[0];
-      if (!svc) return [];
-      const today = toLocal(now(), zone).date;
-      const earliest = addMinutes(now(), org.min_notice_minutes);
-      const mine = customerId ? (await pool.query(
-        `SELECT start_at, end_at FROM appointments WHERE org_id=$1 AND customer_id=$2 AND status IN ('booked','completed') AND end_at > $3`,
-        [orgId, customerId, now()])).rows : [];
-      const picks = [];
-      for (let i = 0; i <= org.booking_horizon_days && picks.length < MAX_TIMES; i++) {
-        const date = addDays(today, i);
-        let found;
-        try { found = await searchSlots(ctx, FAKE_REQ, { service_id: serviceId, branch_id: branchId, date }, { notBefore: earliest }); }
-        catch (e) { if (["404", "SERVICE_INACTIVE"].includes(e.name)) return picks; throw e; }
-        let perDay = 0;
-        for (const k of found) {
-          const [dd, tt] = k.start.split("T");
-          const start = localToDate(dd, tt, zone);
-          if (start < earliest) continue;
-          const end = addMinutes(start, svc.duration_minutes);
-          if (mine.some((a) => a.start_at < end && start < a.end_at)) continue;
-          const day = dayLabel(dd, zone), time12 = DateTime.fromFormat(tt, "HH:mm").toFormat("h:mm a");
-          picks.push({ branch_id: k.branch.id, stylist_id: k.stylist.id, stylist: k.stylist.label, date: dd, time: tt, day, time12,
-            label: `${day} · ${time12} · ${k.stylist.label}` });
-          if (++perDay >= TIMES_PER_DAY || picks.length >= MAX_TIMES) break;
-        }
-      }
-      return picks;
+    findTimes(serviceId, branchId, customerId, stylistId = null) {
+      return times(serviceId, branchId, customerId, stylistId, MAX_TIMES);
+    },
+
+    /**
+     * A2 "Do you have a preferred stylist?": the stylists at this branch who can do this service — a shift at the
+     * branch, an active login, and the SWAP-1 services rule (same as slots.js). The stylist of the customer's last
+     * visit (anywhere in the salon) first, marked last: true; then by name. All of them (the chat shows 9).
+     */
+    async listStylists(serviceId, branchId, customerId) {
+      const { rows } = await pool.query(
+        `WITH last AS (SELECT staff_id FROM appointments WHERE org_id=$1 AND customer_id=$4::text AND status='completed'
+                        ORDER BY start_at DESC LIMIT 1)
+         SELECT st.id, st.display_name AS name, (st.id = (SELECT staff_id FROM last)) IS TRUE AS last
+           FROM staff st JOIN memberships m ON m.id = st.membership_id AND m.org_id = st.org_id AND m.active
+          WHERE st.org_id=$1
+            AND EXISTS (SELECT 1 FROM shifts sh WHERE sh.org_id = st.org_id AND sh.staff_id = st.id AND sh.branch_id = $2)
+            AND (NOT EXISTS (SELECT 1 FROM staff_services ss WHERE ss.org_id = st.org_id AND ss.staff_id = st.id)
+                 OR EXISTS (SELECT 1 FROM staff_services ss WHERE ss.org_id = st.org_id AND ss.staff_id = st.id AND ss.service_id = $3))
+          ORDER BY 3 DESC, st.display_name`, [orgId, branchId, serviceId, customerId ?? null]);
+      return rows;
+    },
+    /** A2: every active stylist of the salon, for a typed name. */
+    async allStylists() {
+      return (await pool.query(
+        `SELECT st.id, st.display_name AS name FROM staff st
+           JOIN memberships m ON m.id = st.membership_id AND m.org_id = st.org_id AND m.active
+          WHERE st.org_id=$1 ORDER BY st.display_name`, [orgId])).rows;
+    },
+    /**
+     * A2: the OTHER branches where this stylist works (a shift there) and that offer the service (BM-2), if the stylist
+     * can do it (SWAP-1); each with its distance from fromBranchId (null without map points) and the stylist's first
+     * free time there (null if none). Nearest first, then the earliest time.
+     */
+    async stylistBranches(serviceId, stylistId, customerId, fromBranchId) {
+      const { rows } = await pool.query(
+        `SELECT DISTINCT b.id, b.name, b.address, b.phone, b.lat, b.lng FROM shifts sh
+           JOIN branches b ON b.id = sh.branch_id AND b.org_id = sh.org_id AND b.archived_at IS NULL
+           JOIN services s ON s.id = $3 AND s.org_id = sh.org_id AND s.active AND s.bookable_on_whatsapp
+           JOIN staff st ON st.id = sh.staff_id AND st.org_id = sh.org_id
+           JOIN memberships m ON m.id = st.membership_id AND m.org_id = st.org_id AND m.active
+          WHERE sh.org_id=$1 AND sh.staff_id=$2 AND b.id <> $4
+            AND (s.branch_id IS NULL OR s.branch_id = b.id)
+            AND NOT EXISTS (SELECT 1 FROM branch_services_off o WHERE o.org_id = b.org_id AND o.branch_id = b.id AND o.service_id = s.id)
+            AND (NOT EXISTS (SELECT 1 FROM staff_services ss WHERE ss.org_id = sh.org_id AND ss.staff_id = sh.staff_id)
+                 OR EXISTS (SELECT 1 FROM staff_services ss WHERE ss.org_id = sh.org_id AND ss.staff_id = sh.staff_id AND ss.service_id = s.id))`,
+        [orgId, stylistId, serviceId, fromBranchId]);
+      const from = (await pool.query("SELECT lat, lng FROM branches WHERE id=$1 AND org_id=$2", [fromBranchId, orgId])).rows[0];
+      const point = (b) => (b && b.lat != null && b.lng != null ? { lat: Number(b.lat), lng: Number(b.lng) } : null);
+      const list = await Promise.all(rows.map(async (b) => ({
+        branch: { id: b.id, name: b.name, address: b.address, phone: b.phone ?? "" },
+        km: point(from) && point(b) ? km(point(from), point(b)) : null,
+        first: (await times(serviceId, b.id, customerId, stylistId, 1))[0] ?? null,
+      })));
+      const at = (x) => (x.first ? `${x.first.date}T${x.first.time}` : "~");
+      return list.sort((x, y) => (x.km ?? Infinity) - (y.km ?? Infinity) || at(x).localeCompare(at(y)) || x.branch.name.localeCompare(y.branch.name));
     },
 
     /** The one booking path (checkBooking + WhatsApp rules). Returns what the confirmation needs. */
@@ -143,7 +218,7 @@ export function makeDeps(org) {
       const b = done.branch;
       return {
         when: `${dayLabel(slot.date, b.timezone)}, ${slot.time}`, branch: b.name, stylist: done.stylist.display_name ?? slot.stylist_id,
-        address: b.address, map_url: mapUrl(b.address), phone: b.phone,
+        address: b.address, map_url: mapUrl(b.address), phone: b.phone, price: done.svc?.price ?? null,
       };
     },
 
