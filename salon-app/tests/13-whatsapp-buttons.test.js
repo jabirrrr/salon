@@ -58,11 +58,11 @@ test("booking confirmation keeps all its text in the body and offers 2 buttons",
 });
 
 test("Part A lists: service lines with prices, the stylist question, More branches, the rating question, stylist elsewhere", () => {
-  // A1: each row shows its price — in the description, or at the end of the title when name and minutes fit in 24
-  const svc = toInteractive("Which service would you like?\n1 Beard trim · 20 min · ₹150\n2 Hair colour – Women · 120 min · ₹1,800\n3 Haircut – Men · 45 min · ₹400");
+  // A1 (audit 2026-12-04): every row alike — the service as the title, minutes and price under it
+  const svc = toInteractive("Which service would you like?\n1 Beard trim (20 min · ₹150)\n2 Hair colour – Women (120 min · ₹1,800)\n3 Haircut – Men (45 min · ₹400)");
   assert.equal(svc.type, "list");
   assert.deepEqual(svc.action.sections[0].rows.map((r) => [r.id, r.title, r.description]),
-    [["1", "Beard trim · 20 min", "₹150"], ["2", "Hair colour – Women", "120 min · ₹1,800"], ["3", "Haircut – Men · 45 min", "₹400"]]);
+    [["1", "Beard trim", "20 min · ₹150"], ["2", "Hair colour – Women", "120 min · ₹1,800"], ["3", "Haircut – Men", "45 min · ₹400"]]);
   // A2: Any stylist first, then the branch's stylists (a list, as one label is over 20 letters)
   const st = toInteractive("Do you have a preferred stylist? Choose one, or type their name.\n1 Any stylist\n2 ST2 (your last visit)\n3 ST1");
   assert.equal(st.type, "list");

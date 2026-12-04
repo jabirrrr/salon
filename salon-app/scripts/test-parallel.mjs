@@ -31,7 +31,11 @@ const dir = "tests";
 const files = readdirSync(dir).filter((f) => f.endsWith(".test.js") && f.includes(filter))
   .map((f) => ({ f: join(dir, f), size: statSync(join(dir, f)).size })).sort((a, b) => b.size - a.size);
 const groups = names.map((db) => ({ db, files: [], size: 0 }));
-for (const x of files) { const g = groups.reduce((m, g) => (g.size < m.size ? g : m)); g.files.push(x.f); g.size += x.size; }
+// Tests that share the photo folder on disk (uploads/test) run in ONE group, one after another, or they see each
+// other's files (seen 2026-12-04: PHO-4 counted another group's photo).
+const SHARED_FOLDER = /photo|online-demo/;
+for (const x of files.filter((x) => SHARED_FOLDER.test(x.f))) { groups[0].files.push(x.f); groups[0].size += x.size; }
+for (const x of files.filter((x) => !SHARED_FOLDER.test(x.f))) { const g = groups.reduce((m, g) => (g.size < m.size ? g : m)); g.files.push(x.f); g.size += x.size; }
 
 // 3. Run every group at once; keep only the summary and failure lines
 const started = Date.now();

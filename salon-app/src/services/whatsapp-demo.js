@@ -14,6 +14,7 @@ import { makeDeps } from "./whatsapp-db.js";
 import { noteInbound, noteOutbound, afterBot, needPersonFor, displayText, PERSON_REPLY } from "./whatsapp-chats.js";
 import { toInteractive } from "./whatsapp-sender.js";
 import { remove as removePhoto } from "./photo-storage.js";
+import { requestFeedback } from "./whatsapp-feedback.js";
 
 import { DEMO_CUSTOMERS, DEMO_PHONES } from "./whatsapp-demo-numbers.js";
 export { DEMO_CUSTOMERS, DEMO_PHONES };
@@ -101,6 +102,34 @@ export async function demoSend(ctx, req, n, { text, tap, location }) {
     await afterBot(orgId, chat.id, c.phone, customerId);
     if (needsPerson) await needPersonFor(orgId, chat.id, needsPerson.branchId);
   }
+  return demoState(ctx, req, n);
+}
+
+/**
+ * Demo only (audit 2026-12-04): "Finish the visit" — the demo customer's next booking at the caller's branches is
+ * marked completed straight away (no waiting for its end time), then the after-visit message asks for the stylist
+ * rating on the demo phone, exactly as after a real visit. Only demo customers; recorded in the booking's history.
+ */
+export async function demoFinishVisit(ctx, req, n) {
+  await demoOnly(ctx, req);
+  const c = pick(n);
+  const id = await tx(async (q) => {
+    const a = (await q.query(
+      `SELECT a.id FROM appointments a JOIN customers cu ON cu.id = a.customer_id AND cu.org_id = a.org_id
+        WHERE a.org_id=$1 AND cu.phone_e164=$2 AND a.status='booked' AND a.branch_id = ANY($3)
+        ORDER BY a.start_at LIMIT 1 FOR UPDATE OF a`, [ctx.orgId, c.phone, [...ctx.branchIds]])).rows[0];
+    if (!a) throw fail("VALIDATION_FAILED", { visit: "Book something in the demo chat first." });
+    await q.query("UPDATE appointments SET status='completed', marked_at=now() WHERE id=$1 AND org_id=$2", [a.id, ctx.orgId]);
+    await q.query(
+      `INSERT INTO appointment_events (org_id, appointment_id, seq, from_status, to_status, actor_membership_id, note, at)
+       VALUES ($1, $2, (SELECT coalesce(max(seq), 0) + 1 FROM appointment_events WHERE appointment_id = $2), 'booked', 'completed', $3,
+               'WhatsApp demo: visit finished', now())`, [ctx.orgId, a.id, ctx.membershipId]);
+    // the demo phone should see the rating question, so the bot (not a person) has this chat again
+    await q.query("UPDATE whatsapp_chats SET handled_by=NULL, handled_at=NULL, needs_person_at=NULL, last_message_at=now() WHERE org_id=$1 AND sender_e164=$2",
+      [ctx.orgId, c.phone]);
+    return a.id;
+  });
+  await requestFeedback(ctx.orgId, id);
   return demoState(ctx, req, n);
 }
 

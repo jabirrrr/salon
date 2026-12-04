@@ -67,8 +67,8 @@ test("A1 rupees(): ₹, Indian digit grouping, no decimals for whole rupees; the
   assert.equal(rupees("1234.5"), "₹1,234.50");
   assert.equal(rupees(0), "₹0");
   assert.equal(rupees(null), ""); assert.equal(rupees("abc"), "");
-  assert.equal(serviceLine({ name: "Haircut – Men", minutes: 45, price: "300.00" }), "Haircut – Men · 45 min · ₹300");
-  assert.equal(serviceLine({ name: "Shave", minutes: 15 }), "Shave · 15 min", "no price known: left out");
+  assert.equal(serviceLine({ name: "Haircut – Men", minutes: 45, price: "300.00" }), "Haircut – Men (45 min · ₹300)");
+  assert.equal(serviceLine({ name: "Shave", minutes: 15 }), "Shave (15 min)", "no price known: left out");
 });
 
 test("A2 matchStylists(): spaces, dots, hyphens and case ignored; one word of the name; small typos; ST1 is not ST2", () => {
@@ -88,13 +88,13 @@ test("A1: every service line shows its price; also the re-list, the summary and 
   await say(MANI, "Hi"); await say(MANI, "Mani K");
   assert.match(await say(MANI, "1"), /^Which area are you in\?/);                 // men
   const services = await say(MANI, "Selaiyur");
-  const lines = "1 Beard trim · 20 min · ₹150\n2 Hair colour – Men · 60 min · ₹900\n3 Haircut – Men · 45 min · ₹400\n4 Head massage · 30 min · ₹300";
+  const lines = "1 Beard trim (20 min · ₹150)\n2 Hair colour – Men (60 min · ₹900)\n3 Haircut – Men (45 min · ₹400)\n4 Head massage (30 min · ₹300)";
   assert.equal(choices(services).join("\n"), lines);
   assert.equal(await say(MANI, "nine"), `Please reply with the number of a service:\n${lines}`);
   assert.equal(await say(MANI, "3"), "Do you have a preferred stylist? Choose one, or type their name.\n1 Any stylist\n2 ST3");
   assert.match(await say(MANI, "any"), /^Here are the next free times for Haircut – Men at Tambaram:\n1 Sun 29 Nov · 6:30 PM · ST3\n/);
   assert.equal(await say(MANI, "1"), "Haircut – Men (45 min · ₹400) at Tambaram, 3 Demo Lane, Tambaram — Sun 29 Nov, 6:30 PM with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Not now");
-  assert.match(await say(MANI, "1"), /^You're booked! ✅ Haircut – Men \(45 min · ₹400\), Sun 29 Nov, 18:30 at Tambaram with ST3\./);
+  assert.match(await say(MANI, "1"), /^You're booked! ✅ Haircut – Men \(45 min · ₹400\), Sun 29 Nov, 6:30 PM at Tambaram with ST3\./);
 });
 
 // ---------- A2 preferred stylist ----------

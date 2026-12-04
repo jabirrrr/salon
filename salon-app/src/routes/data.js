@@ -16,7 +16,7 @@ import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { listNotifications, markNotificationsSeen } from "../services/notifications.js";
 import { listChats, openChat, takeOver, handBack, staffReply } from "../services/whatsapp-chats.js";
 import { staffPerformance } from "../services/performance.js";
-import { demoState, demoSend, demoRestart, demoClear } from "../services/whatsapp-demo.js";
+import { demoState, demoSend, demoRestart, demoClear, demoFinishVisit } from "../services/whatsapp-demo.js";
 import { isDemoNumber } from "../services/whatsapp-demo-numbers.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
 import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchAreas, setBranchMap, setChatAccess, changesFor } from "../services/admin.js";
@@ -391,6 +391,7 @@ const demoBody = z.object({
 }).strict().refine((b) => [b.text, b.tap, b.location].filter((x) => x !== undefined).length === 1, { message: "Send one of text, tap or location." });
 r.get("/whatsapp-demo/:n", wrap(async (req, res) => { res.json(await demoState(req.ctx, req, req.params.n)); }));
 r.post("/whatsapp-demo/:n/send", wrap(async (req, res) => { res.json(await demoSend(req.ctx, req, req.params.n, parse(demoBody, req.body))); }));
+r.post("/whatsapp-demo/:n/finish-visit", wrap(async (req, res) => { res.json(await demoFinishVisit(req.ctx, req, req.params.n)); }));
 r.post("/whatsapp-demo/:n/restart", wrap(async (req, res) => { res.json(await demoRestart(req.ctx, req, req.params.n)); }));
 r.post("/whatsapp-demo-clear", wrap(async (req, res) => { res.json(await demoClear(req.ctx, req)); }));
 

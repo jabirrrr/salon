@@ -11,6 +11,8 @@ import { botContext, bookViaWhatsapp } from "./whatsapp-booking.js";
 
 const FAKE_REQ = { method: "POST", originalUrl: "/api/whatsapp/webhook" };
 const dayLabel = (date, zone) => DateTime.fromISO(date, { zone }).toFormat("ccc d LLL");
+/** "19:30" -> "7:30 PM": the one time format customers see on WhatsApp. */
+const to12 = (hhmm) => DateTime.fromFormat(hhmm, "HH:mm").toFormat("h:mm a");
 export const MAX_TIMES = 10, TIMES_PER_DAY = 4;   // v2 time list: WhatsApp list limit; spread over a few days
 const mapUrl = (address) => `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}`;
 
@@ -217,7 +219,7 @@ export function makeDeps(org) {
       });
       const b = done.branch;
       return {
-        when: `${dayLabel(slot.date, b.timezone)}, ${slot.time}`, branch: b.name, stylist: done.stylist.display_name ?? slot.stylist_id,
+        when: `${dayLabel(slot.date, b.timezone)}, ${slot.time12 ?? to12(slot.time)}`, branch: b.name, stylist: done.stylist.display_name ?? slot.stylist_id,
         address: b.address, map_url: mapUrl(b.address), phone: b.phone, price: done.svc?.price ?? null,
       };
     },
@@ -225,15 +227,18 @@ export function makeDeps(org) {
     /** Own upcoming bookings only (AC-15): customer_id comes from the sender's number, never from the message. */
     async myBookings(customerId) {
       const { rows } = await pool.query(
-        `SELECT a.id, a.start_at, sv.name AS service, b.id AS branch_id, b.name AS branch, b.phone, b.timezone FROM appointments a
+        `SELECT a.id, a.start_at, sv.name AS service, b.id AS branch_id, b.name AS branch, b.phone, b.timezone, st.display_name AS stylist
+           FROM appointments a
            JOIN services sv ON sv.id = a.service_id AND sv.org_id = a.org_id
+           JOIN staff st ON st.id = a.staff_id AND st.org_id = a.org_id
            JOIN branches b ON b.id = a.branch_id AND b.org_id = a.org_id
           WHERE a.org_id=$1 AND a.customer_id=$2 AND a.status='booked' AND a.start_at > $3 ORDER BY a.start_at LIMIT 5`,
         [orgId, customerId, now()]);
       // CHG-1: each booking with what "Request a change" needs (which branch's staff get it)
       return rows.map((r) => {
         const l = toLocal(r.start_at, r.timezone);
-        return { id: r.id, label: `${dayLabel(l.date, r.timezone)} ${l.time} · ${r.service} · ${r.branch}`, when: `${dayLabel(l.date, r.timezone)}, ${l.time}`,
+        const when = `${dayLabel(l.date, r.timezone)}, ${to12(l.time)}`;
+        return { id: r.id, label: `${when} · ${r.service} · ${r.branch} · ${r.stylist}`, when,
           service: r.service, branch: r.branch, branchId: r.branch_id, phone: r.phone };
       });
     },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bot, CalendarCheck, ChevronDown, Eye, List, MapPin, MessageCircle, RotateCcw, Send, ShieldCheck, Trash2 } from "lucide-react";
+import { Bot, CalendarCheck, ChevronDown, Eye, List, MapPin, MessageCircle, RotateCcw, Send, ShieldCheck, Star, Trash2 } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import { request, useStore } from "../store.jsx";
 import { fmtDate } from "../lib/time.js";
@@ -24,7 +24,7 @@ function useClock() {
 }
 
 export default function WhatsAppDemo() {
-  const { db, user, org, api } = useStore();
+  const { db, user, org, api, t } = useStore();
   const clock = useClock();
   const [n, setN] = useState(1);
   const [st, setSt] = useState(null);
@@ -68,6 +68,11 @@ export default function WhatsAppDemo() {
     e.preventDefault();
     const msg = text.trim();
     if (msg && await send({ text: msg })) setText("");
+  };
+  // Demo only: mark the next booking as done now, so the after-visit rating questions show on this phone
+  const finishVisit = async () => {
+    const r = await post(`/whatsapp-demo/${n}/finish-visit`);
+    if (r && apply(r)) api.notify("Visit marked as done. The customer is asked to rate their stylist.");
   };
   const restart = async () => { const r = await post(`/whatsapp-demo/${n}/restart`); if (r && apply(r)) api.notify("Chat started again. Bookings stay until you clear the demo data."); };
   const clear = async () => {
@@ -236,10 +241,16 @@ export default function WhatsAppDemo() {
           <section className="card card-pad">
             <h2 className="mb-3 flex items-center gap-2 font-medium"><CalendarCheck size={16} aria-hidden="true" /> Bookings from this chat</h2>
             {!st?.bookings.length && <p className="text-sm text-muted">None yet. Book through the chat and it appears here and in the Day view, tagged Demo.</p>}
+            {st?.bookings.some((b) => b.state === "booked") && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm">
+                <span className="min-w-0 flex-1 text-accent-ink">See what the customer gets after their visit: thanks, then a stylist rating, then the Google review link.</span>
+                <Button size="sm" icon={Star} onClick={finishVisit} disabled={busy}>Finish the visit</Button>
+              </div>
+            )}
             <ul className="space-y-2">
               {(st?.bookings ?? []).map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-panel px-3 py-2 text-sm">
-                  <span className="font-medium">{fmtDate(b.date)} · {b.start}</span>
+                  <span className="font-medium">{fmtDate(b.date)} · {t(b.start)}</span>
                   <span className="text-muted">{b.service} with {b.stylist} at {b.branch}</span>
                   <span className="ml-auto text-xs capitalize text-muted">{b.state.replace("_", "-")}</span>
                   <Link to="/day" state={{ date: b.date }} className="text-xs text-accent underline-offset-2 hover:underline">Day view</Link>
@@ -254,7 +265,8 @@ export default function WhatsAppDemo() {
               <li>Say Hi, give a name, and pick a branch: tap it, send a location, or type an area.</li>
               <li>Book a service and time. It appears in that branch's Day view, tagged Demo.</li>
               <li>In WhatsApp chats, sign in as that branch's staff, tap <b>Take over</b> and reply. The reply shows on this phone.</li>
-              <li>Type “talk to a person” to see a chat marked <b>Needs a person</b>.</li>
+              <li>Tap <b>Request a change</b> (or type “talk to a person”) to see the chat marked <b>Needs a person</b> for that branch.</li>
+              <li>Tap <b>Finish the visit</b> to see the rating questions: stars for the stylist, a comment, then the Google review link.</li>
             </ol>
           </section>
 

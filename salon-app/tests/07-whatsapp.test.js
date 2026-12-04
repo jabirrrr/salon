@@ -205,7 +205,7 @@ test("Regular customer books: gender once → area → nearest branch → servic
   const services = (await say(ASHA, "Tambaram"))[0];
   assert.match(services, /^Your nearest branch is Tambaram \(3 Demo Lane, Tambaram\)\.\nWhich service would you like\?/);
   assert.match(services, /Haircut/); assert.match(services, /Hair colour/); assert.doesNotMatch(services, /Bridal/);
-  assert.match(services, /\n\d+ Haircut – Men · 45 min · ₹400\n/, "A1: the price on every service line");
+  assert.match(services, /\n\d+ Haircut – Men \(45 min · ₹400\)\n/, "A1: the price on every service line");
   // Tambaram's one stylist (Asha's last visit was with ST2 at Chrompet, so nobody is marked here)
   assert.match((await say(ASHA, lineNo(services, "Haircut – Men")))[0], /^Do you have a preferred stylist\? .+\n1 Any stylist\n2 ST3$/);
   const slots = (await say(ASHA, "1"))[0];
@@ -220,14 +220,14 @@ test("Regular customer books: gender once → area → nearest branch → servic
   assert.equal(summary, "Haircut – Men (45 min · ₹400) at Tambaram, 3 Demo Lane, Tambaram — Sun 29 Nov, 7:15 PM with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Not now");
   assert.equal((await pool.query("SELECT count(*)::int n FROM appointments WHERE customer_id='C1' AND source='whatsapp' AND status='booked'")).rows[0].n, seeded.length, "nothing booked before Confirm");
   const confirm = (await say(ASHA, "1"))[0];
-  assert.match(confirm, /You're booked! ✅ Haircut – Men \(45 min · ₹400\), Sun 29 Nov, 19:15 at Tambaram with ST3/); assert.match(confirm, /call Tambaram on \+919000000103/);
+  assert.match(confirm, /You're booked! ✅ Haircut – Men \(45 min · ₹400\), Sun 29 Nov, 7:15 PM at Tambaram with ST3/, "12-hour, as in the summary"); assert.match(confirm, /call Tambaram on \+919000000103/);
   const a = (await pool.query("SELECT * FROM appointments WHERE customer_id='C1' AND source='whatsapp' AND status='booked' AND id <> ALL($1)", [seeded])).rows;
   assert.equal(a.length, 1); assert.equal(a[0].created_by, null); assert.equal(a[0].org_id, "demo");
   const ev = (await pool.query("SELECT * FROM appointment_events WHERE appointment_id=$1", [a[0].id])).rows;
   assert.equal(ev.length, 1); assert.equal(ev[0].note, "customer:C1");
 
   const mine = (await say(ASHA, "2"))[0];
-  assert.match(mine, /Your upcoming bookings:\nSun 29 Nov 19:15 · Haircut – Men · Tambaram/);
+  assert.match(mine, /Your upcoming bookings:\nSun 29 Nov, 7:15 PM · Haircut – Men · Tambaram · ST3/);
   const ownCount = await count("SELECT count(*) n FROM appointments WHERE customer_id='C1' AND org_id='demo' AND status='booked' AND start_at > $1", [new Date("2026-11-29T12:30:00Z")]);
   assert.equal(mine.split("\n").filter((l) => l.includes(" · ")).length, Math.min(ownCount, 5), "exactly my own upcoming bookings");
   // CHG-1: no cancel on WhatsApp; any of these words asks which booking to change, then hands it to that branch's staff

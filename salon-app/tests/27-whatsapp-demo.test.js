@@ -159,7 +159,8 @@ test("A3 on the demo phone: the desk completes the visit → the rating question
   st = await tap(owner, st, /all/i, 2);
   st = await send(owner, { location: { lat: 12.9516, lng: 80.1462 } }, 2);
   if (!/^Your nearest branch is Chrompet/.test(lastBot(st).text)) st = await tap(owner, st, /Chrompet/, 2);
-  assert.match(lastBot(st).text, /Which service would you like\?\n1 \S.* · \d+ min · ₹[\d,]+\n/, "prices on the service list");
+  assert.match(lastBot(st).text, /Which service would you like\?\n1 \S.* \(\d+ min · ₹[\d,]+\)\n/, "prices on the service list");
+  assert.ok(lastBot(st).choices.options.every((o) => !o.label.includes("min") && /^\d+ min · ₹/.test(o.detail)), "every row: service, then minutes and price");
   st = await tap(owner, st, /^Haircut – Men/, 2);
   assert.deepEqual(lastBot(st).choices.options.map((o) => o.label), ["Any stylist", "ST1", "ST2"], "Chrompet's stylists");
   st = await tap(owner, st, /^ST1$/, 2);
@@ -179,5 +180,30 @@ test("A3 on the demo phone: the desk completes the visit → the rating question
   st = await tap(owner, st, /^No, that's all$/, 2);
   assert.equal(lastBot(st).text, `Thanks, Demo Sita! See you next time. 💇\nIf you have a minute, please review us on Google: ${LINK}`);
   assert.equal((await pool.query("SELECT rating FROM appointments WHERE id=$1", [id])).rows[0].rating, 4);
+  assert.equal(fakeOutbox.all().length, 0, "nothing left the server");
+});
+
+test("Finish the visit (demo only): the next booking is done now and the rating question shows on the demo phone", async () => {
+  const owner = await as(EMAIL.O1);
+  await post(owner, "/api/whatsapp-demo-clear");
+  assert.equal((await post(owner, "/api/whatsapp-demo/3/finish-visit")).status, 400, "nothing booked yet");
+  let st = await send(owner, { text: "Hi" }, 3);
+  st = await send(owner, { text: "Demo Lata" }, 3);
+  st = await tap(owner, st, /all/i, 3);
+  st = await send(owner, { location: { lat: 12.9516, lng: 80.1462 } }, 3);
+  if (!/^Your nearest branch is Chrompet/.test(lastBot(st).text)) st = await tap(owner, st, /Chrompet/, 3);
+  for (let i = 0; i < 8 && !st.bookings.length; i++) st = await tap(owner, st, /^(Haircut|Any stylist|Confirm)/i, 3);
+  assert.equal(st.bookings.length, 1);
+  assert.equal((await post(await as(EMAIL.RC), "/api/whatsapp-demo/3/finish-visit")).status, 403, "desk staff can't use the demo");
+  const r = await post(owner, "/api/whatsapp-demo/3/finish-visit");
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  st = r.body;
+  assert.equal(st.bookings[0].state, "completed");
+  assert.match(lastBot(st).text, /^Thanks for visiting Chrompet, Demo Lata!.*\nHow would you rate ST\d\?/s);
+  assert.deepEqual(lastBot(st).choices.options.map((o) => o.label).at(-1), "Skip");
+  const ev = (await pool.query("SELECT note FROM appointment_events WHERE appointment_id=$1 ORDER BY seq DESC LIMIT 1", [st.bookings[0].id])).rows[0];
+  assert.equal(ev.note, "WhatsApp demo: visit finished");
+  st = await tap(owner, st, /★★★★★/, 3);
+  assert.match(lastBot(st).text, /^Thank you! Anything you'd like to add\?/);
   assert.equal(fakeOutbox.all().length, 0, "nothing left the server");
 });

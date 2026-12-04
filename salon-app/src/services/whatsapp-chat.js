@@ -83,8 +83,9 @@ export function rupees(v) {
 }
 /** "45 min · ₹400" (the price left out when unknown, e.g. a chat started before prices were shown). */
 const detailOf = (minutes, price) => `${minutes} min${rupees(price) ? ` · ${rupees(price)}` : ""}`;
-/** A service line: "Haircut – Men · 45 min · ₹400". */
-export const serviceLine = (x) => `${x.name} · ${detailOf(x.minutes, x.price)}`;
+/** A service line: "Haircut – Men (45 min · ₹400)". On WhatsApp the list row shows the service as its title and
+ *  "45 min · ₹400" under it, for every service alike (audit 2026-12-04: with " · " some rows split mid-way). */
+export const serviceLine = (x) => `${x.name} (${detailOf(x.minutes, x.price)})`;
 
 // plain sentences for the booking refusals (PRD §27): never an error code
 const SENTENCE = {
@@ -138,7 +139,7 @@ const SHOWN_STYLISTS = 9;                                                 // + "
 const BRANCH_PAGE = 9;
 const pick = (t, n) => { const m = /^\s*(\d{1,2})\s*$/.exec(t); const i = m ? Number(m[1]) : NaN; return i >= 1 && i <= n ? i - 1 : -1; };
 const branchOf = (b) => ({ id: b.id, name: b.name, address: b.address, phone: b.phone ?? "" });
-const kmText = (k) => (k >= 10 ? String(Math.round(k)) : String(k));
+const kmText = (k) => (k < 0.1 ? "<0.1" : k >= 10 ? String(Math.round(k)) : String(k));   // never "0 km"
 
 /**
  * One incoming message -> { customerId?, replies: [{ kind, text }] }. Saves the sender's state through d.saveSession.
@@ -195,7 +196,7 @@ export async function handleMessage(d, sender, rawText, extra = {}) {
     return out([say("chat", `${prefix}Which service would you like?\n` + services.map((x, i) => `${i + 1} ${serviceLine(x)}`).join("\n"))]);
   };
   const branchChoice = (list, withAreas) => list.map((b, i) =>
-    `${i + 1} ${b.name}${withAreas ? (b.areas?.length ? ` (${b.areas.join(", ")})` : "") : b.km != null ? ` · ${b.km} km` : ` (${b.address})`}`).join("\n");
+    `${i + 1} ${b.name}${withAreas ? (b.areas?.length ? ` (${b.areas.join(", ")})` : "") : b.km != null ? ` · ${kmText(b.km)} km` : ` (${b.address})`}`).join("\n");
   // 016: branches by straight-line distance from a point (location pin or a typed address). null = no branch has a map point.
   const fromPoint = async (point, where) => {
     const { all, inRange } = byDistance(point, await d.listBranches());
