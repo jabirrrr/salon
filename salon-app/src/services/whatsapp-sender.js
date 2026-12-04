@@ -50,7 +50,7 @@ export function toInteractive(text) {
   return { type: "list", body: { text: body },
     action: { button: "Choose", sections: [{ title: "Options", rows: options.map((o) => ({ id: o.id, ...row(o.label) })) }] } };
 }
-// a list row: title max 24, description max 72. "Central (T. Nagar, Mylapore)" -> title "Central", description the areas
+// a list row: title max 24, description max 72. "Chrompet (2 Sample Road, Chrompet)" -> title "Chrompet", description the address
 function row(label) {
   if (label.length <= 24) return { title: label };
   const m = /^(.+?) \((.+)\)$/.exec(label);

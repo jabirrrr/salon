@@ -22,15 +22,14 @@ const monSat = (open, close) => Object.fromEntries([1, 2, 3, 4, 5, 6].map((d) =>
 export const BRANCHES = [
   // 2026-11-27 (decision BR-NAMES): branches named after their localities. The ids stay north/central/south/east/west
   // so bookings, logins (bm.central@…) and tests keep working; only what people see changed. Street addresses are invented.
-  // `areas` = what a customer may type on WhatsApp to find this branch (the branch's own name first, then nearby places).
   // lat/lng (016) = the locality's centre, approximate, until the real shop is pinned; rangeKm = how far it serves.
-  { id: "north", phone: "+919000000101", org: "demo", name: "Anna Nagar", area: "Chennai", address: "1 Example Street, Anna Nagar", areas: ["Anna Nagar", "Kilpauk", "Mogappair", "Aminjikarai", "Perambur"], lat: 13.085, lng: 80.2101, rangeKm: 5, hours: tueSun("10:00", "20:00") },
-  { id: "central", phone: "+919000000102", org: "demo", name: "Chrompet", area: "Chennai", address: "2 Sample Road, Chrompet", areas: ["Chrompet", "Chromepet", "Hasthinapuram", "Radha Nagar", "Nemilichery"], lat: 12.9516, lng: 80.1462, rangeKm: 5, hours: tueSun("10:00", "20:00") },
-  { id: "south", phone: "+919000000103", org: "demo", name: "Tambaram", area: "Chennai", address: "3 Demo Lane, Tambaram", areas: ["Tambaram", "East Tambaram", "West Tambaram", "Selaiyur", "Camp Road"], lat: 12.9249, lng: 80.1, rangeKm: 5, hours: everyDay("11:00", "21:00") },
+  { id: "north", phone: "+919000000101", org: "demo", name: "Anna Nagar", area: "Chennai", address: "1 Example Street, Anna Nagar", lat: 13.085, lng: 80.2101, rangeKm: 5, hours: tueSun("10:00", "20:00") },
+  { id: "central", phone: "+919000000102", org: "demo", name: "Chrompet", area: "Chennai", address: "2 Sample Road, Chrompet", lat: 12.9516, lng: 80.1462, rangeKm: 5, hours: tueSun("10:00", "20:00") },
+  { id: "south", phone: "+919000000103", org: "demo", name: "Tambaram", area: "Chennai", address: "3 Demo Lane, Tambaram", lat: 12.9249, lng: 80.1, rangeKm: 5, hours: everyDay("11:00", "21:00") },
   // Added 2026-11-20 (decision S-1): five demo branches. Not in PRD §30 yet.
-  { id: "east", phone: "+919000000104", org: "demo", name: "Pallavaram", area: "Chennai", address: "4 Model Street, Pallavaram", areas: ["Pallavaram", "Pammal", "Anakaputhur", "Pozhichalur", "Zamin Pallavaram"], lat: 12.9675, lng: 80.1491, rangeKm: 5, hours: monSat("09:00", "19:00") },
-  { id: "west", phone: "+919000000105", org: "demo", name: "Vandalur", area: "Chennai", address: "5 Mock Road, Vandalur", areas: ["Vandalur", "Perungalathur", "Urapakkam", "Mannivakkam", "Kolapakkam"], lat: 12.8913, lng: 80.081, rangeKm: 5, hours: tueSun("10:00", "20:00") },
-  { id: "xmain", phone: "+919000000106", org: "other", name: "X-Main", area: "Midtown", address: "9 Test Avenue, Midtown", areas: [], hours: everyDay("10:00", "20:00") },
+  { id: "east", phone: "+919000000104", org: "demo", name: "Pallavaram", area: "Chennai", address: "4 Model Street, Pallavaram", lat: 12.9675, lng: 80.1491, rangeKm: 5, hours: monSat("09:00", "19:00") },
+  { id: "west", phone: "+919000000105", org: "demo", name: "Vandalur", area: "Chennai", address: "5 Mock Road, Vandalur", lat: 12.8913, lng: 80.081, rangeKm: 5, hours: tueSun("10:00", "20:00") },
+  { id: "xmain", phone: "+919000000106", org: "other", name: "X-Main", area: "Midtown", address: "9 Test Avenue, Midtown", hours: everyDay("10:00", "20:00") },
 ];
 
 // Staff (PRD §30.3). Staff are known by their seed codes; the PRD gives them no personal names.

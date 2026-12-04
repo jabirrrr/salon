@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2, Store, CalendarOff, UserMinus, Clock3, Star, ExternalLink, MapPin, X, Navigation } from "lucide-react";
+import { Plus, Trash2, Store, CalendarOff, UserMinus, Clock3, Star, ExternalLink, Navigation } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import { useStore } from "../store.jsx";
 import { shiftOn, stylistsAt } from "../lib/rules.js";
@@ -60,87 +60,20 @@ function ReviewLink({ branch }) {
   );
 }
 
-// WhatsApp flow v2: the areas this branch serves. A customer types their area on WhatsApp and is sent to the branch
-// whose list contains it (small typos are fine). The typed area is never stored. Owner edits; others see the list.
-const AREA_RE = /^[\p{L}\p{N}][\p{L}\p{N} .'’-]*$/u;
-function BranchAreas({ branch }) {
-  const { api, user } = useStore();
-  const isOwner = ["owner", "gm", "manager"].includes(user.role);   // BM-2: a manager edits their own branch (the only ones they see)
-  const saved = branch.areas ?? [];
-  const [list, setList] = useState(saved);
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [lastBranch, setLastBranch] = useState(branch.id);
-  if (lastBranch !== branch.id) { setLastBranch(branch.id); setList(saved); setDraft(""); setError(null); }   // branch switched
-  const dirty = JSON.stringify(list) !== JSON.stringify(saved);
-
-  const add = () => {
-    const v = draft.trim().replace(/\s+/g, " ");
-    if (!v) return;
-    if (v.length < 2 || v.length > 40 || !AREA_RE.test(v)) return setError({ message: "Use 2–40 letters, digits, spaces, dots or hyphens (for example East Tambaram)." });
-    if (list.some((a) => a.toLowerCase() === v.toLowerCase())) return setError({ message: `${v} is already in the list.` });
-    if (list.length >= 30) return setError({ message: "Up to 30 areas per branch." });
-    setList([...list, v]); setDraft(""); setError(null);
-  };
-  const save = async () => {
-    setBusy(true);
-    const r = await api.setBranchAreas(branch.id, list);
-    setBusy(false);
-    if (!r.ok) return setError({ ...r, message: r.code === "VALIDATION_FAILED" ? "One of the areas isn't valid. Use letters, digits, spaces, dots or hyphens." : r.message });
-    setList(r.data.areas ?? list);
-    api.notify(`${branch.name}: areas saved`);
-  };
-
-  return (
-    <section className="card card-pad lg:col-span-2">
-      <h2 className="mb-1 flex items-center gap-2 text-base font-medium"><MapPin size={16} /> Areas this branch serves</h2>
-      <p className="mb-3 text-xs text-muted">
-        On WhatsApp the customer types their area and is offered the branch that serves it. Their answer isn't saved.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {list.map((a) => (
-          <span key={a} className={`inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft pl-3 text-sm text-accent-ink ${isOwner ? "pr-0.5" : "pr-1"}`}>
-            {a}
-            {isOwner ? (
-              // a 28px button around the same 24px circle: with touch-hit that is a 44px tap area on phones
-              <button type="button" onClick={() => { setList(list.filter((x) => x !== a)); setError(null); }} aria-label={`Remove ${a}`}
-                className="focus-ring touch-hit group grid h-7 w-7 place-items-center rounded-full">
-                <span className="grid h-6 w-6 place-items-center rounded-full group-hover:bg-white"><X size={12} /></span>
-              </button>
-            ) : <span className="w-2" />}
-          </span>
-        ))}
-        {!list.length && <span className="text-sm text-muted">No areas yet.{isOwner ? "" : " The owner or the branch manager can add them."}</span>}
-      </div>
-      {isOwner && (
-        // phones: the box takes the whole row and the buttons go below it; wider screens: one row. Buttons match the 40px box.
-        <div className="mt-3 flex flex-wrap items-start gap-2">
-          <input className={`${inputCls} min-w-0 flex-none sm:w-auto sm:flex-1`} value={draft} maxLength={40} placeholder="Add an area, for example Selaiyur"
-            aria-label={`Add an area for ${branch.name}`} onChange={(e) => { setDraft(e.target.value); setError(null); }}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
-          <Button variant="soft" icon={Plus} onClick={add} disabled={!draft.trim()}>Add</Button>
-          <Button onClick={save} disabled={busy || !dirty}>{busy ? "Saving…" : "Save"}</Button>
-        </div>
-      )}
-      <ErrorNote result={error && { ok: false, ...error }} />
-    </section>
-  );
-}
-
-// Nearest branch by map (migration 016): the branch's point on the map and how far it serves. On WhatsApp a customer
-// sends their location (or types an address) and is offered the branches within range, nearest first.
-function BranchMap({ branch }) {
-  const { api, user } = useStore();
-  const canEdit = ["owner", "gm", "manager"].includes(user.role);   // a manager sees only their own branches
+// Branch locations (developer 2026-12-05): every branch the person manages, each with its own map point and range,
+// in one card (the owner sees all branches; a manager their own). On WhatsApp a customer sends their location, types a
+// branch name, or types an address (Google finds it): they are offered the branches within range, nearest first.
+// The hand-made "areas this branch serves" list was removed (geocoding replaces it).
+function BranchLocationRow({ branch, canEdit }) {
+  const { api } = useStore();
   const savedPoint = pointText(branch);
   const savedRange = String(branch.rangeKm ?? 5);
   const [point, setPoint] = useState(savedPoint);
   const [range, setRange] = useState(savedRange);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [lastBranch, setLastBranch] = useState(branch.id);
-  if (lastBranch !== branch.id) { setLastBranch(branch.id); setPoint(savedPoint); setRange(savedRange); setError(null); }
+  const [lastSaved, setLastSaved] = useState(savedPoint + "|" + savedRange);
+  if (lastSaved !== savedPoint + "|" + savedRange) { setLastSaved(savedPoint + "|" + savedRange); setPoint(savedPoint); setRange(savedRange); }   // reloaded
   const dirty = point.trim() !== savedPoint || range.trim() !== savedRange;
 
   const save = async () => {
@@ -156,35 +89,62 @@ function BranchMap({ branch }) {
     api.notify(`${branch.name}: map point saved`);
   };
 
+  const mapsCheck = savedPoint && (
+    <a className="touch-hit inline-flex items-center gap-1 py-1.5 text-xs text-link hover:underline" href={mapsLink(branch)} target="_blank" rel="noreferrer noopener"
+      aria-label={`Check the point of ${branch.name} on Google Maps`}>
+      <ExternalLink size={12} aria-hidden="true" /> Check on Google Maps
+    </a>
+  );
+
+  return (
+    <li className="rounded-2xl bg-panel p-3 lg:bg-transparent lg:p-0 lg:py-3">
+      {/* phones: one card per branch, fields stacked; wide screens: one aligned row per branch */}
+      <div className="grid gap-3 lg:grid-cols-[11rem_minmax(0,1fr)_8rem_auto_10rem] lg:items-center">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium" title={branch.name}>{branch.name}</div>
+          <div className="truncate text-xs text-muted" title={branch.address}>{branch.address}</div>
+        </div>
+        {canEdit ? (
+          <>
+            <label className="block min-w-0">
+              <span className="label mb-1 block font-medium lg:sr-only">Map point</span>
+              <input className={inputCls} value={point} maxLength={300} placeholder="12.9249, 80.1000" inputMode="decimal"
+                aria-label={`Map point of ${branch.name}`} onChange={(e) => { setPoint(e.target.value); setError(null); }} />
+            </label>
+            <label className="block">
+              <span className="label mb-1 block font-medium lg:sr-only">Serves up to (km)</span>
+              <input className={inputCls} value={range} maxLength={4} inputMode="decimal" aria-label={`Range of ${branch.name} in km`}
+                onChange={(e) => { setRange(e.target.value.replace(/[^\d.]/g, "")); setError(null); }} />
+            </label>
+            <Button className="self-start lg:self-auto" onClick={save} disabled={busy || !dirty} aria-label={`Save the map point of ${branch.name}`}>{busy ? "Saving…" : "Save"}</Button>
+          </>
+        ) : (
+          <p className="text-sm lg:col-span-3">{savedPoint ? `${savedPoint} · serves up to ${savedRange} km` : "No map point yet."}</p>
+        )}
+        <div>{mapsCheck || <span className="text-xs text-warning">No map point yet: customers sending a location won't be matched to this branch.</span>}</div>
+      </div>
+      <ErrorNote result={error && { ok: false, ...error }} />
+    </li>
+  );
+}
+
+function BranchLocations() {
+  const { user, myBranches } = useStore();
+  const canEdit = ["owner", "gm", "manager"].includes(user.role);   // the server checks each branch again
+  const branches = myBranches;   // the owner: every branch; a general manager: theirs; a branch manager: their own
   return (
     <section className="card card-pad lg:col-span-2">
-      <h2 className="mb-1 flex items-center gap-2 text-base font-medium"><Navigation size={16} /> Map location and range</h2>
+      <h2 className="mb-1 flex items-center gap-2 text-base font-medium"><Navigation size={16} /> Branch locations</h2>
       <p className="mb-3 text-xs text-muted">
-        On WhatsApp a customer can send their location or type an address. They are offered the branches within range, nearest first
-        (straight-line distance). Their location isn't saved.
+        On WhatsApp a customer sends their location, or types a branch name or an address. They are offered the branches within range, nearest first
+        (straight-line distance). Their location isn't saved. To copy a point: in Google Maps, right-click the branch, then click the numbers.
       </p>
-      {canEdit ? (
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-start">
-          <Field label="Map point" hint="In Google Maps, right-click the branch, then click the numbers to copy them">
-            <input className={inputCls} value={point} maxLength={300} placeholder="12.9249, 80.1000" inputMode="decimal"
-              aria-label={`Map point of ${branch.name}`} onChange={(e) => { setPoint(e.target.value); setError(null); }} />
-          </Field>
-          <Field label="Serves up to (km)">
-            <input className={inputCls} value={range} maxLength={4} inputMode="decimal" aria-label={`Range of ${branch.name} in km`}
-              onChange={(e) => { setRange(e.target.value.replace(/[^\d.]/g, "")); setError(null); }} />
-          </Field>
-          <Button className="self-start sm:mt-6" onClick={save} disabled={busy || !dirty}>{busy ? "Saving…" : "Save"}</Button>
-        </div>
-      ) : (
-        <p className="text-sm">{savedPoint ? `${savedPoint} · serves up to ${savedRange} km` : "No map point yet. The owner or the branch manager can set it."}</p>
-      )}
-      {savedPoint && (
-        <a className="touch-hit mt-0.5 inline-flex items-center gap-1 py-1.5 text-xs text-link hover:underline" href={mapsLink(branch)} target="_blank" rel="noreferrer noopener">
-          <ExternalLink size={12} aria-hidden="true" /> Check the point on Google Maps
-        </a>
-      )}
-      {!savedPoint && canEdit && <p className="mt-2 text-xs text-muted">Without a map point, this branch is only found by its area list.</p>}
-      <ErrorNote result={error && { ok: false, ...error }} />
+      <div className="hidden grid-cols-[11rem_minmax(0,1fr)_8rem_auto_10rem] gap-3 border-b border-line pb-2 text-xs font-medium text-muted lg:grid">
+        <span>Branch</span><span>Map point</span><span>Serves up to (km)</span><span className="w-20" /><span />
+      </div>
+      <ul className="space-y-2 lg:space-y-0 lg:divide-y lg:divide-line">
+        {branches.map((b) => <BranchLocationRow key={b.id} branch={b} canEdit={canEdit} />)}
+      </ul>
     </section>
   );
 }
@@ -220,9 +180,7 @@ export default function Hours() {
 
         <ReviewLink branch={br} />
 
-        <BranchAreas branch={br} />
-
-        <BranchMap branch={br} />
+        <BranchLocations />
 
         <section className="card card-pad lg:col-span-2">
           <h2 className="mb-3 flex items-center gap-2 text-base font-medium"><Clock3 size={16} /> Stylist shifts at {br.name}</h2>

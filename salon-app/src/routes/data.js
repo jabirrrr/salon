@@ -19,7 +19,7 @@ import { staffPerformance } from "../services/performance.js";
 import { demoState, demoSend, demoRestart, demoClear, demoFinishVisit } from "../services/whatsapp-demo.js";
 import { isDemoNumber } from "../services/whatsapp-demo-numbers.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
-import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchAreas, setBranchMap, setChatAccess, changesFor } from "../services/admin.js";
+import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchMap, setChatAccess, changesFor } from "../services/admin.js";
 
 const r = Router();
 const ROLE_UI = { owner: "owner", general_manager: "gm", branch_manager: "manager", receptionist: "receptionist", stylist: "stylist" };
@@ -35,7 +35,6 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const org = (await q("SELECT * FROM orgs WHERE id=$1", [ctx.orgId]))[0];
   const branches = await q("SELECT * FROM branches WHERE org_id=$1 AND archived_at IS NULL AND id = ANY($2) ORDER BY name", [ctx.orgId, branchIds]);
   const hours = await q("SELECT * FROM branch_hours WHERE org_id=$1", [ctx.orgId]);
-  const areas = await q("SELECT branch_id, area FROM branch_areas WHERE org_id=$1 ORDER BY id", [ctx.orgId]);   // 011
   const people = await q(
     `SELECT u.id AS user_id, u.display_name, u.email, m.id AS membership_id, m.role, m.active, m.chat_access, s.id AS staff_id,
             coalesce(array_agg(a.branch_id) FILTER (WHERE a.branch_id IS NOT NULL), '{}') AS branch_ids
@@ -80,7 +79,6 @@ r.get("/bootstrap", wrap(async (req, res) => {
     branches: branches.map((b) => ({
       id: b.id, org: b.org_id, name: b.name, area: b.area, address: b.address, phone: b.phone,
       googleReviewUrl: isStylist ? undefined : b.google_review_url ?? null,   // D13-G
-      areas: areas.filter((a) => a.branch_id === b.id).map((a) => a.area),   // 011: areas this branch serves (WhatsApp)
       lat: b.lat ?? null, lng: b.lng ?? null, rangeKm: Number(b.range_km ?? 5),   // 016: map point and range (nearest branch)
       hours: Object.fromEntries(hours.filter((h) => h.branch_id === b.id).map((h) => [h.weekday, { open: hhmm(h.open_time), close: hhmm(h.close_time) }])),
     })),
@@ -343,7 +341,7 @@ r.put("/staff/:id", wrap(async (req, res) => res.json(await editStaff(req.ctx, r
 r.put("/staff/:id/chat-access", wrap(async (req, res) => res.json(await setChatAccess(req.ctx, req, req.params.id, req.body))));
 r.post("/staff", wrap(async (req, res) => res.status(201).json(await addStaff(req.ctx, req, req.body))));
 r.put("/branches/:id/review-link", wrap(async (req, res) => res.json(await setReviewLink(req.ctx, req, req.params.id, req.body))));
-r.put("/branches/:id/areas", wrap(async (req, res) => res.json(await setBranchAreas(req.ctx, req, req.params.id, req.body))));
+// (2026-12-05) PUT /branches/:id/areas was removed: WhatsApp finds the branch by name, map point or Google geocoding.
 r.put("/branches/:id/map", wrap(async (req, res) => res.json(await setBranchMap(req.ctx, req, req.params.id, req.body))));
 r.put("/branches/:id/services/:serviceId", wrap(async (req, res) => res.json(await setServiceOffered(req.ctx, req, req.params.id, req.params.serviceId, req.body))));
 r.get("/changes", wrap(async (req, res) => res.json(await changesFor(req.ctx, req, req.query))));

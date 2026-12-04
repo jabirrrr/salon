@@ -10,10 +10,29 @@ const { migrate } = await import("../src/db/migrate.js");
 const { seed, DEMO_PASSWORD } = await import("../src/db/seed.js");
 const { pool } = await import("../src/db/pool.js");
 const { createApp } = await import("../src/app.js");
+const { setGeocoderForTests } = await import("../src/services/geo.js");
 const supertest = (await import("supertest")).default;
 
 export { pool, DEMO_PASSWORD };
 export const app = createApp();
+
+/**
+ * WhatsApp (2026-12-05): the hand-made area lists were removed. A typed place that isn't a branch name goes to Google
+ * geocoding; in tests to this fake (no network). Made-up points, each chosen so exactly ONE demo branch is within
+ * its 5 km range (checked with geo.js byDistance against the seed points). Unknown text -> null (Google can't place it).
+ */
+export const FAKE_PLACES = {
+  selaiyur: { lat: 12.945, lng: 80.08 },          // Tambaram 3.1 km (Vandalur 6, Chrompet 7.2: out of range)
+  pammal: { lat: 12.995, lng: 80.175 },           // Pallavaram 4.2 km (Chrompet 5.7: out)
+  anakaputur: { lat: 12.995, lng: 80.175 },       // a typo Google still places: Pallavaram
+  "radha nagar": { lat: 12.92, lng: 80.16 },      // Chrompet 3.8 km (Pallavaram 5.4: out)
+};
+/** Every text the fake geocoder was asked, in order (tests may empty it). */
+export const placesAsked = [];
+/** Turn the fake geocoder on for this test file. */
+export function useFakePlaces() {
+  setGeocoderForTests((q) => { placesAsked.push(q); return FAKE_PLACES[String(q).trim().toLowerCase().replace(/\s+/g, " ")] ?? null; });
+}
 
 /** Empty salon_test and load the seed again. */
 export async function freshDb() {

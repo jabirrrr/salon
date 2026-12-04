@@ -12,7 +12,8 @@ process.env.META_ACCESS_TOKEN = "test-access-token-PPPP"; process.env.META_PHONE
 process.env.WHATSAPP_ALLOWED_SENDERS = [ASHA, MANI, LEELA, OMAR].join(", ");
 delete process.env.WHATSAPP_OPEN_TO_ALL; delete process.env.WHATSAPP_PROVIDER; delete process.env.KAPSO_PHONE_NUMBER_ID;
 
-const { freshDb, pool, request, signIn, ORIGIN, EMAIL } = await import("./helpers.js");
+const { freshDb, pool, request, signIn, ORIGIN, EMAIL, useFakePlaces } = await import("./helpers.js");
+useFakePlaces();                                   // "Selaiyur" -> Google (faked) -> Tambaram
 const { fakeOutbox } = await import("../src/services/whatsapp-sender.js");
 const { rupees, matchStylists, serviceLine } = await import("../src/services/whatsapp-chat.js");
 const { km } = await import("../src/services/geo.js");
@@ -259,7 +260,7 @@ test("A4: more than 10 branches → 9 at a time and '10 More branches'; a typed 
     assert.equal(await say(OMAR, "10"), "More branches. Choose yours, or type your area or send your location:\n1 Test Branch 06\n2 Test Branch 07\n3 Test Branch 08\n4 Vandalur");
     assert.match(await say(OMAR, "4"), /^Your branch: Vandalur \(5 Mock Road, Vandalur\)\.\nWhich service/);
     await say(OMAR, "hi"); await say(OMAR, "1"); await say(OMAR, "more");
-    assert.match(await say(OMAR, "Selaiyur"), /^Your nearest branch is Tambaram/, "typing an area on page 2");
+    assert.match(await say(OMAR, "Selaiyur"), /^Your nearest branch is Tambaram/, "typing a place on page 2");
     await say(OMAR, "hi"); await say(OMAR, "1");
     assert.match(await say(OMAR, "9"), /^Your branch: Test Branch 05/);
   } finally {

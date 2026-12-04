@@ -122,17 +122,15 @@ export function makeDeps(org) {
       await pool.query("UPDATE customers SET gender=$3 WHERE id=$1 AND org_id=$2", [customerId, orgId, gender]);
     },
 
-    /** v2: every active branch of this salon with the areas it serves (branch_areas), for the nearest-branch question. */
-    /** 016: a typed address -> {lat,lng} through Google (null when unknown or no key). Never stored. */
+    /** 016: a typed place or address -> {lat,lng} through Google (null when unknown or no key). Never stored. */
     geocode,
 
+    /** Every active branch of this salon with its map point and range, for the nearest-branch question. (2026-12-05:
+     *  the branch_areas lists are no longer read; a typed place is matched to branch names, then geocoded.) */
     async listBranches() {
       return (await pool.query(
-        `SELECT b.id, b.name, b.address, b.phone, b.lat, b.lng, b.range_km,
-                coalesce(array_agg(a.area ORDER BY a.id) FILTER (WHERE a.area IS NOT NULL), '{}') AS areas
-           FROM branches b LEFT JOIN branch_areas a ON a.org_id = b.org_id AND a.branch_id = b.id
-          WHERE b.org_id=$1 AND b.archived_at IS NULL
-          GROUP BY b.id, b.name, b.address, b.phone, b.lat, b.lng, b.range_km ORDER BY b.name`, [orgId])).rows;
+        `SELECT id, name, address, phone, lat, lng, range_km FROM branches
+          WHERE org_id=$1 AND archived_at IS NULL ORDER BY name`, [orgId])).rows;
     },
 
     /** Only WhatsApp-bookable, active services for this audience (PRD W-05, max 10): 'all' always, men/women by the saved choice.

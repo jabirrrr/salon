@@ -158,13 +158,11 @@ test("BM-2: a manager can't edit people outside their branch, other managers or 
 });
 
 // ---------- branch settings and the change trail ----------
-test("BM-2: a manager sets their own branch's review link and areas; not another branch's", async () => {
+test("BM-2: a manager sets their own branch's review link; not another branch's", async () => {
   const bm = await as(EMAIL.BMC);
   assert.equal((await put(bm, "/api/branches/central/review-link", { url: "https://g.page/r/central/review" })).status, 200);
-  assert.equal((await put(bm, "/api/branches/central/areas", { areas: ["Chrompet", "Hasthinapuram"] })).status, 200);
   assert.equal((await put(bm, "/api/branches/north/review-link", { url: "https://g.page/r/north/review" })).status, 403);
-  assert.equal((await put(bm, "/api/branches/north/areas", { areas: ["Anna Nagar"] })).status, 403);
-  assert.equal((await put(bm, "/api/branches/xmain/areas", { areas: ["Anna Nagar"] })).status, 404);
+  assert.equal((await put(bm, "/api/branches/xmain/review-link", { url: "https://g.page/r/x/review" })).status, 404);
 });
 
 test("BM-2: a manager reads the change trail of their branch's people and services only", async () => {

@@ -389,31 +389,8 @@ export async function setReviewLink(ctx, req, branchId, body) {
   });
 }
 
-// ---------- Areas a branch serves (WhatsApp flow v2, migration 011) ----------
-// The customer types an area on WhatsApp; the chat matches it against these to find the nearest branch.
-const areaSchema = z.object({
-  areas: z.array(z.string().trim().min(2).max(40).regex(/^[\p{L}\p{N}][\p{L}\p{N} .'’-]*$/u, "letters, digits, spaces, dots, hyphens")).max(30),
-}).strict();
-
-/** PUT /api/branches/:id/areas { areas: [text] } — owner, or that branch's manager (BM-2). Replaces the list. */
-export async function setBranchAreas(ctx, req, branchId, body) {
-  await ownerOrManager(ctx, req);
-  const b = parse(areaSchema, body);
-  const areas = [];
-  for (const a of b.areas.map((x) => x.replace(/\s+/g, " "))) if (!areas.some((x) => x.toLowerCase() === a.toLowerCase())) areas.push(a);
-  return tx(async (c) => {
-    const br = (await c.query("SELECT id FROM branches WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE", [branchId, ctx.orgId])).rows[0];
-    if (!br) { await logDenied(ctx, req, 404); throw notFound(); }
-    if (!ownBranch(ctx, branchId)) throw await deny(ctx, req);
-    const old = (await c.query("SELECT area FROM branch_areas WHERE org_id=$1 AND branch_id=$2 ORDER BY id", [ctx.orgId, branchId])).rows.map((r) => r.area);
-    if (JSON.stringify(old) !== JSON.stringify(areas)) {
-      await c.query("DELETE FROM branch_areas WHERE org_id=$1 AND branch_id=$2", [ctx.orgId, branchId]);
-      for (const a of areas) await c.query("INSERT INTO branch_areas (org_id, branch_id, area) VALUES ($1,$2,$3)", [ctx.orgId, branchId, a]);
-      await audit(c, ctx, "branch", branchId, "areas", old, areas);
-    }
-    return { ok: true, areas };
-  });
-}
+// (2026-12-05) "Areas a branch serves" (migration 011, PUT /api/branches/:id/areas) was removed: a customer's typed
+// place is matched to branch names, then found with Google geocoding (geo.js). The branch_areas table stays, unused.
 
 /** PUT /api/staff/:id/chat-access {on} — 017: may this branch manager or receptionist use WhatsApp chats? Owner, or
  *  (018) a General manager for someone who works only at the GM's branches. Switching off sends the chats they were

@@ -46,8 +46,8 @@ test("flow v2: gender and summary → 3 buttons; time list → list rows titled 
   assert.equal(rows.length, 10);
   assert.deepEqual([rows[9].title, rows[9].description], ["Mon 30 Nov · 10:00 PM", "ST3"]);
   for (const x of rows) assert.ok(x.title.length <= 24);
-  const b = toInteractive("Sorry, I couldn't find a branch for that area. Please choose a branch:\n1 Central (T. Nagar, Mylapore, Nungambakkam)\n2 East (Velachery, Adyar, Thiruvanmiyur)");
-  assert.deepEqual([b.action.sections[0].rows[0].title, b.action.sections[0].rows[0].description], ["Central", "T. Nagar, Mylapore, Nungambakkam"]);
+  const b = toInteractive("Sorry, I couldn't find that place. Please choose a branch:\n1 Chrompet (2 Sample Road, Chrompet, Chennai 600044)\n2 Pallavaram (4 Model Street, Pallavaram)");
+  assert.deepEqual([b.action.sections[0].rows[0].title, b.action.sections[0].rows[0].description], ["Chrompet", "2 Sample Road, Chrompet, Chennai 600044"]);
 });
 
 test("booking confirmation keeps all its text in the body and offers 2 buttons", () => {

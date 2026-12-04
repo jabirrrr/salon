@@ -344,10 +344,6 @@ export function StoreProvider({ children }) {
       async setReviewLink(branchId, url) {
         return change("PUT", `/branches/${encodeURIComponent(branchId)}/review-link`, { url });
       },
-      // 011 (owner only): the areas a branch serves; WhatsApp matches the customer's area against them
-      async setBranchAreas(branchId, areas) {
-        return change("PUT", `/branches/${encodeURIComponent(branchId)}/areas`, { areas });
-      },
       // 016: the branch's map point and the km it serves (nearest branch on WhatsApp)
       async setBranchMap(branchId, { lat, lng, rangeKm }) {
         return change("PUT", `/branches/${encodeURIComponent(branchId)}/map`, { lat, lng, range_km: rangeKm });

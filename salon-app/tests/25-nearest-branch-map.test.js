@@ -1,5 +1,5 @@
-// Nearest branch by map (developer decision 2026-12-01, migration 016). A WhatsApp location pin, or a typed address
-// that isn't in any area list (Google Geocoding, faked here: no network), gives the branches within their own km range,
+// Nearest branch by map (developer decision 2026-12-01, migration 016). A WhatsApp location pin, or a typed place
+// that isn't a branch name (Google Geocoding, faked here: no network), gives the branches within their own km range,
 // nearest first, by straight-line distance. Seed points (locality centres): Anna Nagar 13.085,80.2101; Chrompet
 // 12.9516,80.1462; Tambaram 12.9249,80.1; Pallavaram 12.9675,80.1491; Vandalur 12.8913,80.081; all 5 km.
 import { createHmac } from "node:crypto";
@@ -82,23 +82,23 @@ test("location far from every branch → says so and lists all branches nearest 
   assert.equal(r.split("\n").filter((l) => /^\d /.test(l)).length, 5);
 });
 
-test("typed address not in any area list → Google finds it → nearest branch; Google can't → the branch list", async () => {
+test("typed place that isn't a branch name → Google finds it → nearest branch; Google can't → the branch list", async () => {
   const asked = [];
   setGeocoderForTests((q) => { asked.push(q); return q.includes("MIT") ? { lat: 12.9487, lng: 80.1395 } : null; });   // near Chrompet
   try {
     await say(HARI, "hi"); await say(HARI, "1");
     const r = await say(HARI, "MIT Gate, near the bus stop");
-    assert.match(r, /near that address|from that address/);
+    assert.match(r, /near that place|from that place/);
     assert.match(r, /Chrompet/);
     await say(HARI, "hi"); await say(HARI, "1");
-    assert.match(await say(HARI, "Selaiyur"), /^Your nearest branch is Tambaram/, "a listed area never goes to Google");
-    assert.ok(!asked.includes("Selaiyur"));
+    assert.match(await say(HARI, "tambaram"), /^Your branch: Tambaram/, "a branch name never goes to Google");
+    assert.ok(!asked.includes("tambaram"));
     await say(HARI, "hi"); await say(HARI, "1");
-    assert.match(await say(HARI, "Nowhere Street 99"), /^Sorry, I couldn't find a branch for that area\. Please choose a branch:\n1 Anna Nagar/);
+    assert.match(await say(HARI, "Nowhere Street 99"), /^Sorry, I couldn't find that place\. Please choose a branch:\n1 Anna Nagar \(1 Example Street, Anna Nagar\)\n/);
   } finally { setGeocoderForTests(null); }
 });
 
-test("a branch with no map point is only found by its areas; with no points at all, a pin gets the branch list", async () => {
+test("a branch with no map point is only found by its name or the list; with no points at all, a pin gets the branch list", async () => {
   await pool.query("UPDATE branches SET lat=NULL, lng=NULL WHERE org_id='demo'");
   try {
     await say(GITA, "hi"); await say(GITA, "1");

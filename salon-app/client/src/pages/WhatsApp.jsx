@@ -277,7 +277,7 @@ export default function WhatsAppDemo() {
           <section className="card card-pad text-sm">
             <h2 className="mb-2 flex items-center gap-2 font-medium"><MessageCircle size={16} aria-hidden="true" /> Try the whole story</h2>
             <ol className="list-decimal space-y-1 pl-5 text-muted">
-              <li>Say Hi, give a name, and pick a branch: tap it, send a location, or type an area.</li>
+              <li>Say Hi, give a name, and pick a branch: tap it, send a location, or type a branch name or a place.</li>
               <li>Book a service and time. It appears in that branch's Day view, tagged Demo.</li>
               <li>In WhatsApp chats, sign in as that branch's staff, tap <b>Take over</b> and reply. The reply shows on this phone.</li>
               <li>Tap <b>Request a change</b> (or type “talk to a person”) to see the chat marked <b>Needs a person</b> for that branch.</li>

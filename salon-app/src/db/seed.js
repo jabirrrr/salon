@@ -33,8 +33,6 @@ export async function seed({ quiet = false, rounds = 10 } = {}) {
       for (const [day, h] of Object.entries(b.hours))
         await c.query(`INSERT INTO branch_hours (org_id, branch_id, weekday, open_time, close_time) VALUES ($1,$2,$3,$4,$5)`,
           [b.org, b.id, Number(day), h.open, h.close]);
-      for (const area of b.areas ?? [])   // 011: the areas each branch serves (WhatsApp nearest-branch question)
-        await c.query(`INSERT INTO branch_areas (org_id, branch_id, area) VALUES ($1,$2,$3)`, [b.org, b.id, area]);
     }
 
     for (const u of S.USERS) {

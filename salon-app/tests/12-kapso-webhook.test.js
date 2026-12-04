@@ -14,7 +14,8 @@ process.env.KAPSO_WEBHOOK_SECRET = KSECRET; process.env.KAPSO_PHONE_NUMBER_ID = 
 process.env.WHATSAPP_ALLOWED_SENDERS = ME;
 delete process.env.WHATSAPP_PROVIDER;
 
-const { freshDb, pool, request } = await import("./helpers.js");
+const { freshDb, pool, request, useFakePlaces } = await import("./helpers.js");
+useFakePlaces();                                   // "Pammal" -> Google (faked) -> Pallavaram
 const { fakeOutbox } = await import("../src/services/whatsapp-sender.js");
 const { resetLimiter } = await import("../src/routes/whatsapp.js");
 

@@ -14,7 +14,7 @@ const ALLOWED = [ASHA, NEW1, NEW2, NEW3, NEW4];
 process.env.META_VERIFY_TOKEN = VERIFY; process.env.META_APP_SECRET = SECRET; process.env.META_ACCESS_TOKEN = ACCESS;
 process.env.META_PHONE_NUMBER_ID = PNID; process.env.WHATSAPP_ALLOWED_SENDERS = ALLOWED.join(", ");
 
-const { freshDb, pool, request } = await import("./helpers.js");
+const { freshDb, pool, request, useFakePlaces } = await import("./helpers.js");
 const { fakeOutbox, fakeFailNext } = await import("../src/services/whatsapp-sender.js");
 const { resetLimiter } = await import("../src/routes/whatsapp.js");
 const { bookViaWhatsapp } = await import("../src/services/whatsapp-booking.js");
@@ -26,6 +26,7 @@ for (const k of Object.keys(realConsole)) console[k] = (...a) => logs.push(a.map
 const allResponses = [];
 
 before(async () => {
+  useFakePlaces();                                 // "Pammal" -> Google (faked) -> Pallavaram
   await freshDb();
   await pool.query("UPDATE orgs SET whatsapp_phone_number_id=$1 WHERE id='demo'", [PNID]);
   await pool.query("UPDATE orgs SET whatsapp_phone_number_id=$1 WHERE id='other'", [OTHER_PNID]);
@@ -203,7 +204,7 @@ test("Regular customer books: gender once → area → nearest branch → servic
   assert.match((await say(ASHA, "3"))[0], /^Which area are you in\? Send your location \(📎 → Location\), choose your branch, or type your area or address \(for example Selaiyur or Pammal\)\.\n1 Anna Nagar\n/);
   assert.equal((await pool.query("SELECT gender FROM customers WHERE id='C1'")).rows[0].gender, "all");
   const services = (await say(ASHA, "Tambaram"))[0];
-  assert.match(services, /^Your nearest branch is Tambaram \(3 Demo Lane, Tambaram\)\.\nWhich service would you like\?/);
+  assert.match(services, /^Your branch: Tambaram \(3 Demo Lane, Tambaram\)\.\nWhich service would you like\?/);   // a branch name
   assert.match(services, /Haircut/); assert.match(services, /Hair colour/); assert.doesNotMatch(services, /Bridal/);
   assert.match(services, /\n\d+ Haircut – Men \(45 min · ₹400\)\n/, "A1: the price on every service line");
   // Tambaram's one stylist (Asha's last visit was with ST2 at Chrompet, so nobody is marked here)
