@@ -10,8 +10,6 @@ import { addDays, fmtDate, fmtDateLong, stamp, toHHMM, toMin } from "../lib/time
 import { Avatar, Button, DemoTag, Empty, SourceTag, StatePill, STATE_LABEL } from "../components/ui.jsx";
 
 const PX = 1.3; // pixels per minute
-// A strong stripe per state on the pastel booking cards (the state is also written on the card)
-const STATE_BAR = { booked: "bg-info-solid", completed: "bg-success-solid", cancelled: "bg-neutral-solid", no_show: "bg-warning-solid", rescheduled: "bg-progress-solid" };
 
 // W6 Branch calendar (day view): one column per stylist on shift at this branch.
 export default function DayView() {
@@ -54,22 +52,22 @@ export default function DayView() {
     <Shell
       title="Day view"
       subtitle={`${branch.name} · ${branch.address}`}
-      actions={<Button variant="accent" icon={Plus} className="max-md:!hidden" onClick={() => setBooking({ date })}>New booking</Button>}
+      actions={<Button variant="accent" icon={Plus} onClick={() => setBooking({ date })}>New booking</Button>}
     >
       {/* Toolbar */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex max-w-full items-center gap-0.5 rounded-xl border border-line bg-surface p-0.5">
-          <button aria-label="Previous day" onClick={() => setDate(addDays(date, -1))} className="focus-ring grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-panel hover:text-ink md:h-10 md:w-10"><ChevronLeft size={18} strokeWidth={1.75} /></button>
-          <span className="flex min-w-0 items-center gap-2 px-2 text-sm font-semibold"><CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-accent-ink" aria-hidden="true" /> <span className="truncate">{fmtDateLong(date)}</span></span>
-          <button aria-label="Next day" onClick={() => setDate(addDays(date, 1))} className="focus-ring grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-panel hover:text-ink md:h-10 md:w-10"><ChevronRight size={18} strokeWidth={1.75} /></button>
+        <div className="flex items-center gap-1 rounded-lg bg-white p-1 border border-line">
+          <button aria-label="Previous day" onClick={() => setDate(addDays(date, -1))} className="focus-ring grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronLeft size={16} /></button>
+          <span className="flex items-center gap-2 px-2 text-sm font-medium"><CalendarDays size={16} className="text-muted" /> {fmtDateLong(date)}</span>
+          <button aria-label="Next day" onClick={() => setDate(addDays(date, 1))} className="focus-ring grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
         </div>
-        {date !== now.date && <Button variant="secondary" onClick={() => setDate(now.date)}>Back to today</Button>}
+        {date !== now.date && <Button variant="soft" onClick={() => setDate(now.date)}>Back to today</Button>}
         <span className="inline-flex items-center gap-2 py-1 pl-1 pr-3 text-sm text-muted">
-          <span className="grid h-7 min-w-7 place-items-center rounded-full bg-accent-soft px-1.5 text-xs font-semibold text-accent-ink">{activeCount}</span>
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-accent-soft text-xs font-medium text-accent">{activeCount}</span>
           still booked
         </span>
-        <button onClick={() => setHide(!hide)} aria-pressed={!hide} className="focus-ring ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-muted transition-colors hover:bg-panel hover:text-ink md:min-h-10">
-          {hide ? <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" /> : <Eye size={16} strokeWidth={1.75} aria-hidden="true" />} {hide ? "Cancelled and moved hidden" : "Showing all states"}
+        <button onClick={() => setHide(!hide)} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel">
+          {hide ? <EyeOff size={16} /> : <Eye size={16} />} {hide ? "Cancelled and moved hidden" : "Showing all states"}
         </button>
       </div>
 
@@ -84,13 +82,13 @@ export default function DayView() {
           {/* Desktop / tablet grid */}
           <div className="card hidden overflow-hidden p-4 md:block">
             <div className="scroll-thin overflow-x-auto">
-              <div className="grid min-w-[560px] gap-3 pb-3 pt-1" style={{ gridTemplateColumns: `52px repeat(${cols.length}, minmax(220px, 1fr))` }}>
+              <div className="grid min-w-[560px] gap-3" style={{ gridTemplateColumns: `52px repeat(${cols.length}, minmax(220px, 1fr))` }}>
                 <div />
                 {cols.map(({ st, shift, absence }) => (
-                  <div key={st} className="sticky top-0 flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5">
+                  <div key={st} className="flex items-center gap-3 rounded-2xl bg-panel px-3 py-3">
                     <Avatar name={st} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold">{st}</div>
+                    <div className="flex-1">
+                      <div className="text-sm font-medium">{st}</div>
                       <div className="label">{absence ? `Absent (${absence.reason})` : `On shift ${t(shift.start)}–${t(shift.end)}`}</div>
                     </div>
                     <span className="pill-badge">{appts.filter((x) => x.stylist === st && ACTIVE.includes(x.state)).length}</span>
@@ -100,7 +98,7 @@ export default function DayView() {
                 {/* time axis */}
                 <div className="relative" style={{ height }}>
                   {marks.map((m) => (
-                    <div key={m} className="absolute right-0 -translate-y-1/2 whitespace-nowrap text-[11px] font-medium text-muted" style={{ top: (m - open0) * PX }}>{t(toHHMM(m))}</div>
+                    <div key={m} className="absolute -translate-y-1/2 text-xs text-muted" style={{ top: (m - open0) * PX }}>{t(toHHMM(m))}</div>
                   ))}
                 </div>
                 {cols.map(({ st, shift, absence }) => {
@@ -108,12 +106,12 @@ export default function DayView() {
                   return (
                     <div
                       key={st}
-                      className={`relative rounded-xl ${absence ? "" : "cursor-copy hover:bg-panel/50"}`}
+                      className={`relative rounded-2xl ${absence ? "" : "cursor-copy"}`}
                       style={{ height }}
                       onClick={(e) => !absence && e.target === e.currentTarget && clickCell(st, shift, e)}
                       title={absence ? "" : "Click a free time to book"}
                     >
-                      {marks.map((m) => <div key={m} className="pointer-events-none absolute inset-x-0 h-px bg-line/80" style={{ top: (m - open0) * PX }} />)}
+                      {marks.map((m) => <div key={m} className="pointer-events-none absolute inset-x-0 h-px bg-line" style={{ top: (m - open0) * PX }} />)}
                       {/* off-shift shading */}
                       {sS > open0 && <Shade top={0} h={(sS - open0) * PX} label="Off shift" />}
                       {sE < close0 && <Shade top={(sE - open0) * PX} h={(close0 - sE) * PX} label={`Off shift (branch open until ${t(hours.close)})`} />}
@@ -124,13 +122,13 @@ export default function DayView() {
                           key={b.id}
                           onClick={() => api.notify(`${st} is on a break then`, "error")}
                           title={`Break · ${st}`}
-                          className="absolute inset-x-1.5 grid place-items-center overflow-hidden rounded-lg border border-dashed border-line-strong bg-neutral-soft text-xs font-medium text-neutral"
+                          className="absolute inset-x-1.5 grid place-items-center overflow-hidden rounded-2xl bg-neutral-soft text-xs font-medium text-neutral"
                           style={{ top: (toMin(b.start) - open0) * PX + 2, height: Math.max(b.minutes * PX - 4, 18) }}
                         >
                           Break · {st}
                         </div>
                       ))}
-                      {appts.filter((x) => x.stylist === st).sort((p, q) => toMin(p.start) - toMin(q.start)).map((x) => {
+                      {appts.filter((x) => x.stylist === st).map((x) => {
                         const c = db.customers.find((k) => k.id === x.customer);
                         const svc = db.services.find((k) => k.id === x.service);
                         const top = (toMin(x.start) - open0) * PX;
@@ -139,17 +137,16 @@ export default function DayView() {
                           <button
                             key={x.id}
                             onClick={() => setOpen(x.id)}
-                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-lg py-2 pl-3.5 pr-2.5 text-left shadow-[0_1px_2px_rgb(29_34_51/.06)] ring-1 ring-inset ring-white/70 transition-shadow hover:shadow-md pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-75"}`}
+                            className={`focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 p-3 text-left transition-shadow hover:shadow-[0_2px_8px_-2px_rgb(22_22_46/.18)] pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
                             style={{ top: top + 2, height: h, display: "block" }}
                           >
-                            <span className={`absolute inset-y-1.5 left-1.5 w-[3px] rounded-full ${STATE_BAR[x.state] ?? "bg-info-solid"}`} aria-hidden="true" />
                             <div className="flex items-center gap-2">
-                              <span className="truncate text-[13px] font-semibold text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span><DemoTag show={c.demo} />
-                              <span className="ml-auto shrink-0 text-[11px] font-medium text-ink/70">{t(x.start)}–{t(endOf(db, x))}</span>
+                              <span className="truncate text-sm font-medium text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span><DemoTag show={c.demo} />
+                              <span className="ml-auto text-xs text-ink/60">{t(x.start)}–{t(endOf(db, x))}</span>
                             </div>
                             {h >= 46 && (
-                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink/75">
-                                <span className="truncate">{svc.name}</span> · <b className="font-semibold">{({ booked: "Booked", completed: "Completed", cancelled: "Cancelled", no_show: "No-show", rescheduled: "Moved" })[x.state]}</b>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink/70">
+                                {svc.name} · <b className="font-medium">{({ booked: "Booked", completed: "Completed", cancelled: "Cancelled", no_show: "No-show", rescheduled: "Moved" })[x.state]}</b>
                                 <SourceTag source={x.source} />
                               </div>
                             )}
@@ -167,11 +164,11 @@ export default function DayView() {
                 })}
               </div>
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3 text-xs text-muted">
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
               Legend:{" "}
               {["booked", "completed", "cancelled", "no_show", "rescheduled"].map((s) => (
-                <span key={s} className={`pill pill-${s}`}>
-                  <span className={`h-2 w-2 rounded-full ${STATE_BAR[s]}`} aria-hidden="true" />
+                <span key={s} className="inline-flex items-center gap-2">
+                  <span className={`pill-${s} h-3 w-3 rounded-full`} />
                   {STATE_LABEL[s]}
                 </span>
               ))}
@@ -180,11 +177,10 @@ export default function DayView() {
           </div>
 
           {/* Phone agenda (375 px) */}
-          <div className="pb-20 md:hidden">
-            <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4" role="tablist" aria-label="Stylist">
+          <div className="md:hidden">
+            <div className="mb-3 flex gap-2 overflow-x-auto">
               {cols.map(({ st }) => (
-                <button key={st} role="tab" aria-selected={mSel === st} onClick={() => setMobileStylist(st)}
-                  className={`focus-ring flex min-h-11 shrink-0 items-center gap-2 rounded-full border py-1 pl-1.5 pr-3.5 text-sm font-medium transition-colors ${mSel === st ? "border-accent/40 bg-accent-soft text-accent-ink" : "border-line bg-surface text-ink"}`}>
+                <button key={st} onClick={() => setMobileStylist(st)} className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ${mSel === st ? "bg-accent text-white" : "bg-white"}`}>
                   <Avatar name={st} size="xs" /> {st}
                 </button>
               ))}
@@ -195,7 +191,7 @@ export default function DayView() {
                 <div key={st} className="card space-y-2 p-3">
                   <div className="label px-1">{absence ? `Absent (${absence.reason})` : `On shift ${t(shift.start)}–${t(shift.end)}`}</div>
                   {breaksOn(db, st, date).map((b) => (
-                    <div key={b.id} className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong bg-neutral-soft p-3 text-neutral">
+                    <div key={b.id} className="flex items-center gap-3 rounded-2xl bg-neutral-soft p-3 text-neutral">
                       <div className="w-16 text-xs font-medium">{t(b.start)}<div className="font-normal">{t(breakEnd(b))}</div></div>
                       <div className="text-sm font-medium">Break · {st}</div>
                     </div>
@@ -204,23 +200,19 @@ export default function DayView() {
                     const c = db.customers.find((k) => k.id === x.customer);
                     const svc = db.services.find((k) => k.id === x.service);
                     return (
-                      <button key={x.id} onClick={() => setOpen(x.id)} className={`focus-ring relative flex min-h-14 w-full items-center gap-3 rounded-xl py-3 pl-4 pr-3 text-left pill-${x.state} ${ACTIVE.includes(x.state) ? "" : "opacity-80"}`}>
-                        <span className={`absolute inset-y-2 left-1.5 w-[3px] rounded-full ${STATE_BAR[x.state] ?? "bg-info-solid"}`} aria-hidden="true" />
-                        <div className="w-14 shrink-0 text-xs font-semibold text-ink">{t(x.start)}<div className="font-normal text-ink/70">{t(endOf(db, x))}</div></div>
+                      <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel p-3 text-left">
+                        <div className="w-16 text-xs font-medium">{t(x.start)}<div className="font-normal text-muted">{t(endOf(db, x))}</div></div>
                         <div className="min-w-0 flex-1">
-                          <div className="break-words text-sm font-semibold leading-5 text-ink">{c.name}</div>
-                          <div className="text-xs text-ink/75">{svc.name}</div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-full bg-surface/80 px-2 py-0.5 text-xs font-semibold">{STATE_LABEL[x.state]}</span>
-                            <SourceTag source={x.source} /><DemoTag show={c.demo} />
-                          </div>
+                          <div className="flex min-w-0 items-center gap-2"><span className="truncate text-sm font-medium">{c.name}</span><DemoTag show={c.demo} /></div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">{svc.name} <SourceTag source={x.source} /></div>
                         </div>
+                        <StatePill state={x.state} />
                       </button>
                     );
                   })}
                   {!list.length && <div className="px-1 py-4 text-center text-sm text-muted">No bookings.</div>}
                   {!absence && stamp(date, shift.end) > nowStamp && (
-                    <Button variant="secondary" icon={Plus} className="w-full" onClick={() => setBooking({ stylist: st, date })}>Book {st}</Button>
+                    <Button variant="soft" icon={Plus} className="w-full" onClick={() => setBooking({ stylist: st, date })}>Book {st}</Button>
                   )}
                 </div>
               );
@@ -229,13 +221,6 @@ export default function DayView() {
         </>
       )}
 
-      {/* Phones: New booking stays in reach above the bottom bar */}
-      {!booking && !open && (
-        <button onClick={() => setBooking({ date })} aria-label="New booking"
-          className="focus-ring fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-20 inline-flex h-14 items-center gap-2 rounded-2xl bg-accent px-5 text-sm font-semibold text-white shadow-[0_8px_24px_-6px_rgb(79_92_229/.55)] transition-colors hover:bg-accent-hover active:bg-accent-pressed md:hidden">
-          <Plus size={20} strokeWidth={2} aria-hidden="true" /> New booking
-        </button>
-      )}
       {booking && <BookingModal initial={{ ...booking, branch: branchId }} onClose={() => setBooking(null)} />}
       {open && <AppointmentPanel key={open} apptId={open} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </Shell>
@@ -245,7 +230,7 @@ export default function DayView() {
 function Shade({ top, h, label }) {
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 grid place-items-center rounded-xl bg-[repeating-linear-gradient(135deg,#eef0f5_0,#eef0f5_6px,#f7f8fc_6px,#f7f8fc_12px)] text-xs text-muted"
+      className="pointer-events-none absolute inset-x-0 grid place-items-center rounded-2xl bg-[repeating-linear-gradient(135deg,#eceef6_0,#eceef6_6px,#f3f4fc_6px,#f3f4fc_12px)] text-xs text-muted"
       style={{ top, height: h }}
     >
       {h > 24 && label}

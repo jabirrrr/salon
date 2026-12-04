@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import Select from "../components/Select.jsx";
 import { Link } from "react-router-dom";
 import {
-  ArrowRight, BarChart3, Camera, Star, Trophy, ImageIcon, BellRing, CalendarCheck2, Coffee, Eye, IndianRupee, LayoutGrid, PieChart, RefreshCw, Scissors,
-  Sparkles, Store, UserMinus,
+  ArrowRight, BarChart3, Camera, Star, Trophy, ImageIcon, BellRing, CalendarCheck2, Coffee, Eye, IndianRupee, LayoutGrid, RefreshCw, Scissors, UserMinus,
 } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import AppointmentPanel from "../components/AppointmentPanel.jsx";
@@ -16,11 +15,11 @@ import PhotoThumb from "../components/PhotoThumb.jsx";
 import { trendingStyles } from "../lib/photos.js";
 import PhotoViewer from "../components/PhotoViewer.jsx";
 import { fmtDate, fmtDateLong, rupees } from "../lib/time.js";
-import { Avatar, Empty, StatePill, Tabs, tabCls } from "../components/ui.jsx";
+import { Avatar, Empty, StatePill } from "../components/ui.jsx";
 
-// Dashboard for owner and branch managers. Restyle 2026-12-04: branch chips + report button, four compact summary
-// cards, then today first (Needs action, breaks, the tabbed bookings table), then branches and stylists today, and the
-// supporting metrics (branch ranking, 7-day charts, trending styles) last. Data: GET /api/bootstrap (only the user's branches) and the demo clock. No phone numbers.
+// Dashboard for owner and branch managers. Layout after the developer's reference picture (2026-11-24):
+// header chips + report button, four stat tiles with "See details", a tabbed bookings table, then a row of
+// branch cards. Data: GET /api/bootstrap (only the user's branches) and the demo clock. No phone numbers.
 // "Booked value" is never money received (governance rule K5).
 const TABS = [
   { value: "upcoming", label: "Upcoming bookings" },
@@ -70,63 +69,71 @@ export default function Dashboard() {
   };
 
   return (
-    <Shell title="Dashboard" subtitle={`${fmtDateLong(now.date)} · ${who}`} showBranch={false}
-      actions={
-        <Link to="/summary" className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-[13px] font-medium text-white shadow-[0_1px_2px_rgb(29_34_51/.12)] transition-colors hover:bg-accent-hover active:bg-accent-pressed md:min-h-10">
-          <BarChart3 size={15} strokeWidth={1.75} aria-hidden="true" /> Weekly report
-        </Link>
-      }>
-      {/* Branch chips (several branches only) + last updated + report button */}
-      <div className="mb-5 flex flex-wrap items-center gap-2">
+    <Shell title="Dashboard" subtitle={`${fmtDateLong(now.date)} · ${who}`} showBranch={false}>
+      {/* Chips + report button */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         {many && myBranches.length > 6 ? (
           // up to 30 branches: a searchable picker instead of a row of chips
           <Select variant="pill" value={view === "all" ? "all" : ids[0]} onChange={setView} aria-label="Show branch" icon={LayoutGrid}
             options={[{ value: "all", label: "All branches" }, ...myBranches.map((b) => ({ value: b.id, label: b.name }))]} />
         ) : many ? (
-          <Tabs wrap label="Show branch" value={view === "all" ? "all" : ids[0]} onChange={setView}
-            tabs={[{ id: "all", name: "All branches" }, ...myBranches].map((b) => ({
-              value: b.id,
-              label: <>{b.id === "all" ? <LayoutGrid size={14} strokeWidth={1.75} aria-hidden="true" /> : <span className="h-2 w-2 rounded-full" style={{ background: color(b.id) }} aria-hidden="true" />}{b.name}</>,
-            }))} />
-        ) : null}
-        <button onClick={refresh} className="focus-ring inline-flex min-h-11 md:min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-xs text-muted transition-colors hover:bg-panel hover:text-ink" title="Load the latest data from the server" aria-label={`Last updated ${fmtDate(now.date)}, ${t(now.time)}. Load the latest data`}>
-          <CalendarCheck2 size={14} strokeWidth={1.75} aria-hidden="true" /> <span className="sm:hidden">Updated {t(now.time)}</span><span className="hidden sm:inline">Last updated: {fmtDate(now.date)}, {t(now.time)}</span>
-          <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
+          <div role="tablist" aria-label="Show branch" className="no-scrollbar flex w-full gap-1 overflow-x-auto rounded-3xl bg-white/70 p-1 sm:w-auto sm:flex-wrap sm:overflow-visible">
+            {[{ id: "all", name: "All branches" }, ...myBranches].map((b) => {
+              const on = (view === "all" ? "all" : ids[0]) === b.id;
+              return (
+                <button key={b.id} role="tab" aria-selected={on} onClick={() => setView(b.id)}
+                  className={`focus-ring inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors sm:px-4 ${on ? "bg-ink text-white shadow-sm" : "text-muted hover:bg-white hover:text-ink"}`}>
+                  {b.id === "all" ? <LayoutGrid size={14} aria-hidden="true" /> : <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: color(b.id) }} aria-hidden="true" />}
+                  {b.name}
+                </button>
+              );
+            })}
+          </div>
+        ) : <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-2 text-xs shadow-sm"><LayoutGrid size={14} /> Overview</span>}
+        <button onClick={refresh} className="focus-ring inline-flex min-h-9 items-center gap-2 rounded-full bg-white px-3 py-2 text-xs border border-line hover:bg-panel" title="Load the latest data from the server" aria-label={`Last updated ${fmtDate(now.date)}, ${t(now.time)}. Load the latest data`}>
+          <CalendarCheck2 size={14} aria-hidden="true" /> <span className="sm:hidden">Updated {t(now.time)}</span><span className="hidden sm:inline">Last updated: {fmtDate(now.date)}, {t(now.time)}</span>
+          <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
         </button>
+        <Link to="/summary" className="focus-ring ml-auto inline-flex min-h-9 items-center gap-2 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover">
+          <BarChart3 size={14} /> Weekly report
+        </Link>
       </div>
 
-      {/* Visual overview first (developer 2026-12-04: "the visual graphics on top"): summary cards, the charts and
-          the branch ranking, then today's Needs action, bookings and breaks, then branches and stylists today. */}
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
-        <Tile icon={CalendarCheck2} tone="bg-accent-soft text-accent-ink" value={counts.bookingsToday} label={LABELS.bookingsToday}
+      {/* Stat tiles */}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Tile icon={CalendarCheck2} value={counts.bookingsToday} label={LABELS.bookingsToday}
           sub={`${counts.completed} completed · ${counts.stillToCome} still to come`} to="/day" />
-        <Tile icon={BellRing} tone={counts.needsAction > 0 ? "bg-danger-soft text-danger" : "bg-success-soft text-success"} alert={counts.needsAction > 0} value={counts.needsAction} label={LABELS.needsAction}
-          sub={counts.needsAction ? "Bookings that can't happen as planned" : "Nothing to fix"} to="/needs-action" />
-        <Tile icon={Scissors} tone="bg-success-soft text-success" value={staff.working.length} label="Stylists working now"
+        <Tile icon={Scissors} value={staff.working.length} label="Stylists working now"
           sub={`${staff.onBreak.length} on break · ${staff.absent.length} absent today`} to="/stylists" />
-        <Tile icon={IndianRupee} tone="bg-progress-soft text-progress" value={rupees(counts.bookedValue)} label={LABELS.bookedValue}
+        <Tile icon={BellRing} alert={counts.needsAction > 0} value={counts.needsAction} label={LABELS.needsAction}
+          sub={counts.needsAction ? "Bookings that can't happen as planned" : "Nothing to fix"} to="/needs-action" />
+        <Tile icon={IndianRupee} value={rupees(counts.bookedValue)} label={LABELS.bookedValue}
           sub="Today, booked + completed" to="/summary" />
       </div>
 
+      {/* Charts right under the tiles (developer 2026-12-04: "the visual graphics on top") */}
       {/* Graphs: bookings per day (by outcome or by branch) + how they ended */}
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className="card min-w-0 p-4 md:p-5" aria-labelledby="wk-h">
-          <SectionHead id="wk-h" icon={BarChart3} title={`Bookings, last 7 days${viewBranch && many ? ` · ${viewBranch.name}` : ""}`}
-            sub="Counted by appointment date, ending today. Moved bookings are counted once, at their new time."
-            right={many && ids.length > 1 && (
-              <div role="radiogroup" aria-label="Colour the bars by" className="inline-flex rounded-full border border-line bg-surface p-1">
+        <section className="card min-w-0 p-4 md:p-5">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-medium">Bookings, last 7 days{viewBranch && many ? ` · ${viewBranch.name}` : ""}</h2>
+            {many && ids.length > 1 && (
+              <div role="radiogroup" aria-label="Colour the bars by" className="inline-flex rounded-full bg-panel p-0.5 text-xs">
                 {[["outcome", "By outcome"], ["branch", "By branch"]].map(([k, l]) => (
-                  <button key={k} role="radio" aria-checked={chartBy === k} onClick={() => setChartBy(k)} className={tabCls(chartBy === k)}>{l}</button>
+                  <button key={k} role="radio" aria-checked={chartBy === k} onClick={() => setChartBy(k)}
+                    className={`focus-ring min-h-8 rounded-full px-3 font-medium ${chartBy === k ? "bg-ink text-white" : "text-muted hover:text-ink"}`}>{l}</button>
                 ))}
               </div>
-            )} />
+            )}
+          </div>
+          <p className="mb-3 text-xs text-muted">Counted by appointment date, ending today. Moved bookings are counted once, at their new time.</p>
           {byBranch
             ? <WeekChart key="branch" days={last7ByBranch(db, ids, now)} series={branchSeries} label="Bookings per day by branch, last 7 days" />
             : <WeekChart key="outcome" days={days} />}
         </section>
-        <section className="card min-w-0 p-4 md:p-5" aria-labelledby="end-h">
-          <SectionHead id="end-h" icon={PieChart} title="How bookings ended" sub={`Last 7 days${viewBranch && many ? ` · ${viewBranch.name}` : many ? " · all branches" : ""}`} />
+        <section className="card min-w-0 p-4 md:p-5">
+          <h2 className="text-base font-medium">How bookings ended</h2>
+          <p className="mb-3 text-xs text-muted">Last 7 days{viewBranch && many ? ` · ${viewBranch.name}` : many ? " · all branches" : ""}</p>
           <Donut totals={totals} />
         </section>
       </div>
@@ -134,31 +141,33 @@ export default function Dashboard() {
       {/* Which branch is doing well (owner / managers with more than one branch): always compares every branch */}
       {many && (
         <section className="card mt-5 p-4 md:p-5" aria-labelledby="perf-h">
-          <SectionHead id="perf-h" icon={Trophy} title="Which branch is doing well"
-            sub={`Last 7 days · ranked by share of bookings completed · fewer than ${MIN_TO_RANK} bookings is not ranked · click a branch to see only it`} />
-          <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))]">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="perf-h" className="flex items-center gap-2 text-base font-medium"><Trophy size={16} className="text-muted" aria-hidden="true" /> Which branch is doing well</h2>
+            <span className="text-xs text-muted">Last 7 days · ranked by share of bookings completed · fewer than {MIN_TO_RANK} bookings is not ranked · click a branch to see only it</span>
+          </div>
+          <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]">
             {perf.map((x) => {
               const v = VERDICT[x.verdict];
               const on = ids.length === 1 && ids[0] === x.branch;
               return (
                 <li key={x.branch}>
                   <button onClick={() => setView(on ? "all" : x.branch)} aria-pressed={on}
-                    className={`focus-ring flex h-full w-full flex-col gap-3 rounded-2xl p-4 text-left transition-colors ${on ? "bg-accent-soft ring-2 ring-accent" : `${v.card} hover:bg-panel-hover`}`}
+                    className={`focus-ring flex h-full w-full flex-col gap-3 rounded-2xl p-4 text-left transition-colors ${v.card} ${on ? "ring-2 ring-ink" : "hover:bg-panel-hover"}`}
                     title={on ? "Show all branches" : `Show only ${name(x.branch)}`}>
                     <div className="flex items-center gap-2">
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface text-xs font-semibold">{x.rank ?? "–"}</span>
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-xs font-medium">{x.rank ?? "–"}</span>
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color(x.branch) }} aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate font-medium">{name(x.branch)}</span>
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${v.pill}`}>{v.label}</span>
                     </div>
                     <div>
                       <div className="mb-1 flex justify-between text-xs"><span className="text-muted">Completed</span><span className="font-medium">{x.completed} of {x.total}{x.total ? ` · ${x.donePct}%` : ""}</span></div>
-                      <div className="h-2 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-success-solid" style={{ width: `${x.donePct}%` }} /></div>
+                      <div className="h-2 overflow-hidden rounded-full bg-white"><div className="h-full rounded-full bg-success-solid" style={{ width: `${x.donePct}%` }} /></div>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-xs">
-                      <div className="rounded-xl bg-surface/90 px-2 py-2"><div className="label">Bookings</div><div className="font-medium">{x.total}</div></div>
-                      <div className="rounded-xl bg-surface/90 px-2 py-2"><div className="label">Lost</div><div className="font-medium">{x.lost}{x.total ? <span className="font-normal text-muted"> · {x.lostPct}%</span> : ""}</div></div>
-                      <div className="rounded-xl bg-surface/90 px-2 py-2"><div className="label">Rating</div><div className="flex items-center gap-1 font-medium">{x.rating ? <><Star size={11} className="fill-warning-solid text-warning-solid" aria-hidden="true" />{x.rating.toFixed(1)}</> : <span className="font-normal text-muted">none</span>}</div></div>
+                      <div className="rounded-xl bg-white/80 px-2 py-2"><div className="label">Bookings</div><div className="font-medium">{x.total}</div></div>
+                      <div className="rounded-xl bg-white/80 px-2 py-2"><div className="label">Lost</div><div className="font-medium">{x.lost}{x.total ? <span className="font-normal text-muted"> · {x.lostPct}%</span> : ""}</div></div>
+                      <div className="rounded-xl bg-white/80 px-2 py-2"><div className="label">Rating</div><div className="flex items-center gap-1 font-medium">{x.rating ? <><Star size={11} className="fill-warning-solid text-warning-solid" aria-hidden="true" />{x.rating.toFixed(1)}</> : <span className="font-normal text-muted">none</span>}</div></div>
                     </div>
                   </button>
                 </li>
@@ -168,115 +177,12 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* Today first: what needs fixing, the bookings themselves, and breaks. Phones: in that order. Tablet / laptop:
-          Needs action and breaks side by side above the bookings. Wide screens: bookings left, the two cards right. */}
-      <div className="mt-5 grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_380px] 2xl:gap-5">
-        <section className="card min-w-0 p-4 md:p-5 lg:col-start-1 lg:row-start-1 2xl:col-start-2" aria-labelledby="na-h">
-          <SectionHead id="na-h" icon={BellRing} tone={na.length ? "bg-danger-soft text-danger" : "bg-success-soft text-success"} title="Needs action"
-            right={na.length > 0 && <Link to="/needs-action" className="focus-ring inline-flex min-h-11 md:min-h-10 items-center gap-1 rounded-md px-1 text-xs font-medium text-link hover:underline">See all <ArrowRight size={14} aria-hidden="true" /></Link>} />
-          {na.length ? (
-            <ul className="space-y-2">
-              {na.slice(0, 3).map((n) => (
-                <li key={n.appt.id}>
-                  <button onClick={() => setOpen(n.appt.id)} className="focus-ring flex min-h-11 md:min-h-10 w-full items-start gap-3 rounded-xl border border-[#f6d7bd] bg-warning-soft px-3 py-2.5 text-left text-xs text-warning transition-opacity hover:opacity-90">
-                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-warning-solid" aria-hidden="true" />
-                    <span className="min-w-0"><span className="font-semibold">{fmtDate(n.appt.date)} {t(n.appt.start)} · {name(n.appt.branch)}</span> — {n.reason}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="rounded-xl bg-panel px-3 py-3 text-sm text-muted">Nothing needs action</p>}
-        </section>
-
-        {/* Bookings table with tabs */}
-        <section className="card min-w-0 p-4 md:p-5 lg:col-span-2 lg:row-start-2 2xl:col-span-1 2xl:col-start-1 2xl:row-span-2 2xl:row-start-1" aria-label="Bookings">
-          <div className="flex flex-wrap items-center gap-2">
-            <Tabs wrap label="Bookings" tabs={TABS} value={tab} onChange={setTab} />
-            {viewBranch && many && <span className="ml-auto inline-flex items-center gap-2 rounded-full bg-panel px-3 py-1 text-xs text-muted"><span className="h-2 w-2 rounded-full" style={{ background: color(viewBranch.id) }} aria-hidden="true" />{viewBranch.name} only</span>}
-          </div>
-
-          {!rows.length ? (
-            <div className="mt-4"><Empty icon={CalendarCheck2} title={tab === "cancelled" ? "No cancellations in the last 7 days" : tab === "today" ? "No bookings today" : "No upcoming bookings"} /></div>
-          ) : (
-            <>
-              {/* Table (tablet and up) */}
-              <div className="scroll-thin mt-4 hidden overflow-x-auto rounded-xl border border-line md:block">
-                <table className="w-full min-w-[720px] text-left text-sm">
-                  <thead>
-                    <tr className="h-10 bg-panel text-xs text-muted">
-                      <th className="px-4 font-medium">Start time</th>
-                      <th className="px-4 font-medium">Service</th>
-                      <th className="px-4 font-medium">Ends</th>
-                      <th className="px-4 font-medium">Customer</th>
-                      <th className="px-4 font-medium">Stylist</th>
-                      <th className="px-4 font-medium">Branch</th>
-                      <th className="px-4 font-medium">Status</th>
-                      <th className="px-4 text-right font-medium">Manage</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((x) => (
-                      <tr key={x.id} className="h-[52px] border-t border-line transition-colors hover:bg-panel/70">
-                        <td className="whitespace-nowrap px-4 font-medium">{x.date === now.date ? "Today" : fmtDate(x.date)} · {t(x.start)}</td>
-                        <td className="whitespace-nowrap px-4">{svc(x.service)}</td>
-                        <td className="whitespace-nowrap px-4 text-muted">{t(endOf(db, x))}</td>
-                        <td className="whitespace-nowrap px-4">{firstName(x.customer)}</td>
-                        <td className="whitespace-nowrap px-4">{x.stylist}</td>
-                        <td className="whitespace-nowrap px-4">
-                          <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: color(x.branch) }} aria-hidden="true" />{name(x.branch)}</span>
-                        </td>
-                        <td className="whitespace-nowrap px-4"><StatePill state={x.state} /></td>
-                        <td className="px-4 text-right">
-                          <button onClick={() => setOpen(x.id)} aria-label={`Open booking at ${t(x.start)} for ${firstName(x.customer)}`}
-                            className="focus-ring inline-grid h-11 w-11 md:h-10 md:w-10 place-items-center rounded-lg text-accent-ink transition-colors hover:bg-accent-soft">
-                            <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {/* Stacked rows (phone) */}
-              <ul className="mt-4 space-y-2 md:hidden">
-                {rows.map((x) => (
-                  <li key={x.id}>
-                    <button onClick={() => setOpen(x.id)} className="focus-ring flex min-h-14 w-full items-start gap-3 rounded-xl border border-line bg-surface px-3 py-3 text-left text-sm transition-colors hover:bg-panel">
-                      <span className="w-[4.5rem] shrink-0 text-xs font-semibold leading-5">{x.date === now.date ? "Today" : fmtDate(x.date)}<br /><span className="font-medium text-muted">{t(x.start)}</span></span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-semibold">{firstName(x.customer)}</span><StatePill state={x.state} /></span>
-                        <span className="mt-0.5 block text-[13px]">{svc(x.service)}</span>
-                        <span className="block text-xs text-muted">{x.stylist} · {name(x.branch)}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-
-        <section className="card min-w-0 p-4 md:p-5 lg:col-start-2 lg:row-start-1 2xl:row-start-2" aria-labelledby="br-h">
-          <SectionHead id="br-h" icon={Coffee} title="Breaks today" />
-          {breaks.length ? (
-            <ul className="space-y-2">
-              {breaks.map((b) => (
-                <li key={b.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-panel px-3 py-2 text-xs">
-                  <Avatar name={b.stylist} size="xs" />
-                  <span className="font-medium">{b.stylist}</span>
-                  <span className="text-muted">{t(b.start)}–{t(b.end)}</span>
-                  {b.over && <span className="ml-auto rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">Over 90 min</span>}
-                </li>
-              ))}
-            </ul>
-          ) : <p className="rounded-xl bg-panel px-3 py-3 text-sm text-muted">No breaks reported today</p>}
-        </section>
-      </div>
-
       {/* Today: branch cards + every stylist on shift. Rows always fill the width (no blank column). */}
-      <section className="card mt-5 p-4 md:p-5" aria-labelledby="today-h">
-        <SectionHead id="today-h" icon={Store} title={viewBranch ? `${viewBranch.name} today` : "Branches today"}
-          right={<Link to="/day" className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-3.5 text-xs font-medium transition-colors hover:bg-panel md:min-h-10">Open day view <ArrowRight size={14} aria-hidden="true" /></Link>} />
+      <section className="card mt-5 p-4 md:p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-medium">{viewBranch ? `${viewBranch.name} today` : "Branches today"}</h2>
+          <Link to="/day" className="focus-ring inline-flex items-center gap-1 rounded-lg border border-line px-3 py-2 text-xs hover:bg-panel">Open day view <ArrowRight size={14} /></Link>
+        </div>
         <div className={ids.length === 1 ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : "space-y-4"}>
           <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))]">
             {myBranches.filter((b) => ids.includes(b.id)).map((b) => {
@@ -290,27 +196,27 @@ export default function Dashboard() {
                 </div>
                 {c.closure && <div className="mt-2 inline-block rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">Closed today · {c.closure.label}</div>}
                 <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                  <div className="flex items-baseline justify-between gap-2 rounded-xl bg-surface px-3 py-1.5 sm:block sm:py-2"><div className="label">Completed</div><div className="font-semibold">{c.completed}</div></div>
-                  <div className="flex items-baseline justify-between gap-2 rounded-xl bg-surface px-3 py-1.5 sm:block sm:py-2"><div className="label">Still booked</div><div className="font-semibold">{c.stillBooked}</div></div>
+                  <div className="flex items-baseline justify-between gap-2 rounded-xl bg-white px-3 py-1.5 sm:block sm:py-2"><div className="label">Completed</div><div className="font-medium">{c.completed}</div></div>
+                  <div className="flex items-baseline justify-between gap-2 rounded-xl bg-white px-3 py-1.5 sm:block sm:py-2"><div className="label">Still booked</div><div className="font-medium">{c.stillBooked}</div></div>
                 </div>
-                <div className="mt-2 rounded-xl bg-surface px-3 py-2 text-xs">
+                <div className="mt-2 rounded-xl bg-white px-3 py-2 text-xs">
                   <div className="label">Next booking</div>
                   {c.next ? (
-                    <button className="focus-ring -mx-1 block min-h-11 w-full rounded-md px-1 py-1 text-left font-medium hover:underline md:min-h-10" onClick={() => setOpen(c.next.id)}>
+                    <button className="focus-ring -mx-1 -my-1 block min-h-8 rounded-md px-1 py-1 text-left hover:underline" onClick={() => setOpen(c.next.id)}>
                       {c.next.date !== now.date && `${fmtDate(c.next.date)} · `}{t(c.next.start)} · {c.next.stylist} · {svc(c.next.service)}
                     </button>
                   ) : <span className="text-muted">Nothing upcoming</span>}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 text-xs">
                   {c.stylists.length ? c.stylists.map((s) => (
-                    <span key={s.st} className={`rounded-full px-2 py-0.5 ${s.status === "working" ? "bg-success-soft text-success" : s.status === "break" ? "bg-neutral-soft text-neutral" : s.status === "absent" ? "bg-danger-soft text-danger" : "bg-surface text-muted"}`}>
+                    <span key={s.st} className={`rounded-full px-2 py-0.5 ${s.status === "working" ? "bg-success-soft text-success" : s.status === "break" ? "bg-neutral-soft text-neutral" : s.status === "absent" ? "bg-danger-soft text-danger" : "bg-white text-muted"}`}>
                       {s.st}{s.status === "break" ? ` · break until ${t(s.breakUntil)}` : s.status === "absent" ? " · absent" : s.status === "off" ? " · off now" : ""}
                     </span>
                   )) : <span className="text-muted">Nobody on shift today</span>}
                 </div>
                 {c.absences.length > 0 && (
                   <div className="mt-2 flex items-start gap-2 text-xs text-muted">
-                    <UserMinus size={14} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <UserMinus size={14} className="mt-0.5 shrink-0" />
                     <span>{c.absences.map((a) => `${a.stylist} absent${a.reason ? ` (${a.reason})` : ""}`).join(", ")}</span>
                   </div>
                 )}
@@ -319,7 +225,7 @@ export default function Dashboard() {
             })}
           </div>
           <div className="min-w-0">
-            <h3 className="mb-2 text-sm font-semibold">Stylists today</h3>
+            <h3 className="mb-2 text-sm font-medium">Stylists today</h3>
             {stylists.length ? (
               <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]">
                 {stylists.map((s) => (
@@ -339,11 +245,11 @@ export default function Dashboard() {
                       <div className="col-span-2 min-w-0 rounded-xl bg-panel px-2 py-2">
                         <dt className="label">Next</dt>
                         <dd className="truncate font-medium">
-                          {s.next ? <button className="focus-ring -mx-1 min-h-11 max-w-full truncate rounded-md px-1 py-1 text-left hover:underline md:min-h-10" onClick={() => setOpen(s.next.id)}>{s.next.date !== now.date && `${fmtDate(s.next.date)} · `}{t(s.next.start)} · {svc(s.next.service)}</button> : <span className="text-muted">Nothing upcoming</span>}
+                          {s.next ? <button className="focus-ring -mx-1 -my-1 min-h-8 rounded-md px-1 py-1 text-left hover:underline" onClick={() => setOpen(s.next.id)}>{s.next.date !== now.date && `${fmtDate(s.next.date)} · `}{t(s.next.start)} · {svc(s.next.service)}</button> : <span className="text-muted">Nothing upcoming</span>}
                         </dd>
                       </div>
                     </dl>
-                    {isOwner && s.photos > 0 && <div className="mt-2 flex items-center gap-2 text-xs text-muted"><Camera size={14} strokeWidth={1.75} aria-hidden="true" /> {s.photos} style photo{s.photos === 1 ? "" : "s"}</div>}
+                    {isOwner && s.photos > 0 && <div className="mt-2 flex items-center gap-2 text-xs text-muted"><Camera size={14} /> {s.photos} style photo{s.photos === 1 ? "" : "s"}</div>}
                   </li>
                 ))}
               </ul>
@@ -352,10 +258,124 @@ export default function Dashboard() {
         </div>
       </section>
 
+      {/* Bookings table with tabs */}
+      <section className="card mt-5 p-4 md:p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="tablist" aria-label="Bookings" className="flex flex-wrap gap-2">
+            {TABS.map((x) => (
+              <button key={x.value} role="tab" aria-selected={tab === x.value} onClick={() => setTab(x.value)}
+                className={`focus-ring rounded-full px-4 py-2 text-xs font-medium transition ${tab === x.value ? "bg-accent text-white" : "border border-line bg-white hover:bg-panel"}`}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+          {viewBranch && many && <span className="ml-auto inline-flex items-center gap-2 rounded-full bg-panel px-3 py-1 text-xs text-muted"><span className="h-2 w-2 rounded-full" style={{ background: color(viewBranch.id) }} aria-hidden="true" />{viewBranch.name} only</span>}
+        </div>
+
+        {!rows.length ? (
+          <div className="mt-4"><Empty title={tab === "cancelled" ? "No cancellations in the last 7 days" : tab === "today" ? "No bookings today" : "No upcoming bookings"} /></div>
+        ) : (
+          <>
+            {/* Table (tablet and up) */}
+            <div className="scroll-thin mt-4 hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead>
+                  <tr className="h-11 border-b border-line text-sm text-muted">
+                    <th className="px-4 font-medium">Start time</th>
+                    <th className="px-4 font-medium">Service</th>
+                    <th className="px-4 font-medium">Ends</th>
+                    <th className="px-4 font-medium">Customer</th>
+                    <th className="px-4 font-medium">Stylist</th>
+                    <th className="px-4 font-medium">Branch</th>
+                    <th className="px-4 font-medium">Status</th>
+                    <th className="px-4 text-right font-medium">Manage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((x, i) => (
+                    <tr key={x.id} className="h-[52px] border-b border-line transition-colors last:border-0 hover:bg-panel">
+                      <td className="whitespace-nowrap px-4">{x.date === now.date ? "Today" : fmtDate(x.date)} · {t(x.start)}</td>
+                      <td className="whitespace-nowrap px-4">{svc(x.service)}</td>
+                      <td className="whitespace-nowrap px-4">{t(endOf(db, x))}</td>
+                      <td className="whitespace-nowrap px-4">{firstName(x.customer)}</td>
+                      <td className="whitespace-nowrap px-4">{x.stylist}</td>
+                      <td className="whitespace-nowrap px-4">{name(x.branch)}</td>
+                      <td className="whitespace-nowrap px-4"><StatePill state={x.state} /></td>
+                      <td className="px-4 text-right">
+                        <button onClick={() => setOpen(x.id)} aria-label={`Open booking at ${t(x.start)} for ${firstName(x.customer)}`}
+                          className="focus-ring inline-grid h-8 w-8 place-items-center rounded-lg bg-accent-soft text-accent hover:opacity-90">
+                          <Eye size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* Stacked rows (phone) */}
+            <ul className="mt-4 space-y-2 md:hidden">
+              {rows.map((x) => (
+                <li key={x.id}>
+                  <button onClick={() => setOpen(x.id)} className="focus-ring flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-3 text-left text-sm">
+                    <span className="w-16 shrink-0 text-xs font-medium">{x.date === now.date ? "Today" : fmtDate(x.date)}<br />{t(x.start)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{firstName(x.customer)} · {svc(x.service)}</span>
+                      <span className="block truncate text-xs text-muted">{x.stylist} · {name(x.branch)}</span>
+                    </span>
+                    <StatePill state={x.state} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      {/* Needs action · breaks */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <section className="card min-w-0 p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-base font-medium">Needs action</h2>
+            {na.length > 0 && <Link to="/needs-action" className="inline-flex items-center gap-1 text-xs text-link hover:underline">See all <ArrowRight size={14} /></Link>}
+          </div>
+          {na.length ? (
+            <ul className="space-y-2">
+              {na.slice(0, 3).map((n) => (
+                <li key={n.appt.id}>
+                  <button onClick={() => setOpen(n.appt.id)} className="focus-ring w-full rounded-2xl bg-warning-soft px-3 py-2 text-left text-xs text-warning hover:opacity-90">
+                    <span className="font-medium">{fmtDate(n.appt.date)} {t(n.appt.start)} · {name(n.appt.branch)}</span> — {n.reason}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted">Nothing needs action</p>}
+        </section>
+
+        <section className="card min-w-0 p-4">
+          <h2 className="mb-2 flex items-center gap-2 text-base font-medium"><Coffee size={16} /> Breaks today</h2>
+          {breaks.length ? (
+            <ul className="space-y-2">
+              {breaks.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-panel px-3 py-2 text-xs">
+                  <Avatar name={b.stylist} size="xs" />
+                  <span className="font-medium">{b.stylist}</span>
+                  <span>{t(b.start)}–{t(b.end)}</span>
+                  {b.over && <span className="ml-auto rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">Over 90 min</span>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted">No breaks reported today</p>}
+        </section>
+
+      </div>
+
       {/* Trending styles (owner only; demo with sample images only): the styles stylists pick most in their notes, at the bottom. */}
       {isOwner && (
-        <section className="card mt-5 p-4 md:p-5" aria-labelledby="trend-h">
-          <SectionHead id="trend-h" icon={Sparkles} title="Trending styles" sub="Most-picked styles in customers' style notes" />
+        <section className="card mt-5 p-4 md:p-5">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-medium">Trending styles</h2>
+            <span className="text-xs text-muted">Most-picked styles in customers' style notes</span>
+          </div>
           {trending.length ? (
             <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
               {trending.map((x, i) => (
@@ -363,7 +383,7 @@ export default function Dashboard() {
                   {x.photo ? (
                     <PhotoThumb id={x.photo.id} alt={`${x.label}, photo by ${x.photo.stylist}`} className="aspect-square w-full" onClick={() => setPhoto(x.photo)} />
                   ) : (
-                    <div className="grid aspect-square place-items-center rounded-xl bg-surface text-subtle"><ImageIcon size={26} strokeWidth={1.5} aria-hidden="true" /></div>
+                    <div className="grid aspect-square place-items-center rounded-xl bg-white text-subtle"><ImageIcon size={26} aria-hidden="true" /></div>
                   )}
                   <div className="mt-2 px-1 text-xs">
                     <div className="truncate font-medium">{i + 1}. {x.label}</div>
@@ -395,35 +415,16 @@ const STATUS_TONE = {
   off: "bg-panel text-muted",
 };
 
-// Section header: a small icon chip, the title (16px semibold), an optional line under it, and actions on the right.
-function SectionHead({ id, icon: Icon, tone = "", title, sub, right }) {
+function Tile({ icon: Icon, alert = false, value, label, sub, to }) {
   return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-      <div className="flex min-w-0 items-start gap-3">
-        <span className={`icon-chip icon-chip-sm ${tone}`}><Icon size={16} strokeWidth={1.75} aria-hidden="true" /></span>
-        <div className="min-w-0">
-          <h2 id={id} className="t-card">{title}</h2>
-          {sub && <p className="text-xs text-muted">{sub}</p>}
-        </div>
+    <Link to={to} className="card focus-ring group flex min-w-0 flex-col gap-1.5 p-3.5 transition-colors hover:border-line-strong sm:gap-2 sm:p-5">
+      <div className="flex items-start gap-2 text-sm leading-5 text-muted sm:items-center">
+        <Icon size={16} className="mt-0.5 shrink-0 sm:mt-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1 sm:truncate">{label}</span>
+        <ArrowRight size={16} className="hidden shrink-0 text-subtle transition-colors group-hover:text-ink sm:block" aria-hidden="true" />
       </div>
-      {right}
-    </div>
-  );
-}
-
-// Compact summary card: a soft icon chip, the label, the number, and one line of context. The whole card is a link.
-function Tile({ icon: Icon, tone, alert = false, value, label, sub, to }) {
-  return (
-    <Link to={to} className="card focus-ring group flex min-w-0 flex-col gap-3 p-3.5 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-md sm:flex-row sm:items-start sm:p-5">
-      <span className={`icon-chip ${tone}`}><Icon size={20} strokeWidth={1.75} aria-hidden="true" /></span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start gap-2 text-[13px] leading-5 text-muted">
-          <span className="min-w-0 flex-1">{label}</span>
-          <ArrowRight size={16} className="hidden shrink-0 text-subtle transition-colors group-hover:text-accent-ink sm:block" aria-hidden="true" />
-        </div>
-        <div className={`t-kpi ${alert ? "text-danger" : ""}`}>{value}</div>
-        {sub && <div className="text-xs text-muted">{sub}</div>}
-      </div>
+      <div className={`t-kpi ${alert ? "text-danger" : ""}`}>{value}</div>
+      {sub && <div className="text-xs text-muted">{sub}</div>}
     </Link>
   );
 }
@@ -460,8 +461,8 @@ function Donut({ totals }) {
       <div className="relative shrink-0">
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE} role="img" className="block"
           aria-label={`${sum} bookings: ${parts.map((x) => `${x.value} ${x.label}`).join(", ")}`}>
-          <circle cx={CX} cy={CX} r={R} fill="none" stroke="#f4f5fa" strokeWidth={W} />
-          <circle cx={CX} cy={CX} r={R - W / 2 - 6} fill="none" stroke="#e4e8f0" strokeWidth="1" />
+          <circle cx={CX} cy={CX} r={R} fill="none" stroke="#f3f4fc" strokeWidth={W} />
+          <circle cx={CX} cy={CX} r={R - W / 2 - 6} fill="none" stroke="#eceef6" strokeWidth="1" />
           {sum > 0 && shown.map((x, i) => {
             const len = (x.value / sum) * C;
             // round caps add W/2 at each end, so the dash is shorter by W plus the gap; tiny shares become a dot

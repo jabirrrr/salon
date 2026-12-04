@@ -29,8 +29,8 @@ export default function PhoneInput({ value, onChange, autoFocus }) {
 
   return (
     <div>
-      <div className={`flex h-11 items-center rounded-lg border bg-surface transition focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 md:h-10 ${notTest ? "border-[#fecaca]" : "border-line hover:border-line-strong"}`}>
-        <span className="select-none border-r border-line px-3.5 text-sm font-medium text-muted">+91</span>
+      <div className={`flex items-center rounded-2xl border bg-panel transition focus-within:border-accent focus-within:bg-white ${notTest ? "border-[#fecaca]" : "border-line"}`}>
+        <span className="select-none border-r border-line px-4 py-3 text-sm font-medium text-muted">+91</span>
         <input
           autoFocus={autoFocus}
           inputMode="numeric"
@@ -39,7 +39,7 @@ export default function PhoneInput({ value, onChange, autoFocus }) {
           onChange={(e) => onChange(tenDigits(e.target.value))}
           placeholder="90000 00009"
           aria-label="Phone number, 10 digits"
-          className="min-w-0 flex-1 bg-transparent px-3 text-base tracking-wide outline-none md:text-sm"
+          className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm tracking-wide outline-none"
         />
         <span className={`px-3 text-xs tabular-nums ${value.length === 10 ? "text-success" : "text-muted"}`}>{value.length}/10</span>
       </div>

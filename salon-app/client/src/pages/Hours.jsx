@@ -99,11 +99,11 @@ function BranchAreas({ branch }) {
       </p>
       <div className="flex flex-wrap gap-2">
         {list.map((a) => (
-          <span key={a} className="inline-flex min-h-10 items-center gap-1 rounded-full bg-accent-soft pl-3 pr-0.5 text-sm text-accent-ink">
+          <span key={a} className="inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft pl-3 pr-1 text-sm text-accent-ink">
             {a}
             {isOwner ? (
               <button type="button" onClick={() => { setList(list.filter((x) => x !== a)); setError(null); }} aria-label={`Remove ${a}`}
-                className="focus-ring grid h-11 w-11 place-items-center rounded-full hover:bg-white md:h-10 md:w-10"><X size={14} aria-hidden="true" /></button>
+                className="grid h-6 w-6 place-items-center rounded-full hover:bg-white"><X size={12} /></button>
             ) : <span className="w-2" />}
           </span>
         ))}
@@ -202,7 +202,7 @@ export default function Hours() {
             {[1, 2, 3, 4, 5, 6, 7].map((d) => {
               const h = br.hours[d];
               return (
-                <div key={d} className={`rounded-2xl px-1 py-3 ${h ? "bg-panel" : "bg-[repeating-linear-gradient(135deg,#eef0f5_0,#eef0f5_6px,#f7f8fc_6px,#f7f8fc_12px)]"}`}>
+                <div key={d} className={`rounded-2xl px-1 py-3 ${h ? "bg-panel" : "bg-[repeating-linear-gradient(135deg,#eceef6_0,#eceef6_6px,#f3f4fc_6px,#f3f4fc_12px)]"}`}>
                   <div className="text-xs font-medium">{dayName(d)}</div>
                   <div className="mt-1 text-xs leading-tight text-muted">{h ? <>{t(h.open)}<br />{t(h.close)}</> : "Closed"}</div>
                 </div>
@@ -229,7 +229,7 @@ export default function Hours() {
                   <div className="flex flex-1 flex-wrap gap-1">
                     {[1, 2, 3, 4, 5, 6, 7].map((d) => {
                       const s = sh.find((x) => x.day === d);
-                      return <span key={d} title={s ? `${t(s.start)}–${t(s.end)}` : "Not here"} className={`grid h-7 w-7 place-items-center rounded-full text-xs ${s ? "bg-accent-soft font-semibold text-accent-ink" : "bg-surface text-muted ring-1 ring-inset ring-line"}`}>{dayName(d)[0]}</span>;
+                      return <span key={d} title={s ? `${t(s.start)}–${t(s.end)}` : "Not here"} className={`grid h-7 w-7 place-items-center rounded-full text-xs ${s ? "bg-accent text-white" : "bg-white text-muted"}`}>{dayName(d)[0]}</span>;
                     })}
                   </div>
                   <span className="text-xs text-muted">{sh[0] ? `${t(sh[0].start)}–${t(sh[0].end)}` : ""}</span>
@@ -249,7 +249,7 @@ export default function Hours() {
             <div key={c.id} className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-panel px-4 py-3">
               <span className="pill pill-needs !pr-3">{c.label}</span>
               <span className="text-sm">{fmtDate(c.from)}{c.to !== c.from ? ` – ${fmtDate(c.to)}` : ""}</span>
-              <button onClick={async () => { const r = await api.removeClosure(c.id); api.notify(r.ok ? "Closure removed" : r.message, r.ok ? "ok" : "error"); }} className="focus-ring ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger md:h-10 md:w-10" aria-label="Remove closure"><Trash2 size={16} strokeWidth={1.75} /></button>
+              <button onClick={async () => { const r = await api.removeClosure(c.id); api.notify(r.ok ? "Closure removed" : r.message, r.ok ? "ok" : "error"); }} className="focus-ring ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger" aria-label="Remove closure"><Trash2 size={16} /></button>
             </div>
           ))}
           {!closures.length && <p className="text-sm text-muted">No closures.</p>}
@@ -267,7 +267,7 @@ export default function Hours() {
               <span className="text-sm font-medium">{a.stylist}</span>
               <span className="text-sm">{fmtDate(a.date)}</span>
               <span className="text-xs text-muted">{a.reason}</span>
-              <button onClick={async () => { const r = await api.removeAbsence(a.id); api.notify(r.ok ? "Absence removed" : r.message, r.ok ? "ok" : "error"); }} className="focus-ring ml-auto grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger md:h-10 md:w-10" aria-label="Remove absence"><Trash2 size={16} strokeWidth={1.75} /></button>
+              <button onClick={async () => { const r = await api.removeAbsence(a.id); api.notify(r.ok ? "Absence removed" : r.message, r.ok ? "ok" : "error"); }} className="ml-auto grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-panel hover:text-danger" aria-label="Remove absence"><Trash2 size={16} /></button>
             </div>
           ))}
           {!absences.length && <p className="text-sm text-muted">No absences.</p>}

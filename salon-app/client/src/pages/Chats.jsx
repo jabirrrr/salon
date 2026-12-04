@@ -184,7 +184,7 @@ function Conversation({ id, onBack, onChanged, branchName, when, notify }) {
         )}
       </header>
 
-      <ol ref={boxRef} className="scroll-thin flex max-h-[max(12rem,calc(100dvh-25rem-env(safe-area-inset-bottom)))] min-h-[12rem] flex-1 flex-col gap-2 overflow-y-auto bg-panel/50 px-4 py-4 md:max-h-[55vh] md:min-h-[16rem]" aria-label={`Messages with ${nameOf(c)}`}>
+      <ol ref={boxRef} className="scroll-thin flex max-h-[55vh] min-h-[16rem] flex-1 flex-col gap-2 overflow-y-auto bg-panel/50 px-4 py-4" aria-label={`Messages with ${nameOf(c)}`}>
         {data.messages.length === 0 && <li className="text-center text-xs text-muted">No messages kept for this chat.</li>}
         {data.messages.map((m) => {
           const mineSide = m.from !== "customer";
@@ -215,7 +215,7 @@ function Conversation({ id, onBack, onChanged, branchName, when, notify }) {
               <textarea id={`reply-${id}`} rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) send(e); }}
                 placeholder={`Message ${nameOf(c)}…`}
-                className="focus-ring min-h-11 flex-1 resize-none rounded-xl border border-line bg-surface px-3 py-2 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 md:text-sm" />
+                className="focus-ring min-h-11 flex-1 resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm" />
               <Button type="submit" icon={Send} disabled={busy || !text.trim()} aria-label="Send">Send</Button>
             </div>
             {!mine && <p className="mt-1.5 text-xs text-muted">Sending a message takes over the chat: the bot stops answering until you hand it back.</p>}

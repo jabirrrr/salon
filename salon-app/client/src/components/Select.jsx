@@ -7,8 +7,8 @@ import { Check, ChevronDown } from "lucide-react";
 // Keyboard: Enter / Space / Arrow keys open it; arrows, Home, End move; Enter picks; Escape or Tab closes; typing jumps.
 // The list is drawn on <body> so a modal's scroll area never clips it, and it flips above when there is no room below.
 // variant "field" = form box (default), "pill" = small rounded filter in a header.
-const FIELD = "focus-ring flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm text-ink transition-colors hover:border-line-strong data-[open=true]:border-accent data-[open=true]:ring-2 data-[open=true]:ring-accent/20 md:h-10";
-const PILL = "focus-ring inline-flex h-11 md:h-10 items-center gap-2 rounded-full border border-line bg-surface pl-3.5 pr-3 text-[13px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-panel data-[open=true]:border-accent data-[open=true]:ring-2 data-[open=true]:ring-accent/20";
+const FIELD = "focus-ring flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm transition-colors hover:border-line-strong data-[open=true]:border-accent data-[open=true]:ring-2 data-[open=true]:ring-accent/20 md:h-10";
+const PILL = "focus-ring inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface pl-4 pr-3 text-sm font-medium transition-colors hover:bg-panel";
 const MAX_LIST = 264;
 const SEARCH_FROM = 9;   // more choices than this: a search box at the top of the list
 
@@ -55,7 +55,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
   useLayoutEffect(() => {
     if (!open || !btn.current) return;
     const r = btn.current.getBoundingClientRect();
-    const need = Math.min(MAX_LIST, opts.length * 44 + 10);
+    const need = Math.min(MAX_LIST, opts.length * 38 + 10);
     const below = window.innerHeight - r.bottom - 12;
     const up = below < need && r.top > below;
     const room = Math.max(120, (up ? r.top : below) - 4);
@@ -127,10 +127,10 @@ export default function Select({ value, onChange, options, placeholder = "Choose
         className={`${variant === "pill" ? PILL : FIELD} ${disabled ? "cursor-not-allowed opacity-50" : ""} ${className}`}
       >
         <span className="flex min-w-0 items-center gap-2">
-          {Icon && <Icon size={15} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />}
+          {Icon && <Icon size={14} className="shrink-0 text-muted" />}
           <span className={`truncate ${shown == null ? "text-muted" : ""}`}>{shown ?? placeholder}</span>
         </span>
-        <ChevronDown size={16} strokeWidth={1.75} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+        <ChevronDown size={16} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       {open && pos && createPortal(
         <ul
@@ -139,12 +139,12 @@ export default function Select({ value, onChange, options, placeholder = "Choose
           role="listbox"
           onMouseDown={(e) => e.preventDefault()}   // keep focus on the box
           style={{ position: "fixed", left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: pos.width, maxHeight: pos.maxHeight }}
-          className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgb(29_34_51/.2)]"
+          className="rise scroll-thin z-[70] w-max max-w-[min(92vw,22rem)] overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgb(22_22_46/.22)]"
         >
           {searchable && (
             <li className="sticky top-0 z-10 -m-1 mb-1 bg-surface p-1">
               <input ref={search} value={find} onChange={(e) => onFind(e.target.value)} onKeyDown={onKey} placeholder="Search…" aria-label="Search the list"
-                className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-base outline-none md:text-sm md:h-9 placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/20" />
+                className="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-accent" />
             </li>
           )}
           {opts.map((o, i) => matches(o) && (
@@ -157,7 +157,7 @@ export default function Select({ value, onChange, options, placeholder = "Choose
               aria-disabled={o.disabled || undefined}
               onMouseEnter={() => !o.disabled && setActive(i)}
               onClick={() => pick(i)}
-              className={`flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-sm md:min-h-9 ${o.disabled ? "cursor-not-allowed text-subtle" : "cursor-pointer"} ${i === active && !o.disabled ? (i === selected ? "bg-accent-soft" : "bg-panel") : ""} ${i === selected ? "font-medium text-accent-ink" : ""}`}
+              className={`flex h-9 items-center justify-between gap-3 rounded-lg px-3 text-sm ${o.disabled ? "cursor-not-allowed text-subtle" : "cursor-pointer"} ${i === active && !o.disabled ? "bg-panel" : ""} ${i === selected ? "font-medium text-accent-ink" : ""}`}
             >
               <span className="truncate">{o.label}</span>
               {i === selected && <Check size={14} className="shrink-0" aria-hidden="true" />}

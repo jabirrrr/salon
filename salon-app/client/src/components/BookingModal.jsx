@@ -223,8 +223,7 @@ export default function BookingModal({ initial, onClose }) {
               <button
                 key={`${s.date}${s.start}${s.stylist}`}
                 onClick={() => { setForm((f) => ({ ...f, date: s.date, start: s.start, stylist: s.stylist })); setResult(null); }}
-                aria-pressed={s.date === form.date && s.start === form.start && s.stylist === form.stylist}
-                className={`pill focus-ring w-full justify-between !gap-3 !h-auto min-h-11 !pl-3 !pr-1.5 text-left text-xs ring-inset transition-colors md:min-h-10 ${s.date === form.date && s.start === form.start && s.stylist === form.stylist ? "bg-accent-soft font-semibold text-accent-ink ring-2 ring-accent" : "bg-surface text-ink ring-1 ring-line hover:bg-panel"}`}
+                className={`pill focus-ring w-full justify-between !gap-3 !h-8 !pl-3 !pr-1 text-left text-xs transition ${s.date === form.date && s.start === form.start && s.stylist === form.stylist ? "bg-ink text-white" : "pill-booked hover:opacity-90"}`}
               >
                 <span>{fmtDate(s.date)} · {t(s.start)} · {s.stylist}</span>
                 <span className="pill-badge !h-5 !min-w-5 !text-xs">{svc?.minutes}</span>

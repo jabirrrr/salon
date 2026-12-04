@@ -106,11 +106,11 @@ export default function WhatsAppDemo() {
     <Shell title="WhatsApp demo" subtitle="A pretend customer chats with the real bot. Nothing is sent to WhatsApp or any phone." showBranch={false}>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         {/* The pretend phone */}
-        <div className="mx-auto w-full min-w-0 max-w-[380px]">
+        <div className="mx-auto w-full max-w-[380px]">
           <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Pretend customer">
             {CUSTOMERS.map((k) => (
               <button key={k} onClick={() => setN(k)} aria-pressed={n === k}
-                className={`focus-ring flex min-h-11 items-center gap-2 rounded-full py-1 pl-1.5 pr-3.5 text-xs font-medium ring-1 ring-inset transition-colors md:min-h-10 ${n === k ? "bg-accent-soft text-accent-ink ring-accent/40" : "bg-surface ring-line hover:bg-panel"}`}>
+                className={`focus-ring flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs touch-hit ${n === k ? "bg-accent text-white" : "bg-surface ring-1 ring-line"}`}>
                 <Avatar name={`Demo ${k}`} size="xs" /> {n === k ? who(k) : `Demo customer ${k}`}
               </button>
             ))}
@@ -123,7 +123,7 @@ export default function WhatsAppDemo() {
                 <div className="truncate text-sm font-semibold">{org?.name ?? "Salon"}</div>
                 <div className="truncate text-[11px] opacity-80">Demo · {chat ? (chat.status === "person" ? `${chat.handledBy ?? "Staff"} is replying` : "bot") : "say Hi to start"}</div>
               </div>
-              <button onClick={restart} disabled={busy} title="Start this chat again" aria-label="Start this chat again" className="focus-ring grid h-10 w-10 place-items-center rounded-full opacity-80 hover:opacity-100">
+              <button onClick={restart} disabled={busy} title="Start this chat again" aria-label="Start this chat again" className="focus-ring rounded-full p-1.5 opacity-80 hover:opacity-100 touch-hit">
                 <RotateCcw size={16} />
               </button>
             </div>
@@ -207,11 +207,11 @@ export default function WhatsAppDemo() {
 
             <form onSubmit={sendText} className="flex items-center gap-2 bg-[#f6f1ea] p-2.5">
               <button type="button" onClick={() => setPinOpen((x) => !x)} aria-expanded={pinOpen} aria-label="Send a location" title="Send a location"
-                className="focus-ring grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-white md:h-10 md:w-10"><MapPin size={18} /></button>
+                className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-white touch-hit"><MapPin size={18} /></button>
               <label className="sr-only" htmlFor="demo-text">Message as {who(n)}</label>
               <input id="demo-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Message" autoComplete="off"
-                className="min-w-0 flex-1 rounded-full bg-white px-4 py-2 text-base outline-none focus:ring-2 focus:ring-success md:text-sm" />
-              <button disabled={busy || !text.trim()} className="focus-ring grid h-11 w-11 shrink-0 place-items-center rounded-full bg-success-solid text-white disabled:opacity-50 md:h-10 md:w-10" aria-label="Send">
+                className="min-w-0 flex-1 rounded-full bg-white px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-success" />
+              <button disabled={busy || !text.trim()} className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-full bg-success-solid text-white disabled:opacity-50" aria-label="Send">
                 <Send size={15} />
               </button>
             </form>

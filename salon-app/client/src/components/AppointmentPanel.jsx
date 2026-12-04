@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { X, Star, Clock3, MapPin, Scissors, History, CalendarClock, Ban, UserX, CheckCheck, StickyNote, AlertTriangle, Repeat2 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { apptMinutes, endOf, isLate, hoursOn, stylistsAt, ERRORS, checkBooking, canTransition } from "../lib/rules.js";
@@ -15,6 +15,12 @@ const SWAP_REASONS = [
   { value: "other", label: "Other (write a note)", who: "salon_initiated" },
 ];
 export default function AppointmentPanel({ apptId, onClose, onOpen }) {
+  // Escape closes the panel, unless a dropdown or dialog on top of it handles Escape first (QA 2026-12-04)
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[role="listbox"], [aria-modal="true"]')) onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const { db, user, api, t, tBoth, nowStamp } = useStore();
   const appt = db.appointments.find((x) => x.id === apptId);
   const [mode, setMode] = useState(null); // "cancel" | "move" | "swap"
@@ -23,25 +29,6 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
   const [cancelBy, setCancelBy] = useState("customer");
   const [busy, setBusy] = useState(false);
   const [events, setEvents] = useState(null); // status log from GET /api/appointments/:id/history
-  // Like the Modal: focus moves into the panel when it opens, Escape closes it, and focus goes back afterwards.
-  const panelRef = useRef(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const opener = useRef(typeof document !== "undefined" ? document.activeElement : null);
-  useEffect(() => {
-    const before = opener.current;
-    const el = panelRef.current;
-    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
-    const esc = (e) => {
-      if (e.key !== "Escape") return;
-      if (document.querySelector('[role="listbox"]')) return;   // an open dropdown closes first
-      // a dialog opened on top of the panel (booking form …) closes itself first
-      if ([...document.querySelectorAll('[aria-modal="true"]')].some((d) => d !== panelRef.current)) return;
-      closeRef.current();
-    };
-    window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("keydown", esc); if (before?.isConnected) before.focus?.({ preventScroll: true }); };
-  }, []);
   useEffect(() => {
     let live = true;
     api.history(apptId).then((r) => { if (live) setEvents(r.ok ? r.data : null); });
@@ -127,13 +114,10 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
   return (
     <div className="fixed inset-0 z-[55] flex justify-end bg-ink/15" onMouseDown={onClose}>
       <aside
-        ref={panelRef}
-        tabIndex={-1}
         role="dialog"
-        aria-modal="true"
         aria-label={`Booking ${appt.id}`}
         onMouseDown={(e) => e.stopPropagation()}
-        className="slide scroll-thin m-0 h-full w-full max-w-md overflow-y-auto bg-surface p-6 shadow-2xl outline-none sm:m-3 sm:h-[calc(100%-1.5rem)] sm:rounded-2xl"
+        className="slide scroll-thin m-0 h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-2xl sm:m-3 sm:h-[calc(100%-1.5rem)] sm:rounded-2xl"
       >
         <div className="flex items-start gap-4">
           <Avatar name={c.name} size="lg" />
@@ -147,7 +131,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
               <span className="font-mono text-xs text-muted">{appt.id}</span>
             </div>
           </div>
-          <button onClick={onClose} aria-label="Close" className="focus-ring grid h-11 w-11 place-items-center rounded-lg bg-panel hover:bg-panel-hover md:h-10 md:w-10"><X size={16} /></button>
+          <button onClick={onClose} aria-label="Close" className="focus-ring grid h-9 w-9 place-items-center rounded-lg bg-panel"><X size={16} /></button>
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-panel p-4 text-sm">
@@ -219,7 +203,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
                 <div className="text-sm font-medium">Cancel this booking?</div>
                 <div className="grid grid-cols-2 gap-2">
                   {[["customer", "Customer asked"], ["salon", "Salon cancelled"]].map(([v, l]) => (
-                    <button key={v} onClick={() => setCancelBy(v)} aria-pressed={cancelBy === v} className={`focus-ring min-h-11 rounded-xl px-3 py-2.5 text-sm font-medium ring-1 ring-inset transition-colors ${cancelBy === v ? "bg-accent-soft text-accent-ink ring-accent/50" : "text-ink ring-line hover:bg-panel"}`}>{l}</button>
+                    <button key={v} onClick={() => setCancelBy(v)} className={`rounded-2xl px-3 py-3 text-sm ring-1 ${cancelBy === v ? "bg-accent text-white ring-accent" : "ring-line hover:bg-panel"}`}>{l}</button>
                   ))}
                 </div>
                 <p className="text-xs text-muted">A customer cancel less than 24 h before the start counts as late. A salon cancel is never late.</p>

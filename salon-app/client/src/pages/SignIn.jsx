@@ -46,7 +46,7 @@ export default function SignIn() {
 
   return (
     <div className="flex min-h-full items-center justify-center p-4 md:p-8">
-      <div className="rise grid w-full max-w-5xl overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_24px_48px_-24px_rgb(29_34_51/.18)] lg:grid-cols-[1fr_1.05fr]">
+      <div className="rise grid w-full max-w-5xl overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_24px_48px_-24px_rgb(22_22_46/.18)] lg:grid-cols-[1fr_1.05fr]">
         {/* Form */}
         <div className="bg-white p-7 sm:p-10">
           <div className="flex items-center gap-3">
@@ -56,7 +56,7 @@ export default function SignIn() {
             <span className="text-lg font-medium">Salon Desk</span>
           </div>
 
-          <h1 className="t-page mt-10">Welcome back</h1>
+          <h1 className="mt-10 text-3xl font-medium">Welcome back</h1>
           <p className="mt-1 text-sm text-muted">Sign in to manage bookings across your branches.</p>
 
           <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
@@ -67,8 +67,8 @@ export default function SignIn() {
             <label className="block">
               <span className="label mb-1 block font-medium">Password</span>
               <span className="relative block">
-                <input id="signin-password" type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} className={`${inputCls} pr-12`} />
-                <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="focus-ring absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-panel md:h-10 md:w-10">
+                <input id="signin-password" type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} className={`${inputCls} pr-11`} />
+                <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-panel">
                   {show ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </span>
@@ -109,7 +109,7 @@ export default function SignIn() {
         {/* Preview panel in the reference style (decorative, built from seed data) */}
         <div className="relative hidden overflow-hidden border-l border-line bg-panel p-10 lg:block">
           
-          <h2 className="relative max-w-xs text-2xl font-medium leading-snug">Every branch, every chair, one calendar.</h2>
+          <h2 className="relative max-w-xs text-2xl text-base font-medium leading-snug">Every branch, every chair, one calendar.</h2>
           <p className="relative mt-2 max-w-xs text-sm text-neutral">No double bookings. Walk-ins find the next free stylist in seconds.</p>
 
           <div className="relative mt-10">

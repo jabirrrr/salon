@@ -49,7 +49,7 @@ export default function ChangePassword() {
 
   return (
     <div className="flex min-h-full items-center justify-center p-4 md:p-8">
-      <div className="rise w-full max-w-md overflow-hidden rounded-3xl border border-line bg-white p-7 shadow-[0_24px_48px_-24px_rgb(29_34_51/.18)] sm:p-10">
+      <div className="rise w-full max-w-md overflow-hidden rounded-3xl border border-line bg-white p-7 shadow-[0_24px_48px_-24px_rgb(22_22_46/.18)] sm:p-10">
         <div className="flex items-center gap-3">
           <div className="grid h-11 w-11 place-items-center rounded-xl bg-accent-secondary text-white">
             <Armchair size={20} strokeWidth={1.75} aria-hidden="true" />

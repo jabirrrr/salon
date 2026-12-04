@@ -1,9 +1,9 @@
 import { useState } from "react";
 import Shell from "../components/Shell.jsx";
-import { Users, Scissors, MessageCircle, Plus, Pencil, Trash2, Power, AlertTriangle, UserPlus, Copy, KeyRound, Wand2, Check } from "lucide-react";
+import { Users, Scissors, MessageCircle, Plus, Pencil, Trash2, Power, AlertTriangle, UserPlus, Copy, KeyRound, Wand2 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { rupees, dayName, stamp } from "../lib/time.js";
-import { Avatar, Button, Field, Modal, ErrorNote, inputCls, chipCls } from "../components/ui.jsx";
+import { Avatar, Button, Field, Modal, ErrorNote, inputCls } from "../components/ui.jsx";
 import Select from "../components/Select.jsx";
 import {
   AUDIENCES, groupByAudience, BUFFER_CHOICES, WEEKDAYS, timeChoices, checkServiceForm, serviceChanges, checkStaffForm,
@@ -26,33 +26,30 @@ export default function Setup() {
   const [editService, setEditService] = useState(null); // null | "new" | service
 
   return (
-    <Shell title="Services" subtitle={isOwner ? org.name : `${myBranches.map((b) => b.name).join(", ")}${isManager ? " · you manage their services" : ""}`} showBranch={false}
-      actions={canManage && <Button variant="primary" icon={Plus} onClick={() => setEditService("new")}>Add service</Button>}>
-      {/* One card per group (Men, Women, Everyone); two side by side on wide screens. Rows line up in columns. */}
-      <div className="grid items-start gap-4">
-        {groupByAudience(services).map((g) => (
-          <section key={g.value} className="card min-w-0 overflow-hidden" aria-labelledby={`svc-${g.value}`}>
-            <div className="flex items-center gap-3 px-4 pb-3 pt-4 md:px-5">
-              <span className="icon-chip icon-chip-sm"><Scissors size={16} strokeWidth={1.75} aria-hidden="true" /></span>
-              <h2 id={`svc-${g.value}`} className="t-card">{g.value === "all" ? "Everyone" : `For ${g.label.toLowerCase()}`}</h2>
-              <span className="rounded-full bg-panel px-2 py-0.5 text-xs font-medium text-muted">{g.services.length} service{g.services.length === 1 ? "" : "s"}</span>
+    <Shell title="Services" subtitle={isOwner ? org.name : `${myBranches.map((b) => b.name).join(", ")}${isManager ? " · you manage their services" : ""}`} showBranch={false}>
+      <section className="card card-pad">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-medium"><Scissors size={16} /> Services</h2>
+          {canManage && <Button variant="primary" icon={Plus} size="sm" onClick={() => setEditService("new")}>Add service</Button>}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {groupByAudience(services).map((g) => (
+            <div key={g.value}>
+              <h3 className="label mb-2 font-medium">{g.value === "all" ? "Everyone" : `For ${g.label.toLowerCase()}`} <span className="text-muted">· {g.services.length}</span></h3>
+              <div className="space-y-2">
+                {g.services.map((s) => <ServiceRow key={s.id} s={s} mine={mine} onEdit={() => setEditService(s)} />)}
+              </div>
             </div>
-            <div className={`hidden gap-4 border-y border-line bg-panel px-5 py-2 text-xs font-medium text-muted lg:grid ${SVC_COLS}`} aria-hidden="true">
-              <span>Service</span><span>Time</span><span className="text-right">Price</span><span>WhatsApp</span><span className="text-right">Manage</span>
-            </div>
-            <ul className="divide-y divide-line border-t border-line lg:border-t-0">
-              {g.services.map((s) => <ServiceRow key={s.id} s={s} mine={mine} onEdit={() => setEditService(s)} />)}
-            </ul>
-          </section>
-        ))}
-        {!services.length && <p className="card card-pad text-sm text-muted">No services yet.</p>}
-      </div>
-      {canManage && (
-        <p className="mt-4 text-xs text-muted">
-          A switched-off service can't be booked any more. Past and already booked appointments keep it.
-          {isManager && " Services shared by every branch keep the owner's name and price; you choose whether your branches offer them."}
-        </p>
-      )}
+          ))}
+          {!services.length && <p className="text-sm text-muted">No services yet.</p>}
+        </div>
+        {canManage && (
+          <p className="mt-3 text-xs text-muted">
+            A switched-off service can't be booked any more. Past and already booked appointments keep it.
+            {isManager && " Services shared by every branch keep the owner's name and price; you choose whether your branches offer them."}
+          </p>
+        )}
+      </section>
 
       {editService && <ServiceModal service={editService === "new" ? null : editService} services={db.services.filter((s) => s.org === user.org)}
         branchChoices={isOwner ? db.branches.filter((b) => b.org === user.org) : myBranches} isOwner={isOwner} onClose={() => setEditService(null)} />}
@@ -80,30 +77,25 @@ export function ChatAccessButton({ person }) {
     <button type="button" onClick={flip} disabled={busy} aria-pressed={on}
       aria-label={`WhatsApp chats for ${person.id}: ${on ? "on" : "off"}`}
       title={on ? "Can read and reply to WhatsApp chats. Tap to switch off." : "Can't use WhatsApp chats. Tap to switch on."}
-      className={`focus-ring inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium ring-1 ring-inset transition-colors disabled:opacity-50 md:h-10 ${on
-        ? "bg-success-soft text-success ring-success/25 hover:bg-[#cdeedd]"
-        : "bg-surface text-muted ring-line hover:bg-panel hover:text-ink"}`}>
-      <span className={`h-2 w-2 rounded-full ${on ? "bg-success-solid" : "bg-line-strong"}`} aria-hidden="true" />
-      <MessageCircle size={14} strokeWidth={1.75} aria-hidden="true" /> WhatsApp: {on ? "on" : "off"}
+      className={`focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors disabled:opacity-50 ${on
+        ? "bg-success-solid text-white hover:opacity-90"
+        : "bg-surface text-muted ring-1 ring-inset ring-line hover:bg-panel hover:text-ink"}`}>
+      <MessageCircle size={14} aria-hidden="true" /> WhatsApp: {on ? "on" : "off"}
     </button>
   );
 }
 
 /* ---------- Services ---------- */
 
-// On/off switch (indigo when on). The whole label is the tap target (44px on phones).
 function Switch({ checked, disabled, onChange, label, title }) {
   return (
-    <label className={`flex min-h-11 items-center gap-2 text-xs md:min-h-10 ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`} title={title}>
+    <label className={`flex items-center gap-2 text-xs ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`} title={title}>
       {label}
       <input type="checkbox" className="peer sr-only" checked={!!checked} disabled={disabled} onChange={onChange} />
-      <span className="relative h-6 w-10 shrink-0 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
+      <span className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors peer-checked:bg-success-solid peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
     </label>
   );
 }
-
-// Service rows: name | time | price | WhatsApp | manage, the same columns in every group (laptop and up).
-const SVC_COLS = "lg:grid-cols-[minmax(12rem,1fr)_6.5rem_5rem_5.5rem_12rem]";
 
 function ServiceRow({ s, mine, onEdit }) {
   const { api, db, user } = useStore();
@@ -132,70 +124,50 @@ function ServiceRow({ s, mine, onEdit }) {
     api.notify(r.ok ? `${s.name}: ${s.whatsapp ? "front desk only" : "bookable on WhatsApp"}` : setupErrorMessage(r), r.ok ? "ok" : "error");
   };
 
-  const whatsApp = (
-    <Switch label={<><MessageCircle size={14} strokeWidth={1.75} className="text-muted lg:hidden" aria-hidden="true" /><span className="lg:sr-only">WhatsApp</span><span className="sr-only"> booking for {s.name}</span></>}
-      checked={s.whatsapp} disabled={!inCharge || off} onChange={toggleWhatsApp}
-      title={inCharge ? (off ? "Switch the service back on first" : undefined) : "Shared by every branch: only the owner changes this"} />
-  );
   return (
-    <li className={`px-4 py-3 md:px-5 ${off ? "bg-panel/60" : ""}`}>
-      <div className={`grid gap-x-4 gap-y-1 lg:items-center lg:gap-y-2 ${SVC_COLS}`}>
-        <div className="flex min-w-0 items-start gap-3">
+    <div className={`rounded-2xl px-4 py-3 ${off ? "bg-panel" : "bg-panel"}`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
             {s.name}
             {off && <span className="whitespace-nowrap rounded-full bg-neutral-soft px-2 py-0.5 text-xs font-medium text-neutral">Switched off</span>}
           </div>
-          {/* phones: time and price under the name */}
-          <div className="label lg:hidden">
+          <div className="label">
             {s.minutes} min{s.buffer ? ` + ${s.buffer} min buffer` : ""} · {s.price == null ? "price hidden" : rupees(s.price)}
-          </div>
-          {(s.branch || (isOwner && offAt.length > 0)) && (
-            <div className="label">
-              {s.branch ? `Only at ${branchName(s.branch)}` : ""}
-              {s.branch && isOwner && offAt.length ? " · " : ""}
-              {isOwner && offAt.length ? `Not offered at ${offAt.map(branchName).join(", ")}` : ""}
-            </div>
-          )}
-        </div>
-          <div className="-my-1.5 shrink-0 lg:hidden">{whatsApp}</div>
-        </div>
-        <div className={`hidden text-sm tabular-nums lg:block ${off ? "text-muted" : ""}`}>
-          {s.minutes} min{s.buffer ? <span className="block text-xs text-muted">+ {s.buffer} min buffer</span> : null}
-        </div>
-        <div className={`hidden text-right text-sm font-medium tabular-nums lg:block ${off ? "text-muted" : ""}`}>{s.price == null ? <span className="font-normal text-muted">hidden</span> : rupees(s.price)}</div>
-        <div className="flex flex-wrap items-center gap-2 lg:contents">
-          <div className="hidden lg:block">{whatsApp}</div>
-          <div className="flex items-center gap-1 lg:justify-end">
-            {inCharge && (off ? (
-              <Button variant="secondary" icon={Power} size="sm" loading={busy} onClick={() => setOffered(true)} aria-label={`Switch ${s.name} back on`}>Switch back on</Button>
-            ) : (
-              <>
-                <Button variant="outline" icon={Pencil} size="sm" onClick={onEdit} aria-label={`Edit ${s.name}`}>Edit</Button>
-                <Button variant="ghost" icon={Power} size="sm" loading={busy} onClick={() => setOffered(false)} aria-label={`Switch ${s.name} off`}
-                  className="!text-danger hover:!bg-danger-soft" title="No new bookings for this service">Switch off</Button>
-              </>
-            ))}
+            {s.branch ? ` · only at ${branchName(s.branch)}` : ""}
+            {isOwner && offAt.length ? ` · not offered at ${offAt.map(branchName).join(", ")}` : ""}
           </div>
         </div>
+        <Switch label={<><MessageCircle size={14} className="text-muted" /> WhatsApp</>} checked={s.whatsapp} disabled={!inCharge || off} onChange={toggleWhatsApp}
+          title={inCharge ? (off ? "Switch the service back on first" : undefined) : "Shared by every branch: only the owner changes this"} />
       </div>
       {perBranch.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-dashed border-line pt-2">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3">
           {off
             ? <span className="text-xs text-muted">Switched off by the owner for every branch.</span>
             : perBranch.map((b) => (
-              <Switch key={b} label={<>Offered at {branchName(b)}<span className="sr-only">: {s.name}</span></>} checked={!offAt.includes(b)} onChange={() => setHere(b, offAt.includes(b))} />
+              <Switch key={b} label={`Offered at ${branchName(b)}`} checked={!offAt.includes(b)} onChange={() => setHere(b, offAt.includes(b))} />
             ))}
         </div>
       )}
       {isOwner && offAt.length > 0 && !off && (
         <div className="mt-2 flex flex-wrap gap-2">
           {offAt.map((b) => (
-            <Button key={b} variant="secondary" size="xs" onClick={() => setHere(b, true)} aria-label={`Offer ${s.name} again at ${branchName(b)}`}>Offer again at {branchName(b)}</Button>
+            <Button key={b} variant="soft" size="sm" onClick={() => setHere(b, true)} aria-label={`Offer ${s.name} again at ${branchName(b)}`}>Offer again at {branchName(b)}</Button>
           ))}
         </div>
       )}
-    </li>
+      {inCharge && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          {off ? (
+            <Button variant="secondary" icon={Power} size="sm" loading={busy} onClick={() => setOffered(true)} aria-label={`Switch ${s.name} back on`}>Switch back on</Button>
+          ) : (
+            <Button variant="ghost" icon={Power} size="sm" loading={busy} onClick={() => setOffered(false)} aria-label={`Switch ${s.name} off`}>Switch off</Button>
+          )}
+          <Button variant="soft" icon={Pencil} size="sm" onClick={onEdit} aria-label={`Edit ${s.name}`}>Edit</Button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -249,7 +221,7 @@ function ServiceModal({ service, services, branchChoices, isOwner, onClose }) {
           </Field>
         </div>
         <Field label="Minutes" hint="How long the customer is in the chair">
-          <input className={inputCls} inputMode="numeric" value={form.minutes} onChange={(e) => set("minutes")(e.target.value.replace(/[^\d]/g, ""))} placeholder="e.g. 45" />
+          <input className={inputCls} inputMode="numeric" value={form.minutes} onChange={(e) => set("minutes")(e.target.value.replace(/[^\d]/g, ""))} placeholder="45" />
           <FieldError text={errors.minutes} />
         </Field>
         <Field label="Buffer after" hint="Clean-up time before the next booking">
@@ -258,7 +230,7 @@ function ServiceModal({ service, services, branchChoices, isOwner, onClose }) {
           <FieldError text={errors.buffer} />
         </Field>
         <Field label="Price (₹)" hint="Shown at booking; not money collected">
-          <input className={inputCls} inputMode="numeric" value={form.price} onChange={(e) => set("price")(e.target.value.replace(/[^\d]/g, ""))} placeholder="e.g. 400" />
+          <input className={inputCls} inputMode="numeric" value={form.price} onChange={(e) => set("price")(e.target.value.replace(/[^\d]/g, ""))} placeholder="400" />
           <FieldError text={errors.price} />
         </Field>
         <Field label="For" hint="Men's and women's services are listed apart, at the desk and on WhatsApp">
@@ -390,8 +362,9 @@ export function AddPersonModal({ onClose, onEditShifts }) {
           {branches.map((b) => {
             const on = form.branchIds.includes(b.id);
             return (
-              <button key={b.id} type="button" aria-pressed={on} onClick={() => toggleBranch(b.id)} className={chipCls(on)}>
-                {on && <Check size={14} strokeWidth={2} aria-hidden="true" />}{b.name}
+              <button key={b.id} type="button" aria-pressed={on} onClick={() => toggleBranch(b.id)}
+                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition ${on ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                {b.name}
               </button>
             );
           })}
@@ -521,6 +494,11 @@ export function StaffModal({ person, onClose }) {
   return (
     <Modal title={`Edit ${person.id}`} subtitle={`${person.label}${off ? " · switched off" : ""}`} onClose={onClose} wide={isStylist}
       footer={<>
+        {shared
+          ? <span className="mr-auto" />   // BM-2: switching off someone who also works elsewhere is the owner's
+          : off
+            ? <Button variant="soft" icon={Power} className="mr-auto" onClick={() => setActive(true)} disabled={busy}>Switch back on</Button>
+            : <Button variant="danger" icon={Power} className="mr-auto" onClick={() => { setResult(null); setConfirmOff(true); }}>Switch off this person</Button>}
         <Button variant="soft" onClick={onClose}>Cancel</Button>
         <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
       </>}>
@@ -533,8 +511,8 @@ export function StaffModal({ person, onClose }) {
             return (
               <button key={b.id} type="button" aria-pressed={on} onClick={() => toggleBranch(b.id)} disabled={locked}
                 title={locked ? "Another branch: only the owner changes this" : undefined}
-                className={chipCls(on)}>
-                {on && <Check size={14} strokeWidth={2} aria-hidden="true" />}{b.name}
+                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition disabled:cursor-not-allowed disabled:opacity-60 ${on ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                {b.name}
               </button>
             );
           })}
@@ -547,17 +525,17 @@ export function StaffModal({ person, onClose }) {
           <legend className="label mb-2 font-medium">Weekly shifts</legend>
           {quickBranches.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Quick fill">
-              <span className="flex items-center gap-1 text-xs text-muted"><Wand2 size={14} strokeWidth={1.75} aria-hidden="true" /> Quick fill:</span>
+              <span className="flex items-center gap-1 text-xs text-muted"><Wand2 size={14} aria-hidden="true" /> Quick fill:</span>
               {quickBranches.map((b) => (
-                <Button key={b.id} variant="secondary" size="xs" onClick={() => quickFill("branchHours", b)}
+                <Button key={b.id} variant="soft" size="sm" onClick={() => quickFill("branchHours", b)}
                   title={`One shift per day ${b.name} is open, from opening to closing time`}>{b.name} hours, every open day</Button>
               ))}
               {rows.length > 0 && (
-                <Button variant="secondary" size="xs" onClick={() => quickFill("sameTime", branchOf(rows[0]))}
+                <Button variant="soft" size="sm" onClick={() => quickFill("sameTime", branchOf(rows[0]))}
                   title={`${t(rows[0].start)}–${t(rows[0].end)} on every day ${branchName(rows[0].branch)} is open`}>Same time every open day</Button>
               )}
               {rows.length > 0 && (
-                <Button variant="secondary" size="xs" onClick={() => quickFill("missingDays", branchOf(rows[rows.length - 1]))}
+                <Button variant="soft" size="sm" onClick={() => quickFill("missingDays", branchOf(rows[rows.length - 1]))}
                   title="Adds the open days that have no shift yet, with the last row's times">Add missing days</Button>
               )}
             </div>
@@ -580,8 +558,8 @@ export function StaffModal({ person, onClose }) {
                     <Select value={r.start} onChange={(v) => setRow(i, "start", v)} aria-label={`Shift ${i + 1} start`} options={times} />
                     <Select value={r.end} onChange={(v) => setRow(i, "end", v)} aria-label={`Shift ${i + 1} end`} options={times} />
                     <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} aria-label={`Remove shift ${i + 1} (${dayName(r.weekday)} ${branchName(r.branch)})`}
-                      className="focus-ring col-span-2 flex h-11 items-center justify-center gap-2 rounded-lg text-xs text-muted hover:bg-danger-soft hover:text-danger sm:col-span-1 sm:h-10 sm:w-9">
-                      <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" /><span className="sm:hidden">Remove this shift</span>
+                      className="focus-ring col-span-2 flex h-10 items-center justify-center gap-2 rounded-2xl text-xs text-muted hover:bg-danger-soft hover:text-danger sm:col-span-1 sm:w-9">
+                      <Trash2 size={16} /><span className="sm:hidden">Remove this shift</span>
                     </button>
                   </div>
                   {err && <p className="px-1 pt-1 text-xs text-danger">{err}</p>}
@@ -609,15 +587,15 @@ export function StaffModal({ person, onClose }) {
             {[[true, "Every service"], [false, "Only some"]].map(([v, label]) => (
               <button key={label} type="button" role="radio" aria-checked={allServices === v} disabled={!canSetServices}
                 onClick={() => { setAllServices(v); setCheck(null); }}
-                className={chipCls(allServices === v)}>
-                {allServices === v && <Check size={14} strokeWidth={2} aria-hidden="true" />}{label}
+                className={`focus-ring rounded-lg px-3 py-2 text-xs font-medium ring-1 transition disabled:cursor-not-allowed disabled:opacity-60 ${allServices === v ? "bg-accent text-white ring-accent" : "bg-white text-ink ring-line hover:bg-panel"}`}>
+                {label}
               </button>
             ))}
           </div>
           {!allServices && (
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {services.map((s) => (
-                <label key={s.id} className={`flex min-h-11 items-center gap-2 rounded-xl bg-panel px-3 py-2 text-sm md:min-h-10 ${canSetServices ? "cursor-pointer hover:bg-panel-hover" : "opacity-60"}`}>
+                <label key={s.id} className={`flex items-center gap-2 rounded-xl bg-panel px-3 py-2 text-sm ${canSetServices ? "cursor-pointer" : "opacity-60"}`}>
                   <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" disabled={!canSetServices} checked={picked.includes(s.id)}
                     onChange={() => { setPicked((p) => (p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id])); setCheck(null); }} />
                   {s.name}
@@ -631,19 +609,6 @@ export function StaffModal({ person, onClose }) {
 
       {check && !check.ok && <ErrorNote result={{ ok: false, message: check.message }} />}
       <ErrorNote result={result} />
-
-      {/* Switching off / back on: its own section under the form (BM-2: not for someone who also works elsewhere) */}
-      {!shared && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
-          <div className="min-w-0">
-            <div className="text-sm font-medium">{off ? `${person.id} is switched off` : `Switch off ${person.id}`}</div>
-            <p className="text-xs text-muted">{off ? "They can't sign in or be booked until switched back on." : "They can no longer sign in. Nothing is deleted."}</p>
-          </div>
-          {off
-            ? <Button variant="secondary" icon={Power} size="sm" onClick={() => setActive(true)} disabled={busy}>Switch back on</Button>
-            : <Button variant="danger-outline" icon={Power} size="sm" onClick={() => { setResult(null); setConfirmOff(true); }}>Switch off this person</Button>}
-        </div>
-      )}
     </Modal>
   );
 }

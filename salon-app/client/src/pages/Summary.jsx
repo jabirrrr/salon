@@ -19,10 +19,10 @@ export default function Summary() {
   return (
     <Shell title="Weekly summary" subtitle="Counted by appointment start date, per branch" showBranch={false}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-0.5 rounded-xl border border-line bg-surface p-0.5">
-          <button aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))} className="focus-ring grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-panel hover:text-ink md:h-10 md:w-10"><ChevronLeft size={18} strokeWidth={1.75} /></button>
-          <span className="px-2 text-sm font-semibold">{fmtDate(week)} – {fmtDate(addDays(week, 6))}</span>
-          <button aria-label="Next week" onClick={() => setWeek(addDays(week, 7))} className="focus-ring grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-panel hover:text-ink md:h-10 md:w-10"><ChevronRight size={18} strokeWidth={1.75} /></button>
+        <div className="flex items-center gap-1 rounded-lg bg-white p-1 border border-line">
+          <button aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronLeft size={16} /></button>
+          <span className="px-2 text-sm font-medium">{fmtDate(week)} – {fmtDate(addDays(week, 6))}</span>
+          <button aria-label="Next week" onClick={() => setWeek(addDays(week, 7))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-panel"><ChevronRight size={16} /></button>
         </div>
       </div>
 
@@ -40,7 +40,7 @@ export default function Summary() {
           return (
             <section key={b.id} className="rise card card-pad">
               <div className="flex items-baseline justify-between">
-                <h2 className="t-card">{b.name}</h2>
+                <h2 className="text-lg text-base font-medium">{b.name}</h2>
                 <span className="text-sm text-muted">{s.total} booking{s.total === 1 ? "" : "s"}</span>
               </div>
               <div className="mt-4 space-y-2">
@@ -50,7 +50,7 @@ export default function Summary() {
                     disabled={!n}
                     onClick={() => setList({ title: `${b.name} · ${label}`, rows: db.appointments.filter((x) => x.branch === b.id && x.date >= week && x.date <= addDays(week, 6) && match(x)) })}
                     title={n ? "Show these bookings" : "None this week"}
-                    className={`pill focus-ring !h-auto min-h-11 w-full justify-between !py-1.5 !pl-4 text-[13px] transition md:min-h-10 ${n ? `pill-${tone} hover:opacity-90` : "cursor-default bg-panel text-muted"}`}
+                    className={`pill pill-${tone} focus-ring w-full justify-between !py-2 !pl-4 transition enabled:hover:opacity-90 disabled:cursor-default disabled:opacity-60`}
                   >
                     {label}
                     <span className="flex items-center gap-1">{n > 0 && <ChevronRight size={14} className="opacity-60" />}<span className="pill-badge">{n}</span></span>
@@ -91,7 +91,7 @@ export default function Summary() {
             {list.rows.map((x) => {
               const c = db.customers.find((k) => k.id === x.customer);
               return (
-                <button key={x.id} onClick={() => setOpen(x.id)} className="focus-ring flex min-h-12 w-full items-center gap-3 rounded-xl bg-panel px-3 py-3 text-left hover:bg-panel-hover">
+                <button key={x.id} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-3 text-left hover:bg-panel">
                   <Avatar name={c.name} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium">{c.name} <span className="font-mono text-xs text-muted">{x.id}</span></div>

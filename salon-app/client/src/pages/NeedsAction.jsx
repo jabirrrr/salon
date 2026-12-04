@@ -40,8 +40,8 @@ export default function NeedsAction() {
                 </div>
                 <span className="pill pill-needs !pr-3">{reason}</span>
                 <div className="flex gap-2">
-                  <Button variant="secondary" icon={CalendarClock} onClick={() => setOpen(appt.id)}>Move</Button>
-                  <Button variant="danger-outline" icon={Ban} onClick={() => cancel(appt.id)}>Cancel</Button>
+                  <Button variant="soft" icon={CalendarClock} onClick={() => setOpen(appt.id)}>Move</Button>
+                  <Button variant="danger" icon={Ban} onClick={() => cancel(appt.id)}>Cancel</Button>
                 </div>
               </div>
             );

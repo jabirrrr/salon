@@ -100,9 +100,8 @@ export default function NotificationBell() {
   const toggle = async () => {
     if (open) return setOpen(false);
     const r = btn.current?.getBoundingClientRect();
-    // keep the panel inside the screen: its width is min(380px, 100vw - 16px), so its right edge may move left of the bell
-    const width = Math.min(380, window.innerWidth - 16);
-    if (r) setPos({ top: r.bottom + 8, right: Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - 8 - width)) });
+    // keep the whole panel on screen (it opened 52px off the left edge on phones, QA 2026-12-04)
+    if (r) setPos({ top: r.bottom + 8, right: Math.min(Math.max(8, window.innerWidth - r.right), window.innerWidth - Math.min(380, window.innerWidth - 16) - 8) });
     setOpen(true);
     await load();
     const s = await request("POST", "/notifications/seen", {});
@@ -126,7 +125,7 @@ export default function NotificationBell() {
   return (
     <>
       <button ref={btn} onClick={toggle} aria-label={count ? `Notifications, ${count} new` : "Notifications"} aria-expanded={open}
-        className="focus-ring relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-panel md:h-10 md:w-10">
+        className="focus-ring relative grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-panel">
         <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
         {count > 0 && (
           <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger-solid px-1 text-[11px] font-semibold text-white">
@@ -136,7 +135,7 @@ export default function NotificationBell() {
       </button>
       {open && createPortal(
         <div ref={panel} role="dialog" aria-label="Notifications" style={{ top: pos.top, right: pos.right }}
-          className="rise fixed z-[60] w-[min(380px,calc(100vw-16px))] overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-lg">
+          className="rise fixed z-[60] w-[min(380px,calc(100vw-16px))] overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-[0_16px_40px_-12px_rgb(22_22_46/.35)]">
           <div className="border-b border-line px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -145,17 +144,17 @@ export default function NotificationBell() {
               </div>
               <button type="button" onClick={() => setSoundOn(!sound)} aria-pressed={sound} aria-label={`Sound: ${sound ? "on" : "off"}`}
                 title={sound ? "A sound plays when something new arrives. Tap to switch off." : "No sound. Tap to switch on."}
-                className={`focus-ring inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${sound
-                  ? "bg-accent-soft text-accent-ink hover:bg-[#e3e6ff]"
+                className={`focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${sound
+                  ? "bg-accent text-white hover:bg-accent-hover"
                   : "bg-surface text-muted ring-1 ring-inset ring-line hover:bg-panel hover:text-ink"}`}>
                 {sound ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />} Sound: {sound ? "on" : "off"}
               </button>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => playSound("normal")}
-                className="focus-ring min-h-10 rounded-full px-3 text-[12px] font-medium text-ink ring-1 ring-inset ring-line hover:bg-panel">Test normal</button>
+                className="focus-ring touch-hit h-7 rounded-full px-3 text-[12px] font-medium text-ink ring-1 ring-inset ring-line hover:bg-panel">Test normal</button>
               <button type="button" onClick={() => playSound("urgent")}
-                className="focus-ring min-h-10 rounded-full px-3 text-[12px] font-medium text-danger ring-1 ring-inset ring-line hover:bg-danger-soft">Test urgent</button>
+                className="focus-ring touch-hit h-7 rounded-full px-3 text-[12px] font-medium text-danger ring-1 ring-inset ring-line hover:bg-danger-soft">Test urgent</button>
             </div>
           </div>
           <div className="scroll-thin max-h-[60vh] overflow-y-auto">

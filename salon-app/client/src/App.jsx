@@ -34,14 +34,7 @@ export default function App() {
   let routes;
   if (booting) {
     // Checking for an existing session (GET /api/auth/me) — don't jump to sign-in yet.
-    routes = (
-      <div className="grid min-h-full place-items-center p-8" role="status">
-        <div className="flex flex-col items-center gap-3 text-sm text-muted">
-          <span className="spin h-6 w-6 rounded-full border-2 border-accent border-r-transparent" aria-hidden="true" />
-          Loading…
-        </div>
-      </div>
-    );
+    routes = <div className="grid min-h-full place-items-center p-8 text-sm text-muted">Loading…</div>;
   } else if (!user) {
     routes = (
       <Routes>

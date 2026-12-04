@@ -43,7 +43,7 @@ export default function MySchedule() {
   };
 
   return (
-    <div className="mx-auto min-h-full max-w-[420px] bg-panel/80 pb-10 md:max-w-2xl">
+    <div className="mx-auto min-h-full max-w-[420px] bg-panel/80 pb-10">
       <header className="sticky top-0 z-10 border-b border-line bg-surface px-4 pb-4 pt-5">
         <div className="flex items-center gap-3">
           <Avatar name={user.id} size="md" ring />
@@ -106,7 +106,7 @@ export default function MySchedule() {
                                   const on = hasTemplate(draft, tp);
                                   return (
                                     <button key={tp.id} type="button" aria-pressed={on} onClick={() => setDraft(toggleTemplate(draft, tp))}
-                                      className={`focus-ring min-h-10 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${on ? "border-accent/50 bg-accent-soft text-accent-ink" : "border-line bg-surface hover:bg-panel"}`}>
+                                      className={`focus-ring rounded-lg border px-3 py-1 text-xs font-medium transition ${on ? "border-ink bg-accent text-white" : "border-line bg-white hover:bg-panel"}`}>
                                       {tp.label}
                                     </button>
                                   );
