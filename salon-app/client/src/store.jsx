@@ -234,6 +234,22 @@ export function StoreProvider({ children }) {
       async history(apptId) {
         return request("GET", `/appointments/${encodeURIComponent(apptId)}/history`);
       },
+      // 019 (PAY-1): customers pay after the visit. GET asks Razorpay about an open link (the laptop gets no webhooks).
+      async payment(apptId) {
+        return request("GET", `/appointments/${encodeURIComponent(apptId)}/payment`);
+      },
+      async paymentLink(apptId, amount) {
+        return change("POST", `/appointments/${encodeURIComponent(apptId)}/payment/link`, amount == null ? {} : { amount });
+      },
+      async sendPaymentLink(apptId) {
+        return change("POST", `/appointments/${encodeURIComponent(apptId)}/payment/send`, {});
+      },
+      async markPaid(apptId, method, amount) {
+        return change("POST", `/appointments/${encodeURIComponent(apptId)}/payment/mark`, amount == null ? { method } : { method, amount });
+      },
+      async undoPayment(apptId, reason) {
+        return change("POST", `/appointments/${encodeURIComponent(apptId)}/payment/undo`, { reason });
+      },
 
       async addCustomer({ name, phone, via, branch, gender }) {
         // Friendly early messages; the server checks the same things again.

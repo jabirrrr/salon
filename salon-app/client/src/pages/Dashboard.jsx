@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Select from "../components/Select.jsx";
 import { Link } from "react-router-dom";
 import {
-  ArrowRight, BarChart3, Camera, Star, Trophy, ImageIcon, BellRing, CalendarCheck2, Coffee, Eye, IndianRupee, LayoutGrid, RefreshCw, Scissors, UserMinus,
+  ArrowRight, BarChart3, Camera, Star, Trophy, ImageIcon, BellRing, CalendarCheck2, Coffee, Eye, IndianRupee, Wallet, LayoutGrid, RefreshCw, Scissors, UserMinus,
 } from "lucide-react";
 import { AppSkeleton } from "../components/Skeleton.jsx";
 import Shell from "../components/Shell.jsx";
@@ -111,7 +111,7 @@ export default function Dashboard() {
 
       {/* Stat tiles. Each tile spans three rows of the parent grid (label, number, note), so the numbers of
           tiles side by side stay on one line even when one label wraps to two lines on a phone. */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
         <Tile icon={CalendarCheck2} value={counts.bookingsToday} label={LABELS.bookingsToday}
           sub={`${counts.completed} completed · ${counts.stillToCome} still to come`} to="/day" />
         <Tile icon={Scissors} value={staff.working.length} label="Stylists working now"
@@ -120,6 +120,9 @@ export default function Dashboard() {
           sub={counts.needsAction ? "Bookings that can't happen as planned" : "Nothing to fix"} to="/needs-action" />
         <Tile icon={IndianRupee} value={rupees(counts.bookedValue)} label={LABELS.bookedValue}
           sub="Today, booked + completed" to="/summary" />
+        {/* 019 (PAY-1): money actually recorded today. Phones and tablets: across the full width under the 2 × 2 tiles */}
+        <Tile icon={Wallet} value={rupees(counts.collected)} label={LABELS.collected} className="col-span-2 xl:col-span-1"
+          sub={counts.paidCount ? `Online ${rupees(counts.collectedOnline)} · at the desk ${rupees(counts.collectedDesk)}` : "No payments recorded yet"} to="/day" />
       </div>
 
       {/* Charts right under the tiles (developer 2026-12-04: "the visual graphics on top") */}
@@ -448,10 +451,10 @@ const STATUS_TONE = {
   off: "bg-panel text-muted",
 };
 
-function Tile({ icon: Icon, alert = false, value, label, sub, to }) {
+function Tile({ icon: Icon, alert = false, value, label, sub, to, className = "" }) {
   // row-span-3 + subgrid: the label, number and note rows line up with the tile beside it
   return (
-    <Link to={to} className="card focus-ring group row-span-3 grid min-w-0 grid-rows-subgrid content-start gap-1.5 p-3.5 sm:gap-2 sm:p-5">
+    <Link to={to} className={`card focus-ring group row-span-3 grid min-w-0 grid-rows-subgrid content-start gap-1.5 p-3.5 sm:gap-2 sm:p-5 ${className}`}>
       <div className="flex items-start gap-2 text-sm leading-5 text-muted sm:items-center">
         <Icon size={16} className="mt-0.5 shrink-0 sm:mt-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 sm:truncate">{label}</span>

@@ -11,6 +11,7 @@ export const LABELS = {
   completed: "Completed",
   needsAction: "Needs action",
   bookedValue: "Booked value (not collected)",
+  collected: "Collected today",
   staff: "Stylists now",
 };
 
@@ -28,7 +29,16 @@ export function todayCounts(db, branchIds, now) {
     completed: today.filter((x) => x.state === "completed").length,
     needsAction: needsAction(db, branchIds).length,
     bookedValue: active.reduce((sum, x) => sum + priceOf(db, x), 0),
+    ...collectedOn(db, branchIds, now.date),
   };
+}
+
+/** 019 (PAY-1): payments RECORDED on that date (online via Razorpay, or marked by the desk), whatever the booking's
+ *  date. Only these count as money collected; booked value never does (rule K5). */
+export function collectedOn(db, branchIds, date) {
+  const paid = db.appointments.filter(inBranches(branchIds)).filter((x) => x.paid && x.paid.at.slice(0, 10) === date);
+  const sum = (f) => paid.filter(f).reduce((s, x) => s + x.paid.amount, 0);
+  return { collected: sum(() => true), collectedOnline: sum((x) => x.paid.method === "online"), collectedDesk: sum((x) => x.paid.method !== "online"), paidCount: paid.length };
 }
 
 /** The stylist's break covering the clock time (any branch), or null. */

@@ -38,4 +38,15 @@ export const config = {
       allowedSenders: (e.WHATSAPP_ALLOWED_SENDERS || "").split(",").map((x) => x.replace(/[\s-]/g, "")).filter((x) => /^\+[1-9][0-9]{7,14}$/.test(x)),
     };
   },
+  // Payments (019, decision PAY-1): Razorpay Payment Links. Read lazily; the values are never printed, logged or sent
+  // to the screens. A LIVE key (rzp_live_…) is refused unless PAYMENTS_LIVE=yes, which is set only after Razeen's
+  // written OK. Without keys, online links are off and the desk can still mark cash, card or UPI.
+  get payments() {
+    const e = process.env;
+    const keyId = (e.RAZORPAY_KEY_ID || "").trim();
+    return {
+      keyId, keySecret: (e.RAZORPAY_KEY_SECRET || "").trim(), webhookSecret: (e.RAZORPAY_WEBHOOK_SECRET || "").trim(),
+      live: keyId.startsWith("rzp_live_"), liveAllowed: (e.PAYMENTS_LIVE || "").trim() === "yes",
+    };
+  },
 };

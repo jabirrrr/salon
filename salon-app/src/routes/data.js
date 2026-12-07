@@ -12,6 +12,7 @@ import { requireBranch, logDenied, isGM, isManagerRole, OWNER_OR_MANAGER } from 
 import { createBooking, changeState, reschedule, parse, bookingSchema } from "../services/booking.js";
 import { searchSlots } from "../services/slots.js";
 import { requestFeedback } from "../services/whatsapp-feedback.js";
+import { getPayment, createPaymentLink, sendPaymentLink, markPaid, undoPayment } from "../services/payments.js";
 import { createBreak, withdrawBreak, breaksFor } from "../services/breaks.js";
 import { listNotifications, markNotificationsSeen } from "../services/notifications.js";
 import { listChats, openChat, takeOver, handBack, staffReply } from "../services/whatsapp-chats.js";
@@ -53,6 +54,9 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const appts = isStylist
     ? await q("SELECT * FROM appointments WHERE org_id=$1 AND staff_id=$2", [ctx.orgId, ctx.staffId])
     : await q("SELECT * FROM appointments WHERE org_id=$1 AND branch_id = ANY($2)", [ctx.orgId, branchIds]);
+  // 019 (PAY-1): which bookings are paid, how and when (never for stylists: they don't see money)
+  const paidRows = isStylist ? [] : await q("SELECT appointment_id, amount, method, paid_at FROM payments WHERE org_id=$1 AND status='paid' AND branch_id = ANY($2)", [ctx.orgId, branchIds]);
+  const paidOf = Object.fromEntries(paidRows.map((p) => [p.appointment_id, { amount: Number(p.amount), method: p.method, at: `${toLocal(p.paid_at).date}T${toLocal(p.paid_at).time}` }]));
   const customerIds = [...new Set(appts.map((a) => a.customer_id))];
   // F1: owner sees every salon customer; BM / receptionist only customers with a booking at their branches or added
   // at their branches (others are found with POST /api/customers/lookup, rate-limited); a stylist only their own
@@ -126,6 +130,7 @@ r.get("/bootstrap", wrap(async (req, res) => {
         cancel: a.cancel_reason ? { by: a.cancel_reason === "customer" ? "customer" : "salon", at: `${toLocal(a.cancelled_at).date}T${toLocal(a.cancelled_at).time}` } : undefined,
         isLate: a.is_late ?? undefined,
         rating: a.rating ? { stars: a.rating, comment: a.rating_comment ?? undefined } : undefined,
+        paid: paidOf[a.id],
       };
     }),
   });
@@ -151,6 +156,12 @@ r.post("/appointments/:id/complete", wrap(async (req, res) => {
   if (out.status === "completed") await requestFeedback(req.ctx.orgId, req.params.id);
   res.json(out);
 }));
+// 019 (PAY-1): customers pay after the visit: Razorpay link, WhatsApp, or the desk marks cash / card / UPI
+r.get("/appointments/:id/payment", wrap(async (req, res) => res.json(await getPayment(req.ctx, req, req.params.id))));
+r.post("/appointments/:id/payment/link", wrap(async (req, res) => res.json(await createPaymentLink(req.ctx, req, req.params.id, req.body))));
+r.post("/appointments/:id/payment/send", wrap(async (req, res) => res.json(await sendPaymentLink(req.ctx, req, req.params.id))));
+r.post("/appointments/:id/payment/mark", wrap(async (req, res) => res.json(await markPaid(req.ctx, req, req.params.id, req.body))));
+r.post("/appointments/:id/payment/undo", wrap(async (req, res) => res.json(await undoPayment(req.ctx, req, req.params.id, req.body))));
 r.post("/appointments/:id/reschedule", wrap(async (req, res) => res.status(201).json(await reschedule(req.ctx, req, req.params.id, req.body))));
 r.get("/appointments/:id/history", wrap(async (req, res) => {
   await deskOnly(req);   // F2: API contracts — O, BM, R only; stylists 403

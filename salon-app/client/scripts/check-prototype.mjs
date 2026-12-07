@@ -141,7 +141,20 @@ const ALL = ["north", "central", "south", "east", "west"];
 const NOWC = seed.NOW;
 const dbN = { ...db, breaks: [] };
 check("Dashboard: today's counts (all branches): 3 bookings, 0 still to come, 2 completed, 2 need action, ₹1,200",
-  same(D.todayCounts(dbN, ALL, NOWC), { bookingsToday: 3, stillToCome: 0, completed: 2, needsAction: 2, bookedValue: 1200 }), JSON.stringify(D.todayCounts(dbN, ALL, NOWC)));
+  same(D.todayCounts(dbN, ALL, NOWC), { bookingsToday: 3, stillToCome: 0, completed: 2, needsAction: 2, bookedValue: 1200,
+    collected: 0, collectedOnline: 0, collectedDesk: 0, paidCount: 0 }), JSON.stringify(D.todayCounts(dbN, ALL, NOWC)));
+// 019 (PAY-1): "Collected today" counts only payments RECORDED today at my branches, never booked value (K5)
+{
+  const paidDb = { ...dbN, appointments: dbN.appointments.map((x, i) => (i === 0 ? { ...x, paid: { amount: 450, method: "online", at: `${NOWC.date}T17:10` } }
+    : i === 1 ? { ...x, paid: { amount: 300, method: "cash", at: `${NOWC.date}T17:20` } } : i === 2 ? { ...x, paid: { amount: 999, method: "card", at: "2026-11-28T12:00" } } : x)) };
+  const mine = [paidDb.appointments[0].branch, paidDb.appointments[1].branch];
+  const c = D.collectedOn(paidDb, ALL, NOWC.date);
+  check("Payments: Collected today = online ₹450 + desk ₹300 (yesterday's ₹999 not counted); other branches left out",
+    same(c, { collected: 750, collectedOnline: 450, collectedDesk: 300, paidCount: 2 })
+      && D.collectedOn(paidDb, ALL.filter((b) => !mine.includes(b)), NOWC.date).collected === 0, JSON.stringify(c));
+  check("Payments: the tile says 'Collected today', booked value still says 'not collected'",
+    D.LABELS.collected === "Collected today" && D.LABELS.bookedValue === "Booked value (not collected)");
+}
 const cen = D.branchToday(dbN, "central", NOWC);
 check("Dashboard: Central card: 2 completed, 1 still booked (A16), next is B01, ST1 and ST2 working",
   cen.completed === 2 && cen.stillBooked === 1 && cen.next?.id === "B01" && same(cen.stylists.map((s) => `${s.st}:${s.status}`), ["ST1:working", "ST2:working"]));

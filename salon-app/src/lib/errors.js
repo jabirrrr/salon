@@ -48,6 +48,15 @@ export const MESSAGES = {
   CHAT_WINDOW_CLOSED: "WhatsApp only allows a typed reply within 24 hours of the customer's last message. Ask them to message the salon again, or call them.",
   CHAT_NOT_ALLOWED: "This number can't receive WhatsApp replies from the salon right now.",
   CHAT_SEND_FAILED: "WhatsApp didn't accept the message. Please try again in a moment.",
+  // 019 payments (PAY-1)
+  PAYMENT_NOT_DUE: "Payment can be taken once the visit has started, and not for cancelled, no-show or moved bookings.",
+  ALREADY_PAID: "This booking is already paid.",
+  NOT_PAID: "This booking isn't marked paid.",
+  NO_OPEN_LINK: "Make a payment link first.",
+  CANNOT_UNDO_ONLINE: "An online payment can't be undone here. Refund it in Razorpay's dashboard if needed.",
+  PAYMENTS_NOT_SET_UP: "Online payments aren't set up yet. You can still mark cash, card or UPI.",
+  PAYMENTS_LIVE_LOCKED: "Real (live) payments are switched off until the owner approves them. Use Razorpay test keys.",
+  PAYMENT_PROVIDER_FAILED: "Razorpay didn't answer. Please try again in a moment.",
 };
 
 const STATUS = {
@@ -56,6 +65,8 @@ const STATUS = {
   PASSWORD_CHANGE_REQUIRED: 403, WRONG_PASSWORD: 400, PASSWORD_TOO_WEAK: 400, SAME_PASSWORD: 400, EMAIL_TAKEN: 409, STAFF_NAME_TAKEN: 409,
   SERVICE_NOT_AT_BRANCH: 422, SHARED_STAFF_OWNER_ONLY: 403, OTHER_BRANCH_OWNER_ONLY: 403,
   CHAT_WINDOW_CLOSED: 422, CHAT_NOT_ALLOWED: 422, CHAT_SEND_FAILED: 502,
+  PAYMENT_NOT_DUE: 409, ALREADY_PAID: 409, NOT_PAID: 409, NO_OPEN_LINK: 409, CANNOT_UNDO_ONLINE: 409,
+  PAYMENTS_NOT_SET_UP: 422, PAYMENTS_LIVE_LOCKED: 422, PAYMENT_PROVIDER_FAILED: 502,
 };
 export const fail = (name, details) => new ApiError(STATUS[name] ?? 422, name, MESSAGES[name] ?? name, details);
 export const forbidden = () => new ApiError(403, "403", "You don't have access to this.");

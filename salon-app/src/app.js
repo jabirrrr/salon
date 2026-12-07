@@ -10,6 +10,7 @@ import { loadContext } from "./services/context.js";
 import authRoutes from "./routes/auth.js";
 import dataRoutes from "./routes/data.js";
 import { mountWhatsappDoor } from "./routes/whatsapp.js";
+import { razorpayWebhook } from "./services/payments.js";
 import { noStore, bodyErrors, clearSessionCookie, customerLookupLimit } from "./middleware/security.js";
 
 export function createApp() {
@@ -19,6 +20,9 @@ export function createApp() {
   app.use(helmet());
   app.use("/api", noStore);   // security review
   mountWhatsappDoor(app);     // Meta webhook: raw body + signature, so BEFORE the Origin check and express.json (WA-1)
+  // 019 (PAY-1): Razorpay tells us a link was paid. Raw body + signature, so also before the Origin check and express.json
+  app.post("/api/payments/razorpay-webhook", express.raw({ type: "application/json", limit: "100kb" }),
+    (req, res, next) => razorpayWebhook(req, res).catch(next));
   // Is the server up and can it reach the database? No sign-in needed; says nothing else (deploy check, PRD §39.10)
   app.get("/api/health", async (req, res) => {
     try { await pool.query("SELECT 1"); res.json({ ok: true }); }

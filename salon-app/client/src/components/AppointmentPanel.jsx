@@ -5,6 +5,7 @@ import { apptMinutes, endOf, isLate, hoursOn, stylistsAt, ERRORS, checkBooking, 
 import { fmtDate, fmtDateLong, fmtIso, fmtPhone, rupees, stamp, toHHMM, toMin } from "../lib/time.js";
 import { Avatar, Button, DemoTag, ErrorNote, Field, inputCls, SourceTag, StatePill } from "./ui.jsx";
 import Select from "./Select.jsx";
+import PaymentSection from "./PaymentSection.jsx";
 
 // W8 Appointment detail + cancel, and W9 Reschedule (same branch only, reason required).
 // SWAP-1: "Swap stylist" = a move to the SAME time with another stylist who is on shift, free and does this service.
@@ -109,6 +110,7 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
     appt.state === "completed" && { icon: CheckCheck, text: "Completed" },
     appt.state === "no_show" && { icon: UserX, text: "Marked no-show" },
     appt.rating && { icon: Star, text: `Rated ${appt.rating.stars}★${appt.rating.comment ? ` · "${appt.rating.comment}"` : ""} (internal only)` },
+    appt.paid && { icon: CheckCheck, text: `Paid ${rupees(appt.paid.amount)} (${appt.paid.method === "online" ? "online" : appt.paid.method === "upi" ? "UPI at the desk" : appt.paid.method === "card" ? "card machine" : "cash"})` },
   ].filter(Boolean);
 
   return (
@@ -266,6 +268,8 @@ export default function AppointmentPanel({ apptId, onClose, onOpen }) {
             <ErrorNote result={result} />
           </div>
         )}
+        {/* 019 (PAY-1): the customer pays after the visit (desk only; started or completed bookings) */}
+        <PaymentSection appt={appt} />
       </aside>
     </div>
   );
