@@ -46,6 +46,8 @@ r.get("/bootstrap", wrap(async (req, res) => {
   const staffServices = await q("SELECT staff_id, service_id FROM staff_services WHERE org_id=$1", [ctx.orgId]);   // SWAP-1
   const services = await q("SELECT * FROM services WHERE org_id=$1 ORDER BY duration_minutes", [ctx.orgId]);
   const servicesOff = await q("SELECT branch_id, service_id FROM branch_services_off WHERE org_id=$1", [ctx.orgId]);   // BM-2
+  // 020: what each combo includes, in order; items sharing a group are "one of these"
+  const comboItems = await q("SELECT combo_id, item_id, choice_group FROM service_combo_items WHERE org_id=$1 ORDER BY combo_id, position", [ctx.orgId]);
   const closures = await q("SELECT * FROM branch_closures WHERE org_id=$1 AND withdrawn_at IS NULL", [ctx.orgId]);
   // F3: stylists see only their own absences
   const absences = isStylist
@@ -103,7 +105,10 @@ r.get("/bootstrap", wrap(async (req, res) => {
     staffServices: staffServices.map((r) => ({ stylist: r.staff_id, service: r.service_id })),   // SWAP-1: none for a stylist = every service
     services: services.map((s) => ({ id: s.id, org: s.org_id, name: s.name, minutes: s.duration_minutes, buffer: s.buffer_minutes,
       price: isStylist ? undefined : s.price, whatsapp: s.bookable_on_whatsapp, active: s.active, audience: s.audience,
-      branch: s.branch_id ?? null })),   // BM-2: null = every branch, else that branch only
+      branch: s.branch_id ?? null,   // BM-2: null = every branch, else that branch only
+      category: s.category ?? null, description: s.description ?? null,   // 020
+      includes: (() => { const it = comboItems.filter((x) => x.combo_id === s.id); return it.length ? it.map((x) => ({ id: x.item_id, group: x.choice_group })) : undefined; })(),
+    })),
     servicesOff: servicesOff.map((r) => ({ branch: r.branch_id, service: r.service_id })),   // BM-2: salon-wide service not offered there
     customers: customers.map((c) => ({ id: c.id, org: c.org_id, name: c.display_name, phone: c.phone_e164 ?? null, createdVia: c.created_via,
       gender: c.gender ?? null,   // 011: men | women | all, chosen once on WhatsApp

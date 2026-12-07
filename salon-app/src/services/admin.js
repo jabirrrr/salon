@@ -39,16 +39,20 @@ const name = z.string().trim().min(1).max(60);
 const minutes = z.number().int().min(5).max(600);
 const buffer = z.number().int().min(0).max(60);
 const audience = z.enum(["all", "men", "women"]);   // 011: who the service is for (filters the WhatsApp service list)
+// 020: optional category and short description ("" or null clears them)
+const category = z.string().trim().max(40).nullable().transform((v) => (v ? v.replace(/\s+/g, " ") : null));
+const description = z.string().trim().max(300).nullable().transform((v) => v || null);
 const createServiceSchema = z.object({
   name, duration_minutes: minutes, buffer_minutes: buffer, price: money, bookable_on_whatsapp: z.boolean().optional(),
-  audience: audience.optional(),
+  audience: audience.optional(), category: category.optional(), description: description.optional(),
   branch_id: z.string().min(1).max(64).nullable().optional(),   // BM-2: null/absent = every branch (owner); a branch = that branch only
 }).strict();
 const editServiceSchema = z.object({
   name: name.optional(), duration_minutes: minutes.optional(), buffer_minutes: buffer.optional(), price: money.optional(),
   bookable_on_whatsapp: z.boolean().optional(), active: z.boolean().optional(), audience: audience.optional(),
+  category: category.optional(), description: description.optional(),
 }).strict().refine((b) => Object.keys(b).length > 0, "send at least one field");
-const SERVICE_COLUMNS = ["name", "duration_minutes", "buffer_minutes", "price", "bookable_on_whatsapp", "active", "audience"];
+const SERVICE_COLUMNS = ["name", "duration_minutes", "buffer_minutes", "price", "bookable_on_whatsapp", "active", "audience", "category", "description"];
 
 /** 23505 on either services name index -> SERVICE_NAME_TAKEN (our shape, no constraint names). */
 const dupName = (e) => e?.code === "23505" && ["services_org_id_name_key", "services_org_lower_name"].includes(e.constraint);
@@ -59,7 +63,8 @@ async function nameTaken(c, orgId, svcName, exceptId = null) {
 }
 
 export const serviceOut = (s) => ({ id: s.id, name: s.name, duration_minutes: s.duration_minutes, buffer_minutes: s.buffer_minutes,
-  price: s.price, bookable_on_whatsapp: s.bookable_on_whatsapp, active: s.active, audience: s.audience, branch_id: s.branch_id ?? null });
+  price: s.price, bookable_on_whatsapp: s.bookable_on_whatsapp, active: s.active, audience: s.audience, branch_id: s.branch_id ?? null,
+  category: s.category ?? null, description: s.description ?? null });
 
 /** POST /api/services -> 201 { id } — owner (any branch or salon-wide); branch manager: a service for their own branch only. */
 export async function createService(ctx, req, body) {
@@ -78,12 +83,14 @@ export async function createService(ctx, req, body) {
       if (await nameTaken(c, ctx.orgId, b.name)) throw fail("SERVICE_NAME_TAKEN");
       const wa = b.bookable_on_whatsapp ?? true;
       const aud = b.audience ?? "all";
+      const cat = b.category ?? null, desc = b.description ?? null;
       const { rows: [{ id }] } = await c.query(
-        `INSERT INTO services (org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active, audience, branch_id)
-         VALUES ($1,$2,$3,$4,$5,$6,true,$7,$8) RETURNING id`,
-        [ctx.orgId, b.name, b.duration_minutes, b.buffer_minutes, b.price, wa, aud, branchId]);
+        `INSERT INTO services (org_id, name, duration_minutes, buffer_minutes, price, bookable_on_whatsapp, active, audience, branch_id, category, description)
+         VALUES ($1,$2,$3,$4,$5,$6,true,$7,$8,$9,$10) RETURNING id`,
+        [ctx.orgId, b.name, b.duration_minutes, b.buffer_minutes, b.price, wa, aud, branchId, cat, desc]);
       await audit(c, ctx, "service", id, "created", null,
-        { name: b.name, duration_minutes: b.duration_minutes, buffer_minutes: b.buffer_minutes, price: b.price, bookable_on_whatsapp: wa, active: true, audience: aud, branch_id: branchId });
+        { name: b.name, duration_minutes: b.duration_minutes, buffer_minutes: b.buffer_minutes, price: b.price, bookable_on_whatsapp: wa, active: true, audience: aud, branch_id: branchId,
+          category: cat, description: desc });
       return { id };
     });
   } catch (e) { if (dupName(e)) throw fail("SERVICE_NAME_TAKEN"); throw e; }

@@ -8,6 +8,7 @@ import Select from "../components/Select.jsx";
 import {
   AUDIENCES, groupByAudience, BUFFER_CHOICES, WEEKDAYS, timeChoices, checkServiceForm, serviceChanges, checkStaffForm,
   affectedCount, affectedText, setupErrorMessage, serviceIdsChange, suggestShifts,
+  categoriesOf, byCategory, includesText, NO_CATEGORY, CATEGORY_ORDER, SERVICE_LIMITS,
 } from "../lib/setup.js";
 
 // W4 Services (2026-12-04: the people moved to the Staff page, pages/Staff.jsx, which reuses AddPersonModal,
@@ -22,8 +23,12 @@ export default function Setup() {
   const canManage = isOwner || isManager;
   const mine = myBranches.map((b) => b.id);
   // a manager sees salon-wide services and their own branch's ones (not other branches' own services)
-  const services = db.services.filter((s) => s.org === user.org && (isOwner || !s.branch || mine.includes(s.branch)));
+  const all = db.services.filter((s) => s.org === user.org && (isOwner || !s.branch || mine.includes(s.branch)));
   const [editService, setEditService] = useState(null); // null | "new" | service
+  // 020: a long menu (the sample list has 70 services) is easier with a category filter
+  const cats = categoriesOf(all);
+  const [cat, setCat] = useState("");
+  const services = byCategory(cat ? all.filter((s) => (s.category || NO_CATEGORY) === cat) : all);
 
   return (
     <Shell title="Services" subtitle={isOwner ? org.name : `${myBranches.map((b) => b.name).join(", ")}${isManager ? " · you manage their services" : ""}`} showBranch={false}>
@@ -32,6 +37,12 @@ export default function Setup() {
           <h2 className="flex items-center gap-2 text-base font-medium"><Scissors size={16} /> Services</h2>
           {canManage && <Button variant="primary" icon={Plus} onClick={() => setEditService("new")}>Add service</Button>}
         </div>
+        {cats.length > 1 && (
+          <div className="mb-4 w-full sm:w-72">
+            <Select value={cat} onChange={setCat} aria-label="Category"
+              options={[{ value: "", label: `All categories · ${all.length}` }, ...cats.map((c) => ({ value: c.category, label: `${c.category} · ${c.count}` }))]} />
+          </div>
+        )}
         <div className="grid gap-4 lg:grid-cols-2">
           {groupByAudience(services).map((g) => (
             <div key={g.value}>
@@ -131,6 +142,7 @@ function ServiceRow({ s, mine, onEdit }) {
         <div className={`min-w-0 flex-1 ${off ? "text-muted" : ""}`}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
             {s.name}
+            {s.category && <span className="whitespace-nowrap rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">{s.category}</span>}
             {off && <span className="whitespace-nowrap rounded-full bg-neutral-soft px-2 py-0.5 text-xs font-medium text-neutral">Switched off</span>}
           </div>
           <div className="label">
@@ -138,6 +150,10 @@ function ServiceRow({ s, mine, onEdit }) {
             {s.branch ? ` · only at ${branchName(s.branch)}` : ""}
             {isOwner && offAt.length ? ` · not offered at ${offAt.map(branchName).join(", ")}` : ""}
           </div>
+          {/* 020: what a combo includes (from its links), else the short description */}
+          {includesText(s, db.services)
+            ? <p className="mt-1 text-xs text-muted"><span className="font-medium text-ink">Includes:</span> {includesText(s, db.services)}</p>
+            : s.description && <p className="mt-1 text-xs text-muted">{s.description}</p>}
         </div>
         <Switch label={<><MessageCircle size={14} className="text-muted" /> WhatsApp</>} checked={s.whatsapp} disabled={!inCharge || off} onChange={toggleWhatsApp}
           title={inCharge ? (off ? "Switch the service back on first" : undefined) : "Shared by every branch: only the owner changes this"} />
@@ -182,6 +198,7 @@ function ServiceModal({ service, services, branchChoices, isOwner, onClose }) {
   const [form, setForm] = useState({
     name: service?.name ?? "", minutes: String(service?.minutes ?? ""), buffer: service?.buffer ?? 0, price: String(service?.price ?? ""),
     audience: service ? service.audience ?? "all" : "",   // a new service must say who it's for
+    category: service?.category ?? "", description: service?.description ?? "",   // 020, optional
     // BM-2: where a NEW service is offered. Owner: every branch (""), or one branch. Manager: one of their branches.
     where: isOwner ? "" : branchChoices[0]?.id ?? "",
   });
@@ -238,6 +255,21 @@ function ServiceModal({ service, services, branchChoices, isOwner, onClose }) {
           <Select value={form.audience} onChange={set("audience")} aria-label="For" placeholder="Choose…" options={AUDIENCES} />
           <FieldError text={errors.audience} />
         </Field>
+        <Field label="Category (optional)" hint="Groups the Services page, for example Haircuts or Combos">
+          <input className={inputCls} value={form.category} maxLength={SERVICE_LIMITS.categoryMax} list="service-categories"
+            onChange={(e) => set("category")(e.target.value)} placeholder="For example: Haircuts" />
+          <datalist id="service-categories">
+            {[...new Set([...CATEGORY_ORDER, ...services.map((s) => s.category).filter(Boolean)])].map((c) => <option key={c} value={c} />)}
+          </datalist>
+          <FieldError text={errors.category} />
+        </Field>
+        <div className="sm:col-span-2">
+          <Field label="Short description (optional)" hint="One line the desk sees on the Services page">
+            <textarea className={`${inputCls} min-h-16`} value={form.description} maxLength={SERVICE_LIMITS.descriptionMax} rows={2}
+              onChange={(e) => set("description")(e.target.value)} placeholder="For example: Scissor and clipper cut with a neat finish." />
+            <FieldError text={errors.description} />
+          </Field>
+        </div>
         {isNew && (
           <div className="sm:col-span-2">
             <Field label="Offered at" hint={isOwner ? "Every branch, or one branch only" : "Your branch only; services for every branch are the owner's"}>

@@ -233,6 +233,27 @@ check("TPL-2: trending styles = templates counted per customer note, most first,
   && P.trendingStyles({}).length === 0 && P.trendingStyles({ customers: [{ id: "c", note: { text: "Bob cut" } }] })[0].photo === null);
 
 const SU = await import("../src/lib/setup.js");
+// 020 (sample menu): categories in page order with counts, "Other" last; combos read "A + B or C + D"; category and
+// description go to the API only when the form has them ("" clears)
+{
+  const menu = [
+    { id: "a", name: "Gold Facial", category: "Face care" }, { id: "b", name: "Classic Haircut", category: "Haircuts" },
+    { id: "c", name: "Beard Design", category: "Beard and shave" }, { id: "d", name: "Classic Shave", category: "Beard and shave" },
+    { id: "e", name: "Bridal makeup", category: null }, { id: "f", name: "Zumba", category: "Extras" },
+    { id: "g", name: "Groom Combo", category: "Combos", includes: [{ id: "b", group: 1 }, { id: "c", group: 2 }, { id: "d", group: 2 }, { id: "a", group: 3 }] },
+  ];
+  check("Services: categories in page order with counts (others A–Z, then Other); sorted by category then name",
+    same(SU.categoriesOf(menu).map((c) => `${c.category}:${c.count}`), ["Haircuts:1", "Beard and shave:2", "Face care:1", "Combos:1", "Extras:1", "Other:1"])
+      && same(SU.byCategory(menu).map((x) => x.id), ["b", "c", "d", "a", "g", "f", "e"]), JSON.stringify(SU.categoriesOf(menu)));
+  check("Services: a combo reads 'Classic Haircut + Beard Design or Classic Shave + Gold Facial'; other services: null",
+    SU.includesText(menu[6], menu) === "Classic Haircut + Beard Design or Classic Shave + Gold Facial" && SU.includesText(menu[0], menu) === null);
+  const f = SU.checkServiceForm({ name: "Gold Facial", minutes: "60", price: "1500", category: "  Face   care ", description: " Full facial. " }, []);
+  check("Services: category and description cleaned for the API; empty = none; too long refused",
+    f.ok && f.body.category === "Face care" && f.body.description === "Full facial."
+      && SU.checkServiceForm({ name: "X", minutes: "30", price: "1", category: "", description: "" }, []).body.category === null
+      && !!SU.checkServiceForm({ name: "X", minutes: "30", price: "1", category: "y".repeat(41) }, []).errors.category
+      && !("category" in SU.checkServiceForm({ name: "X", minutes: "30", price: "1" }, []).body));
+}
 check("SVC-1: service form turns inputs into the API body; refuses empty name, duplicate name, odd minutes and bad price in plain words",
   same(SU.checkServiceForm({ name: "  Eyebrow  threading ", minutes: "30", buffer: 5, price: "250" }, seed.SERVICES).body, { name: "Eyebrow threading", duration_minutes: 30, buffer_minutes: 5, price: 250 })
   && SU.checkServiceForm({ name: "", minutes: "30", price: "1" }, []).errors.name

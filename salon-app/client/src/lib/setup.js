@@ -2,7 +2,7 @@
 // the server checks everything again.
 import { toHHMM, toMin } from "./time.js";
 
-export const SERVICE_LIMITS = { nameMax: 60, minMinutes: 5, maxMinutes: 480, maxBuffer: 60, maxPrice: 1000000 };
+export const SERVICE_LIMITS = { nameMax: 60, minMinutes: 5, maxMinutes: 480, maxBuffer: 60, maxPrice: 1000000, categoryMax: 40, descriptionMax: 300 };
 export const BUFFER_CHOICES = [0, 5, 10, 15, 20, 30, 45, 60];
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7]; // ISO: 1 = Monday … 7 = Sunday
 
@@ -45,8 +45,42 @@ export function checkServiceForm(form, existing = [], selfId = null) {
   const audience = form.audience;
   if (audience !== undefined && !AUDIENCES.some((a) => a.value === audience)) errors.audience = "Choose who it's for: Men, Women or Everyone.";
 
+  // 020: optional category and short description (empty = none)
+  const category = form.category === undefined ? undefined : String(form.category).trim().replace(/\s+/g, " ") || null;
+  const description = form.description === undefined ? undefined : String(form.description).trim() || null;
+  if (category && category.length > L.categoryMax) errors.category = `Keep the category under ${L.categoryMax} letters.`;
+  if (description && description.length > L.descriptionMax) errors.description = `Keep the description under ${L.descriptionMax} letters.`;
+
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, body: { name, duration_minutes: minutes, buffer_minutes: buffer, price, ...(audience !== undefined ? { audience } : {}) } };
+  return { ok: true, body: { name, duration_minutes: minutes, buffer_minutes: buffer, price, ...(audience !== undefined ? { audience } : {}),
+    ...(category !== undefined ? { category } : {}), ...(description !== undefined ? { description } : {}) } };
+}
+
+/** 020: the Services page's category order (the sample menu's order first, then any others A–Z, then "no category"). */
+export const CATEGORY_ORDER = ["Haircuts", "Beard and shave", "Hair spa", "Hair colour", "Hair treatments", "Face care",
+  "Massage", "De-tan", "Waxing", "Nail care", "Groom styling", "Combos"];
+export const NO_CATEGORY = "Other";
+const catRank = (c) => { const i = CATEGORY_ORDER.indexOf(c ?? NO_CATEGORY); return i >= 0 ? i : c ? CATEGORY_ORDER.length : CATEGORY_ORDER.length + 1; };
+/** The categories in use, in page order, with how many services each has. */
+export function categoriesOf(services) {
+  const n = new Map();
+  for (const s of services) { const c = s.category || NO_CATEGORY; n.set(c, (n.get(c) ?? 0) + 1); }
+  return [...n.entries()].sort(([a], [b]) => catRank(a === NO_CATEGORY ? null : a) - catRank(b === NO_CATEGORY ? null : b) || a.localeCompare(b))
+    .map(([category, count]) => ({ category, count }));
+}
+/** Services sorted by category (page order), then name. */
+export const byCategory = (services) => [...services].sort((a, b) =>
+  catRank(a.category || null) - catRank(b.category || null) || String(a.category ?? "").localeCompare(String(b.category ?? "")) || a.name.localeCompare(b.name));
+/** A combo's contents as text: "Classic Haircut + Beard Design or Classic Shave + …" (null if it isn't a combo). */
+export function includesText(service, services) {
+  if (!service.includes?.length) return null;
+  const name = (id) => services.find((x) => x.id === id)?.name ?? "a removed service";
+  const groups = [];
+  for (const it of service.includes) {
+    const last = groups[groups.length - 1];
+    if (last && last.group === it.group) last.names.push(name(it.id)); else groups.push({ group: it.group, names: [name(it.id)] });
+  }
+  return groups.map((g) => g.names.join(" or ")).join(" + ");
 }
 
 /** Who a service is for (migration 011). WhatsApp shows it only to customers who chose that list (or "Show all"). */
@@ -70,7 +104,8 @@ export function servicesForGender(services, gender) {
 
 /** Only the fields that changed, for PUT /api/services/:id. */
 export function serviceChanges(service, body) {
-  const before = { name: service.name, duration_minutes: service.minutes, buffer_minutes: service.buffer ?? 0, price: service.price, audience: service.audience ?? "all" };
+  const before = { name: service.name, duration_minutes: service.minutes, buffer_minutes: service.buffer ?? 0, price: service.price, audience: service.audience ?? "all",
+    category: service.category ?? null, description: service.description ?? null };
   return Object.fromEntries(Object.entries(body).filter(([k, v]) => before[k] !== v));
 }
 
