@@ -12,7 +12,7 @@ import { logDenied } from "./context.js";
 import { handleMessage } from "./whatsapp-chat.js";
 import { makeDeps } from "./whatsapp-db.js";
 import { noteInbound, noteOutbound, afterBot, needPersonFor, displayText, PERSON_REPLY } from "./whatsapp-chats.js";
-import { toInteractive } from "./whatsapp-sender.js";
+import { toInteractive, toLinkButton } from "./whatsapp-sender.js";
 import { remove as removePhoto } from "./photo-storage.js";
 import { requestFeedback } from "./whatsapp-feedback.js";
 
@@ -26,6 +26,12 @@ function pick(n) {
   const c = DEMO_CUSTOMERS.find((x) => String(x.n) === String(n));
   if (!c) throw fail("VALIDATION_FAILED", { customer: "Choose demo customer 1, 2 or 3." });
   return c;
+}
+
+/** A payment link sent by the desk: WhatsApp shows it as one "Pay ₹400" button that opens the link (toLinkButton). */
+function linkOf(text) {
+  const i = toLinkButton(text);
+  return i ? { kind: "link", body: i.body.text, label: i.action.parameters.display_text, url: i.action.parameters.url } : null;
 }
 
 /** Buttons / list rows the customer could tap, from the bot's reply text (same rule as real WhatsApp). */
@@ -48,7 +54,7 @@ export async function demoState(ctx, req, n) {
        LEFT JOIN memberships m ON m.org_id = c.org_id AND m.id = c.handled_by LEFT JOIN users mu ON mu.id = m.user_id
       WHERE c.org_id=$1 AND c.sender_e164=$2`, [orgId, c.phone])).rows[0] ?? null;
   const messages = chat ? (await pool.query(
-    `SELECT x.id, x.direction, x.body, x.created_at, mu.display_name AS sent_by
+    `SELECT x.id, x.direction, x.kind, x.body, x.created_at, mu.display_name AS sent_by
        FROM whatsapp_messages x LEFT JOIN memberships m ON m.org_id = x.org_id AND m.id = x.sent_by LEFT JOIN users mu ON mu.id = m.user_id
       WHERE x.org_id=$1 AND x.chat_id=$2 ORDER BY x.created_at, x.id LIMIT 300`, [orgId, chat.id])).rows : [];
   const customer = (await pool.query("SELECT id, display_name FROM customers WHERE org_id=$1 AND phone_e164=$2", [orgId, c.phone])).rows[0] ?? null;
@@ -69,7 +75,7 @@ export async function demoState(ctx, req, n) {
       id: String(x.id), from: x.direction === "in" ? "customer" : x.sent_by ? "staff" : "bot", by: x.sent_by ?? null,
       text: x.body ?? "(message erased after 30 days)", at: x.created_at,
       // buttons on every bot message, as on a phone; only the latest can still be tapped
-      choices: x.direction === "out" && !x.sent_by && x.body ? choicesOf(x.body) : null,
+      choices: x.direction !== "out" || !x.body ? null : x.kind === "payment_link" ? linkOf(x.body) : !x.sent_by ? choicesOf(x.body) : null,
       active: x === last,
     })),
     bookings: bookings.map((a) => { const s = toLocal(a.start_at); return {

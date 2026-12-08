@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bot, CalendarCheck, ChevronDown, Eye, List, MapPin, MessageCircle, RotateCcw, Send, ShieldCheck, Star, Trash2 } from "lucide-react";
+import { Bot, CalendarCheck, ChevronDown, ExternalLink, Eye, List, MapPin, MessageCircle, RotateCcw, Send, ShieldCheck, Star, Trash2 } from "lucide-react";
 import { BubblesSkel } from "../components/Skeleton.jsx";
 import Shell from "../components/Shell.jsx";
 import { request, useStore } from "../store.jsx";
@@ -160,6 +160,13 @@ export default function WhatsAppDemo() {
                               className="focus-ring block w-full py-3 text-center text-sm font-medium text-[#027eb5] hover:bg-panel disabled:opacity-50 disabled:hover:bg-transparent md:py-2">{o.label}</button>
                           ))}
                         </div>
+                      )}
+                      {/* a payment link from the desk: one button that opens Razorpay's page (stays tappable, as on WhatsApp) */}
+                      {m.choices?.kind === "link" && (
+                        <a href={m.choices.url} target="_blank" rel="noreferrer noopener"
+                          className="focus-ring -mx-3 -mb-2 mt-1.5 flex w-[calc(100%+1.5rem)] items-center justify-center gap-1.5 border-t border-line py-3 text-sm font-medium text-[#027eb5] hover:bg-panel md:py-2">
+                          <ExternalLink size={15} aria-hidden="true" /> {m.choices.label}
+                        </a>
                       )}
                       {m.choices?.kind === "list" && (
                         <button disabled={busy || !m.active} onClick={() => setListOpen(true)}

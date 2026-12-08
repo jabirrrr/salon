@@ -63,6 +63,23 @@ function row(label) {
   return { title: clip(label, 24), description: clip(label, 72) };
 }
 
+/**
+ * A link button (payments, developer 2026-12-08: "like buttons in the chats"): a message whose last two lines are a
+ * short label (at most 20 characters, WhatsApp's limit) and an https link becomes WhatsApp's "cta_url" message: the
+ * text above, with one button that opens the link. Only when the sender asks for it (sendText … { linkButton: true }).
+ * If WhatsApp refuses it, the same text goes as plain text, label and link on their own lines, so nothing is lost.
+ */
+export function toLinkButton(text) {
+  const lines = String(text).split("\n");
+  if (lines.length < 3) return null;
+  const url = lines[lines.length - 1].trim();
+  const label = lines[lines.length - 2].trim();
+  if (!/^https:\/\/\S+$/.test(url) || !label || label.length > 20) return null;
+  const body = lines.slice(0, -2).join("\n").trim();
+  if (!body || body.length > 1024) return null;
+  return { type: "cta_url", body: { text: body }, action: { name: "cta_url", parameters: { display_text: label, url } } };
+}
+
 async function post(phoneNumberId, provider, payload) {
   const { url, headers } = route(phoneNumberId, provider);
   const res = await fetch(url, {
@@ -83,17 +100,21 @@ async function post(phoneNumberId, provider, payload) {
   return { id: j?.messages?.[0]?.id ?? null };
 }
 
-/** @returns {Promise<{ id: string|null }>} Meta's message id when known. Throws Error("send failed <status>") — no body, no token. */
-export async function sendText(phoneNumberId, toE164, body, provider) {
+/**
+ * @param {{ linkButton?: boolean }} [opts] linkButton: send the last two lines (label, https link) as a button (toLinkButton)
+ * @returns {Promise<{ id: string|null }>} Meta's message id when known. Throws Error("send failed <status>") — no body, no token.
+ */
+export async function sendText(phoneNumberId, toE164, body, provider, { linkButton = false } = {}) {
   const to = String(toE164).replace(/\D/g, "");
   if (isDemoNumber(to)) return { id: null };   // WhatsApp demo: its fake numbers never leave the server
   if (config.isTest) {
     if (failNext) { failNext = false; throw new Error("send failed (fake)"); }
-    sentInTests.push({ phoneNumberId, to: `+${to}`, body, provider: provider ?? config.whatsapp.provider, interactive: toInteractive(body) });
+    sentInTests.push({ phoneNumberId, to: `+${to}`, body, provider: provider ?? config.whatsapp.provider,
+      interactive: linkButton ? toLinkButton(body) : toInteractive(body) });
     return { id: null };
   }
   const text = { messaging_product: "whatsapp", to, type: "text", text: { body, preview_url: false } };
-  const interactive = toInteractive(body);
+  const interactive = linkButton ? toLinkButton(body) : toInteractive(body);
   if (interactive) {
     try { return await post(phoneNumberId, provider, { messaging_product: "whatsapp", to, type: "interactive", interactive }); }
     catch (e) { console.warn(`[whatsapp] buttons refused, sending plain text: ${String(e.message).slice(0, 40)}`); }

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 process.env.NODE_ENV = "test";
 process.env.TEST_DATABASE_URL ||= "postgres://unused";
-const { toInteractive } = await import("../src/services/whatsapp-sender.js");
+const { toInteractive, toLinkButton } = await import("../src/services/whatsapp-sender.js");
 
 test("main menu → 3 reply buttons with ids 1–3; the '(Reply with a number)' hint is dropped", () => {
   const i = toInteractive("Hi Asha! 👋 What would you like to do?\n1 Book\n2 My bookings\n3 Help\n(Reply with a number)");
@@ -83,4 +83,18 @@ test("no numbered choices, numbers out of order, or more than 10 → plain text 
   assert.equal(toInteractive("Welcome to Demo Salon! What's your name?"), null);
   assert.equal(toInteractive("Pick:\n1 A\n3 B"), null);
   assert.equal(toInteractive("Pick:\n" + Array.from({ length: 11 }, (_, k) => `${k + 1} Item`).join("\n")), null);
+});
+
+test("link button (payments): the last two lines, a short label and an https link, become one cta_url button", () => {
+  const i = toLinkButton("Hi Asha, your bill for Haircut is ₹400.\nTap the button below to pay.\nPay ₹400\nhttps://rzp.io/rzp/abc123");
+  assert.deepEqual(i, { type: "cta_url", body: { text: "Hi Asha, your bill for Haircut is ₹400.\nTap the button below to pay." },
+    action: { name: "cta_url", parameters: { display_text: "Pay ₹400", url: "https://rzp.io/rzp/abc123" } } });
+});
+
+test("link button: no https link last, a label over 20 characters, or no text above → plain text (null)", () => {
+  assert.equal(toLinkButton("Hi\nPay ₹400\nhttp://rzp.io/rzp/abc"), null, "http, not https");
+  assert.equal(toLinkButton("Hi\nPay ₹400\nhttps://rzp.io/a b"), null, "a space in the link");
+  assert.equal(toLinkButton("Hi\nPay the full bill now please\nhttps://rzp.io/rzp/abc"), null, "label too long for WhatsApp");
+  assert.equal(toLinkButton("Pay ₹400\nhttps://rzp.io/rzp/abc"), null, "no message above the button");
+  assert.equal(toLinkButton("Hi Asha! What would you like to do?\n1 Book\n2 My bookings"), null);
 });

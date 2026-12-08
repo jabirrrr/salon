@@ -108,7 +108,7 @@ async function sendReceipt(row) {
 }
 
 /** Send one WhatsApp message to the booking's customer through the salon's number (the same rules as staff replies). */
-async function sendToCustomer(orgId, a, text, sentBy, kind, strict = true) {
+async function sendToCustomer(orgId, a, text, sentBy, kind, strict = true, opts = {}) {
   const demo = isDemoNumber(a.phone_e164);
   const pnid = (await pool.query("SELECT whatsapp_phone_number_id AS pnid FROM orgs WHERE id=$1", [orgId])).rows[0]?.pnid;
   const provider = doorFor(pnid);
@@ -118,7 +118,7 @@ async function sendToCustomer(orgId, a, text, sentBy, kind, strict = true) {
   if (!demo) {
     if (!provider || !senderAllowed(a.phone_e164)) { if (strict) throw fail("CHAT_NOT_ALLOWED"); return false; }
     if (!chat?.open) { if (strict) throw fail("CHAT_WINDOW_CLOSED"); return false; }
-    try { await sendText(pnid, a.phone_e164, text, provider); }
+    try { await sendText(pnid, a.phone_e164, text, provider, opts); }
     catch (e) { console.error(`[payments] WhatsApp send failed: ${String(e.message).slice(0, 40)}`); if (strict) throw fail("CHAT_SEND_FAILED"); return false; }
   }
   if (chat) await noteOutbound(orgId, chat.id, { kind, customerId: a.customer_id, body: text, sentBy });
@@ -220,9 +220,12 @@ export async function sendPaymentLink(ctx, req, id) {
   const open = (await pool.query("SELECT * FROM payments WHERE org_id=$1 AND appointment_id=$2 AND status='pending' AND link_url IS NOT NULL",
     [ctx.orgId, a.id])).rows[0];
   if (!open) throw fail("NO_OPEN_LINK");
-  const text = `Hi ${a.customer}, thank you for visiting ${a.branch}! Here is your payment link for ${a.service}, ${rupees(open.amount)}:\n` +
-    `${open.link_url}\nPay securely by UPI, card or netbanking on Razorpay's page.`;
-  await sendToCustomer(ctx.orgId, a, text, ctx.membershipId, "payment_link");
+  // WhatsApp shows the last two lines as one "Pay ₹400" button that opens Razorpay's page (toLinkButton). The chat log
+  // keeps this same text; if WhatsApp refuses the button, the customer gets it as plain text with the link.
+  const text = `Hi ${a.customer}, thank you for visiting ${a.branch}! Your bill for ${a.service} is ${rupees(open.amount)}.\n` +
+    `Tap the button below to pay securely by UPI, card or netbanking on Razorpay's page.\n` +
+    `Pay ${rupees(open.amount)}\n${open.link_url}`;
+  await sendToCustomer(ctx.orgId, a, text, ctx.membershipId, "payment_link", true, { linkButton: true });
   await pool.query("UPDATE payments SET sent_on_whatsapp_at=now() WHERE id=$1", [open.id]);
   return summary(ctx, a);
 }

@@ -189,9 +189,14 @@ test("WhatsApp: only to a customer on the allowed list, inside the 24-hour windo
   r = await act(rc, "P2", "send");
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.ok(r.body.link.sentAt);
-  const sent = fakeOutbox.all().filter((m) => m.to === PHONE).map((m) => m.body);
-  assert.equal(sent.length, 1);
-  assert.match(sent[0], /Here is your payment link for Haircut – Men, ₹400:\nhttps:\/\/rzp\.io\/i\/fake\d+/);
+  const out = fakeOutbox.all().filter((m) => m.to === PHONE);
+  assert.equal(out.length, 1);
+  assert.match(out[0].body, /Your bill for Haircut – Men is ₹400\.\n.*\nPay ₹400\nhttps:\/\/rzp\.io\/i\/fake\d+$/);
+  // WhatsApp gets one "Pay ₹400" button that opens the link (cta_url), not the bare link
+  assert.equal(out[0].interactive?.type, "cta_url");
+  assert.equal(out[0].interactive.action.parameters.display_text, "Pay ₹400");
+  assert.match(out[0].interactive.action.parameters.url, /^https:\/\/rzp\.io\/i\/fake\d+$/);
+  assert.doesNotMatch(out[0].interactive.body.text, /https:/, "the link is behind the button");
   assert.equal((await pool.query("SELECT count(*)::int n FROM whatsapp_messages WHERE kind='payment_link'")).rows[0].n, 1, "kept in the chat");
   fakeOutbox.clear();
   fakeRazorpay.pay(await linkId("P2"), "upi");

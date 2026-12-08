@@ -207,3 +207,27 @@ test("Finish the visit (demo only): the next booking is done now and the rating 
   assert.match(lastBot(st).text, /^Thank you! Anything you'd like to add\?/);
   assert.equal(fakeOutbox.all().length, 0, "nothing left the server");
 });
+
+test("a payment link sent to a demo customer: a 'Pay ₹…' button on the demo phone that opens the link; nothing sent", async () => {
+  const keys = { RAZORPAY_KEY_ID: "rzp_test_FAKEKEY0027", RAZORPAY_KEY_SECRET: "fake-key-secret-DDDD", RAZORPAY_WEBHOOK_SECRET: "fake-webhook-secret-DDDD" };
+  Object.assign(process.env, keys);
+  try {
+    const owner = await as(EMAIL.O1);
+    let st = (await owner.get("/api/whatsapp-demo/3")).body;
+    const id = st.bookings[0].id;                                   // the visit finished in the test above
+    assert.equal(st.bookings[0].state, "completed");
+    fakeOutbox.clear();
+    const made = await post(owner, `/api/appointments/${id}/payment/link`, { amount: 400 });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    const sent = await post(owner, `/api/appointments/${id}/payment/send`);
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    st = (await owner.get("/api/whatsapp-demo/3")).body;
+    const m = st.messages.at(-1);
+    assert.equal(m.from, "staff");
+    assert.deepEqual([m.choices.kind, m.choices.label], ["link", "Pay ₹400"]);
+    assert.equal(m.choices.url, made.body.link.url);
+    assert.match(m.choices.body, /^Hi Demo Lata, thank you for visiting Chrompet! Your bill for .+ is ₹400\./);
+    assert.doesNotMatch(m.choices.body, /https:/, "the link is behind the button");
+    assert.equal(fakeOutbox.all().length, 0, "nothing left the server");
+  } finally { for (const k of Object.keys(keys)) delete process.env[k]; }
+});
