@@ -71,7 +71,7 @@ async function summary(ctx, a) {
   const paid = rows.find((r) => r.status === "paid");
   const open = rows.find((r) => r.status === "pending" && r.link_url);
   return {
-    due: isDue(a), price: Number(a.price_at_booking), online: rzp.onlineState(),
+    due: isDue(a), price: Number(a.price_at_booking), online: rzp.onlineState(), testMode: !config.payments.live,
     paid: paid ? { amount: Number(paid.amount), method: paid.method, via: paid.provider_method ?? null, at: paid.paid_at,
       by: paid.created_by_name, canUndo: paid.method !== "online" && OWNER_OR_MANAGER.includes(ctx.role) } : null,
     link: open ? { amount: Number(open.amount), url: open.link_url, sentAt: open.sent_on_whatsapp_at, createdAt: open.created_at } : null,

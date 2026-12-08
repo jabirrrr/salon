@@ -3,10 +3,12 @@ import { Wallet, Link2, Send, Copy, ExternalLink, Banknote, CreditCard, QrCode, 
 import { useStore } from "../store.jsx";
 import { rupees, stamp } from "../lib/time.js";
 import { Button, ErrorNote, inputCls } from "./ui.jsx";
+import CustomerPayScreen from "./CustomerPayScreen.jsx";
 
 // 019 (decision PAY-1, developer 2026-12-07): the customer pays the salon after the visit. In the booking panel, for
 // the desk (owner, general manager, branch manager, receptionist), once the visit has started or is completed:
-// a Razorpay payment link (open Razorpay's page here, with its UPI QR, or send it on WhatsApp), or mark cash / card
+// a Razorpay payment link (show it as a big QR for the customer to scan, open Razorpay's page here, or send it on
+// WhatsApp), or mark cash / card
 // machine / UPI to the salon's own QR. The owner or a manager can undo a desk mark, with a reason.
 // Razorpay TEST mode only until Razeen approves real payments (PRD §4 kept payments out of the MVP).
 const DESK = ["owner", "gm", "manager", "receptionist"];
@@ -19,7 +21,7 @@ const METHOD = { cash: "Cash", card: "Card machine", upi: "UPI to the salon's QR
 const VIA = { upi: "UPI", card: "card", netbanking: "netbanking", wallet: "wallet", emi: "EMI" };
 const WA_WHY = {
   not_allowed: "This customer can't get WhatsApp messages from the salon right now (not on the allowed list, or the salon isn't on WhatsApp).",
-  window_closed: "WhatsApp allows a message only within 24 hours of the customer's last message. Open the payment page here instead.",
+  window_closed: "WhatsApp allows a message only within 24 hours of the customer's last message. Show the QR to the customer here instead.",
 };
 const ONLINE_WHY = {
   off: "Online payments aren't set up yet (Razorpay keys). You can still mark cash, card or UPI.",
@@ -28,7 +30,7 @@ const ONLINE_WHY = {
 const clock = (iso) => new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
 
 export default function PaymentSection({ appt }) {
-  const { user, api, nowStamp } = useStore();
+  const { db, user, api, nowStamp } = useStore();
   const show = DESK.includes(user.role) &&
     (appt.state === "completed" || (appt.state === "booked" && nowStamp >= stamp(appt.date, appt.start)));
   const [p, setP] = useState(null);
@@ -38,6 +40,7 @@ export default function PaymentSection({ appt }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);       // the big-QR screen for the customer (CustomerPayScreen)
   const live = useRef(true);
 
   const load = async () => {
@@ -48,7 +51,7 @@ export default function PaymentSection({ appt }) {
   };
   useEffect(() => {
     live.current = true;
-    setP(null); setAmount(""); setConfirm(null); setResult(null);
+    setP(null); setAmount(""); setConfirm(null); setResult(null); setQrOpen(false);
     if (show) load();
     return () => { live.current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,13 +152,14 @@ export default function PaymentSection({ appt }) {
                   Made {clock(p.link.createdAt)}{p.link.sentAt ? ` · sent on WhatsApp ${clock(p.link.sentAt)}` : ""} · updates by itself
                 </p>
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <a href={p.link.url} target="_blank" rel="noreferrer noopener"
-                    className="focus-ring col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-white shadow-btn hover:bg-accent-hover">
-                    <ExternalLink size={16} aria-hidden="true" /> Open payment page (UPI QR)
-                  </a>
+                  <Button icon={QrCode} className="col-span-2" onClick={() => setQrOpen(true)}>Show QR to customer</Button>
                   <Button variant="soft" icon={Send} disabled={busy || p.whatsapp !== "ok"} title={WA_WHY[p.whatsapp]}
                     onClick={() => run(() => api.sendPaymentLink(appt.id), "Payment link sent on WhatsApp")}>{p.link.sentAt ? "Send again" : "Send on WhatsApp"}</Button>
                   <Button variant="soft" icon={Copy} onClick={copy}>{copied ? "Copied" : "Copy link"}</Button>
+                  <a href={p.link.url} target="_blank" rel="noreferrer noopener"
+                    className="focus-ring col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium text-ink hover:bg-panel-hover md:min-h-10">
+                    <ExternalLink size={16} aria-hidden="true" /> Open Razorpay's payment page
+                  </a>
                 </div>
                 {p.whatsapp && p.whatsapp !== "ok" && <p className="mt-2 text-xs text-muted">{WA_WHY[p.whatsapp]}</p>}
               </>
@@ -205,6 +209,10 @@ export default function PaymentSection({ appt }) {
         </ul>
       )}
       <ErrorNote result={result} />
+      {qrOpen && p && (
+        <CustomerPayScreen link={p.link} paid={p.paid} testMode={p.testMode} onClose={() => setQrOpen(false)}
+          service={db.services.find((x) => x.id === appt.service)?.name} branch={db.branches.find((x) => x.id === appt.branch)?.name} />
+      )}
     </section>
   );
 }

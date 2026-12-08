@@ -60,6 +60,7 @@ test("a payment link: only the amount and the service go to Razorpay (no name or
   const first = await pay(rc, "P1");
   assert.equal(first.status, 200, JSON.stringify(first.body));
   assert.deepEqual([first.body.due, first.body.price, first.body.paid, first.body.link, first.body.online], [true, 400, null, null, "ready"]);
+  assert.equal(first.body.testMode, true, "a test key: the big-QR screen says Test mode");
   fakeRazorpay.clear();
   const made = await act(rc, "P1", "link");
   assert.equal(made.status, 200, JSON.stringify(made.body));
@@ -203,7 +204,8 @@ test("live keys are refused without PAYMENTS_LIVE=yes; without keys only desk ma
   const rc = await as("RC");
   try {
     process.env.RAZORPAY_KEY_ID = "rzp_live_FAKEKEY0032";
-    assert.equal((await pay(rc, "P9")).body.online, "live_locked");
+    const locked = (await pay(rc, "P9")).body;
+    assert.deepEqual([locked.online, locked.testMode], ["live_locked", false]);
     assert.equal((await act(rc, "P9", "link")).body.error, "PAYMENTS_LIVE_LOCKED");
     delete process.env.RAZORPAY_KEY_ID; delete process.env.RAZORPAY_KEY_SECRET;
     assert.equal((await pay(rc, "P9")).body.online, "off");
