@@ -44,15 +44,14 @@ test("switch OFF: only exactly 'yes' turns it on ('true', '1', 'on', 'Yes please
   delete process.env.WHATSAPP_OPEN_TO_ALL;
 });
 
-test("switch ON: a stranger gets the privacy notice first, then the name question, and can sign up", async () => {
+test("switch ON: a stranger gets ONE welcome with the short privacy note and the name question, and can sign up", async () => {
   process.env.WHATSAPP_OPEN_TO_ALL = "yes";
   try {
     fakeOutbox.clear();
     assert.equal((await send(STRANGER2, "Hi")).status, 200);
     const r = repliesTo(STRANGER2).map((m) => m.body);
-    assert.equal(r.length, 2);
-    assert.match(r[0], /^🔒 Before we start: .+ keeps your WhatsApp number, your name, whether you're a man, woman or other \(to show the right services\) and your bookings/);
-    assert.match(r[1], /What's your name\?/);
+    assert.equal(r.length, 1, "one message, not a separate notice (developer 2026-12-09)");
+    assert.match(r[0], /^Welcome to .+! 👋\n_We keep your number, name, gender and bookings only for your appointments, never for marketing\. To delete them, tell us at the desk\._\n\*What's your name\?\*$/);
     fakeOutbox.clear();
     await send(STRANGER2, "Priya");
     assert.match(repliesTo(STRANGER2).map((m) => m.body).join("\n"), /Thanks, Priya!/);
@@ -65,7 +64,7 @@ test("switch OFF: team numbers on the allow-list get no privacy notice (unchange
   await send(TEAM, "Hi");
   const r = repliesTo(TEAM).map((m) => m.body).join("\n");
   assert.ok(r.length > 0);
-  assert.doesNotMatch(r, /Before we start/);
+  assert.doesNotMatch(r, /We keep your number/);
 });
 
 test("per-number cap: after the limit a number gets silence until the window ends; others are unaffected", async () => {

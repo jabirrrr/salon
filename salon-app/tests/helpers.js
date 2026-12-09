@@ -3,6 +3,9 @@
 process.env.NODE_ENV = "test";
 process.env.APP_CLOCK = "2026-11-29T18:00:00+05:30";
 process.env.APP_ORIGIN = "http://localhost:5173";
+// The "answer everyone" switch is OFF in tests unless a test turns it on itself: never taken from the developer's .env
+// (dotenv doesn't replace a value that is already set, even an empty one). 2026-12-09: a laptop .env with it on broke 4 tests.
+if (process.env.WHATSAPP_OPEN_TO_ALL === undefined) process.env.WHATSAPP_OPEN_TO_ALL = "";
 
 export const ORIGIN = "http://localhost:5173";
 
