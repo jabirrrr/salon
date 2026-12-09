@@ -61,11 +61,11 @@ const count = async (sql, args = []) => Number((await pool.query(sql, args)).row
 const rows = () => count("SELECT (SELECT count(*) FROM whatsapp_messages) + (SELECT count(*) FROM whatsapp_sessions) + (SELECT count(*) FROM customers) + (SELECT count(*) FROM appointments) AS n").then(Number);
 const lineNo = (text, word) => { const l = text.split("\n").find((x) => x.includes(word)); return l ? l.split(" ")[0] : null; };
 const session = async (who) => (await pool.query("SELECT state, context FROM whatsapp_sessions WHERE sender_e164=$1", [who])).rows[0];
-/** Flow v2: menu -> Book -> (gender, first time only: "Show all") -> area -> service -> Any stylist (A2) -> the time list at that branch. */
+/** Flow v2: menu -> Book -> (gender, first time only: "Other") -> area -> service -> Any stylist (A2) -> the time list at that branch. */
 async function timesFor(who, service = "Haircut – Men", area = "Tambaram") {
   await say(who, "hi");
   let r = (await say(who, "1"))[0];
-  if (/Which services should I show you/.test(r)) r = (await say(who, "3"))[0];
+  if (/show you the right services/.test(r)) r = (await say(who, "3"))[0];
   assert.match(r, /Which area are you in\?/);
   const services = (await say(who, area))[0];
   assert.match(services, /Which service would you like\?/);
@@ -164,7 +164,7 @@ test("Unknown allowed sender → asked for a name → ONE customer (whatsapp) �
   const bad = await say(NEW1, "12345 !!");
   assert.match(bad[0], /just your name/);
   const ok = await say(NEW1, "Priya  Nair");
-  assert.match(ok[0], /Thanks, Priya Nair! Which services should I show you\?\n1 Men\n2 Women\n3 Show all$/);   // no menu in between
+  assert.match(ok[0], /Thanks, Priya Nair! To show you the right services: are you a man or a woman\?\n1 Man\n2 Woman\n3 Other$/);   // no menu in between
   const c = (await pool.query("SELECT * FROM customers WHERE org_id='demo' AND phone_e164=$1", [NEW1])).rows;
   assert.equal(c.length, 1); assert.equal(c[0].display_name, "Priya Nair"); assert.equal(c[0].created_via, "whatsapp");
   assert.match((await say(NEW1, "hi"))[0], /^Hi Priya Nair/);
@@ -200,7 +200,7 @@ test("A failed send does not break the webhook (still 200) and the message is no
 test("Regular customer books: gender once → area → nearest branch → services (WhatsApp-bookable only) → times → summary → one WhatsApp booking → My bookings → call the branch", async () => {
   const seeded = (await pool.query("SELECT id FROM appointments WHERE customer_id='C1' AND source='whatsapp' AND status='booked'")).rows.map((r) => r.id);
   assert.match((await say(ASHA, "Hi"))[0], /^Hi Asha/);
-  assert.match((await say(ASHA, "1"))[0], /^Which services should I show you\?\n1 Men\n2 Women\n3 Show all$/);   // no gender saved yet
+  assert.match((await say(ASHA, "1"))[0], /^To show you the right services: are you a man or a woman\?\n1 Man\n2 Woman\n3 Other$/);   // no gender saved yet
   assert.match((await say(ASHA, "3"))[0], /^Which area are you in\? Send your location \(📎 → Location\), choose your branch, or type your area or address \(for example Selaiyur or Pammal\)\.\n1 Anna Nagar\n/);
   assert.equal((await pool.query("SELECT gender FROM customers WHERE id='C1'")).rows[0].gender, "all");
   const services = (await say(ASHA, "Tambaram"))[0];

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useCustomerLookup } from "../components/useCustomerLookup.js";
-import { CalendarPlus, Search, UserPlus, StickyNote, Camera } from "lucide-react";
+import { CalendarPlus, Search, UserPlus, StickyNote, Camera, UserX } from "lucide-react";
 import Shell from "../components/Shell.jsx";
 import MiniTable from "../components/MiniTable.jsx";
 import BookingModal from "../components/BookingModal.jsx";
@@ -21,10 +21,11 @@ export default function Customers() {
   const [booking, setBooking] = useState(null);
   const [open, setOpen] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState(null);   // 021: the customer being removed
   const mine = myBranches.map((b) => b.id);
   const qd = q.replace(/\D/g, "");
 
-  const mineCustomers = db.customers.filter((c) => c.org === user.org);
+  const mineCustomers = db.customers.filter((c) => c.org === user.org && !c.removed);   // 021: removed = details erased, not listed
   const list = mineCustomers
     .filter((c) => tab === "all" || c.note)
     .filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()) || (qd.length >= 3 && (c.phone ?? "").includes(qd)));
@@ -32,6 +33,7 @@ export default function Customers() {
   // isn't listed is looked up on the server; a found customer then appears in the list below.
   const look = useCustomerLookup(q, mineCustomers);
   const isOwner = user.role === "owner";
+  const canRemove = ["owner", "gm", "manager"].includes(user.role);   // 021: never reception or stylists
 
   return (
     <Shell
@@ -80,16 +82,8 @@ export default function Customers() {
                   </div>
                 </div>
               </div>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                <span className="label font-medium">Services for</span>
-                {/* nothing saved yet shows as "All" (every service is listed); nothing is saved until a tap changes it */}
-                <GenderSwitch size="sm" label={`Services for ${c.name}`} value={c.gender || "all"} onChange={async (g) => {
-                  if (g === (c.gender || "all")) return;
-                  const r = await api.setCustomerGender(c, g);
-                  api.notify(r.ok ? `${c.name}: ${{ men: "men's", women: "women's", all: "all" }[g]} services first` : r.message ?? "Couldn't save that. Try again.", r.ok ? "ok" : "error");
-                }} />
-              </div>
-              <div className="mt-3 grid grid-cols-3 gap-3">
+              {/* Men / Women / All is asked only on WhatsApp (once) and in Add customer, not on the card (developer 2026-12-09) */}
+              <div className="mt-4 grid grid-cols-3 gap-3">
                 <Stat label="Completed" value={done} />
                 <Stat label="No-shows" value={noShow} />
                 <Stat label="Late cancels" value={late} />
@@ -104,12 +98,21 @@ export default function Customers() {
               <div className="mt-4">
                 <MiniTable title="Bookings" rows={rows} first={(x) => db.services.find((s) => s.id === x.service).name} onOpen={setOpen} empty="No bookings at your branches." />
               </div>
+              {canRemove && (
+                <div className="mt-3 border-t border-line pt-3 text-right">
+                  <Button variant="ghost" size="sm" icon={UserX} className="text-danger" aria-label={`Remove ${c.name}'s details`} onClick={() => setRemoving(c)}>
+                    Remove customer
+                  </Button>
+                </div>
+              )}
             </article>
           );
         })}
       </div>
 
       {adding && <AddCustomer onClose={() => setAdding(false)} branchId={branchId} branchName={db.branches.find((b) => b.id === branchId)?.name ?? "front desk"} api={api} initialPhone={look?.status === "not_found" ? look.digits : ""} />}
+      {removing && <RemoveCustomer customer={removing} api={api} onClose={() => setRemoving(null)}
+        openBookings={db.appointments.filter((x) => x.customer === removing.id && x.state === "booked").length} />}
       {booking && <BookingModal initial={booking} onClose={() => setBooking(null)} />}
       {open && <AppointmentPanel key={open} apptId={open} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </Shell>
@@ -125,7 +128,7 @@ function AddCustomer({ onClose, branchName, branchId, api, initialPhone = "" }) 
   const save = async () => {
     if (busy) return;
     setBusy(true);
-    const r = await api.addCustomer({ name, phone, gender: gender || undefined, branch: branchId, via: `Front desk (${branchName})` });
+    const r = await api.addCustomer({ name, phone, gender, branch: branchId, via: `Front desk (${branchName})` });
     setBusy(false);
     setResult(r);
     if (r.ok) {
@@ -136,9 +139,9 @@ function AddCustomer({ onClose, branchName, branchId, api, initialPhone = "" }) 
   return (
     <Modal
       title="Add customer"
-      subtitle="Only a name, a phone number and, if you choose, Men or Women are stored."
+      subtitle="Only a name, a phone number and Man / Woman / Other are stored. It decides which services are shown."
       onClose={onClose}
-      footer={<><Button variant="soft" onClick={onClose}>Close</Button><Button onClick={save} disabled={busy || !name.trim() || phone.length !== 10}>Save</Button></>}
+      footer={<><Button variant="soft" onClick={onClose}>Close</Button><Button onClick={save} disabled={busy || !name.trim() || phone.length !== 10 || !gender}>Save</Button></>}
     >
       <div className="space-y-3">
         <Field label="Name"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} className={inputCls} /></Field>
@@ -147,11 +150,68 @@ function AddCustomer({ onClose, branchName, branchId, api, initialPhone = "" }) 
           <PhoneInput value={phone} onChange={(v) => { setPhone(v); setResult(null); }} />
         </div>
         <div>
-          <span className="label mb-1 block font-medium">Services for <span className="font-normal text-muted">(optional)</span></span>
-          <GenderSwitch value={gender} onChange={setGender} withAll={false} label="Services for (optional)" />
+          <span className="label mb-1 block font-medium">Gender <span className="text-danger" aria-hidden="true">*</span></span>
+          <GenderSwitch person value={gender} onChange={(g) => { setGender(g); setResult(null); }} label="Gender (required)" />
         </div>
         <ErrorNote result={result} />
         {result?.existing && <div className="text-xs text-muted">This number belongs to {result.existing.name}. Search for them on this page instead.</div>}
+      </div>
+    </Modal>
+  );
+}
+
+// 021: erase a customer's personal details when they ask (the privacy note promises it). Past visits and payments
+// stay for the salon's counts, without the name or number. Can't be undone, so it asks for a reason and says what goes.
+function RemoveCustomer({ customer, api, onClose, openBookings }) {
+  const [reason, setReason] = useState("");
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const ok = reason.trim().length >= 3;
+  const remove = async () => {
+    if (busy || !ok) return;
+    setBusy(true);
+    const r = await api.removeCustomer(customer.id, reason.trim());
+    setBusy(false);
+    setResult(r);
+    if (r.ok) {
+      api.notify(`${customer.name}'s details were removed`);
+      onClose();
+    }
+  };
+  return (
+    <Modal
+      title={`Remove ${customer.name}?`}
+      subtitle="Use this when a customer asks the salon to delete their details. It can't be undone."
+      onClose={onClose}
+      footer={<><Button variant="soft" onClick={onClose}>Keep customer</Button>
+        <Button variant="destructive" icon={UserX} onClick={remove} loading={busy} disabled={busy || !ok || openBookings > 0}>Remove customer</Button></>}
+    >
+      <div className="space-y-3 text-sm">
+        {openBookings > 0 && (
+          <div role="alert" className="rounded-lg border border-[#fecaca] bg-danger-soft px-4 py-3 text-danger">
+            {customer.name} still has {openBookings === 1 ? "an open booking" : `${openBookings} open bookings`}. Cancel {openBookings === 1 ? "it" : "them"}, or mark {openBookings === 1 ? "it" : "them"} completed or no-show, first.
+          </div>
+        )}
+        <div>
+          <div className="font-medium">Erased for good</div>
+          <ul className="mt-1 list-disc pl-5 text-muted">
+            <li>Name and phone number</li>
+            <li>Their WhatsApp chat with the salon</li>
+            <li>Style notes, style photos and photo consent</li>
+            <li>Comments they wrote with a rating</li>
+          </ul>
+        </div>
+        <div>
+          <div className="font-medium">Kept, without their name</div>
+          <ul className="mt-1 list-disc pl-5 text-muted">
+            <li>Past visits and payments, so the salon's numbers stay right. They show as "Removed customer".</li>
+          </ul>
+        </div>
+        <Field label="Reason (for the salon's record)">
+          <input autoFocus value={reason} onChange={(e) => { setReason(e.target.value); setResult(null); }} maxLength={200}
+            placeholder="For example: customer asked at the desk" className={inputCls} />
+        </Field>
+        <ErrorNote result={result} />
       </div>
     </Modal>
   );

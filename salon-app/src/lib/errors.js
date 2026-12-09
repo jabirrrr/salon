@@ -57,6 +57,8 @@ export const MESSAGES = {
   PAYMENTS_NOT_SET_UP: "Online payments aren't set up yet. You can still mark cash, card or UPI.",
   PAYMENTS_LIVE_LOCKED: "Real (live) payments are switched off until the owner approves them. Use Razorpay test keys.",
   PAYMENT_PROVIDER_FAILED: "Razorpay didn't answer. Please try again in a moment.",
+  CUSTOMER_HAS_OPEN_BOOKINGS: "This customer still has open bookings. Cancel them, or mark them completed or no-show, first.",
+  CUSTOMER_ALREADY_REMOVED: "This customer has already been removed.",
 };
 
 const STATUS = {
@@ -67,6 +69,7 @@ const STATUS = {
   CHAT_WINDOW_CLOSED: 422, CHAT_NOT_ALLOWED: 422, CHAT_SEND_FAILED: 502,
   PAYMENT_NOT_DUE: 409, ALREADY_PAID: 409, NOT_PAID: 409, NO_OPEN_LINK: 409, CANNOT_UNDO_ONLINE: 409,
   PAYMENTS_NOT_SET_UP: 422, PAYMENTS_LIVE_LOCKED: 422, PAYMENT_PROVIDER_FAILED: 502,
+  CUSTOMER_HAS_OPEN_BOOKINGS: 409, CUSTOMER_ALREADY_REMOVED: 409,
 };
 export const fail = (name, details) => new ApiError(STATUS[name] ?? 422, name, MESSAGES[name] ?? name, details);
 export const forbidden = () => new ApiError(403, "403", "You don't have access to this.");

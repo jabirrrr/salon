@@ -33,7 +33,8 @@ export async function requestFeedback(orgId, appointmentId) {
          JOIN services s ON s.id = a.service_id AND s.org_id = a.org_id
          JOIN staff st ON st.id = a.staff_id AND st.org_id = a.org_id
          JOIN orgs o ON o.id = a.org_id
-        WHERE a.id = $1 AND a.org_id = $2 AND a.status = 'completed' AND a.feedback_requested_at IS NULL`,
+        WHERE a.id = $1 AND a.org_id = $2 AND a.status = 'completed' AND a.feedback_requested_at IS NULL
+          AND c.removed_at IS NULL`,   // 021: a removed customer has no number and gets nothing
       [appointmentId, orgId])).rows[0];
     if (!a) return "skipped";                                           // not completed, or already asked
     const provider = doorFor(a.pnid);

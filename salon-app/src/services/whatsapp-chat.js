@@ -16,7 +16,7 @@ const NAME_RE = /^\p{L}[\p{L}\p{M} .'’-]{0,79}$/u;
 // Privacy notice (DRAFT, W-LIVE, project-docs/whatsapp-privacy-notice-draft.md): sent before the name question only
 // when the door is open to everyone (d.privacyNotice true). Change the wording there and here together.
 export const privacyNotice = (salon) =>
-  `🔒 Before we start: ${salon} keeps your WhatsApp number, your name and your bookings so we can manage your appointments. ` +
+  `🔒 Before we start: ${salon} keeps your WhatsApp number, your name, whether you're a man, woman or other (to show the right services) and your bookings so we can manage your appointments. ` +
   "We use them only for that. We don't sell them or send you marketing. To see or delete your details, call us or tell us at the desk. " +
   "Carrying on means you're OK with this.";
 
@@ -108,8 +108,10 @@ const SENTENCE = {
 const FRESH_OTHERS = new Set(["STAFF_CONFLICT", "STAFF_ON_BREAK", "STAFF_ABSENT", "STAFF_NOT_ON_SHIFT_AT_BRANCH", "BRANCH_CLOSED", "OUTSIDE_BRANCH_HOURS", "START_IN_PAST", "OUTSIDE_BOOKING_WINDOW"]);
 
 const menu = "1 Book\n2 My bookings\n3 Help\n(Reply with a number)";
-const GENDER_Q = "Which services should I show you?\n1 Men\n2 Women\n3 Show all";
-const GENDER_WORDS = { 1: "men", men: "men", man: "men", male: "men", 2: "women", women: "women", woman: "women", female: "women", ladies: "women", 3: "all", all: "all", "show all": "all" };
+// developer 2026-12-09: Man / Woman / Other (stored as men / women / all, migration 011; Other sees every service)
+const GENDER_Q = "To show you the right services: are you a man or a woman?\n1 Man\n2 Woman\n3 Other";
+const GENDER_WORDS = { 1: "men", men: "men", man: "men", male: "men", 2: "women", women: "women", woman: "women", female: "women", ladies: "women",
+  3: "all", other: "all", others: "all", all: "all", "show all": "all" };
 // 2026-11-28 (developer): the branches come as a tap-to-choose list under this question; typing an area still works.
 // 2026-12-01 (developer): or send a location pin / type an address -> nearest branches within their range (016).
 const AREA_Q = "Which area are you in? Send your location (📎 → Location), choose your branch, or type your area or address (for example Selaiyur or Pammal).";

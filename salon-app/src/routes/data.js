@@ -19,6 +19,7 @@ import { listChats, openChat, takeOver, handBack, staffReply } from "../services
 import { staffPerformance } from "../services/performance.js";
 import { demoState, demoSend, demoRestart, demoClear, demoFinishVisit } from "../services/whatsapp-demo.js";
 import { isDemoNumber } from "../services/whatsapp-demo-numbers.js";
+import { removeCustomer } from "../services/customers.js";
 import { checkUpload, savePhoto, loadViewable, photoStream, withdrawPhoto, photosFor, PHOTO_MAX_BYTES } from "../services/photos.js";
 import { createService, editService, setServiceOffered, editStaff, addStaff, setReviewLink, setBranchMap, setChatAccess, changesFor } from "../services/admin.js";
 
@@ -115,7 +116,8 @@ r.get("/bootstrap", wrap(async (req, res) => {
       demo: isDemoNumber(c.phone_e164) || undefined,   // made on the WhatsApp demo page
       photoConsent: c.photo_consent,
       photoConsentGranted: c.photo_consent_at ? { date: toLocal(c.photo_consent_at).date, by: memberStaff[c.photo_consent_by] ?? null, via: c.photo_consent_via } : null,
-      note: c.style_note ? { text: c.style_note, by: c.style_note_by } : null })),
+      note: c.style_note ? { text: c.style_note, by: c.style_note_by } : null,
+      removed: c.removed_at ? true : undefined })),   // 021: details erased on request; past visits still listed
     closures: closures.map((c) => ({ id: c.id, branch: c.branch_id, label: c.name, from: c.start_date, to: c.end_date })),
     breaks,
     photos,
@@ -255,7 +257,9 @@ r.post("/customers", wrap(async (req, res) => {
   await deskOnly(req);
   const body = parse(z.object({
     display_name: z.string().trim().min(1).max(80), phone: z.string().max(30), created_via: z.string().max(60).optional(),
-    branch_id: z.string().min(1).max(64).optional(), gender: z.enum(["men", "women", "all"]).optional(),
+    branch_id: z.string().min(1).max(64).optional(),
+    // developer 2026-12-09: Man / Woman / Other is required (stored as men / women / all; Other sees every service)
+    gender: z.enum(["men", "women", "all"]),
   }).strict(), req.body);
   // The branch where the customer is added, so it stays on that branch's screens (migration 002).
   // Given: same access check as every branch route (other salon 404, not mine 403). Absent: my only branch, else NULL.
@@ -291,6 +295,9 @@ r.put("/customers/:id/note", wrap(async (req, res) => {
   await pool.query("UPDATE customers SET style_note=$2, style_note_by=$3 WHERE id=$1 AND org_id=$4", [c.id, text, req.ctx.displayName, req.ctx.orgId]);
   res.json({ ok: true });
 }));
+
+// 021: remove a customer's personal details on request (owner; general / branch manager for their branches' customers)
+r.post("/customers/:id/remove", wrap(async (req, res) => res.json(await removeCustomer(req.ctx, req, req.params.id, req.body))));
 
 // Closures (owner; branch manager for own branch — R-1). Withdrawn, never deleted.
 r.post("/branches/:id/closures", wrap(async (req, res) => {

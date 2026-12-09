@@ -259,7 +259,8 @@ export function StoreProvider({ children }) {
         const body = { display_name: name.trim(), phone: e164 };
         if (via) body.created_via = via.slice(0, 60);
         if (branch) body.branch_id = branch; // the branch that adds them keeps seeing them after a refresh
-        if (gender) body.gender = gender;   // optional Men / Women: which services the desk and WhatsApp show first
+        if (!gender) return { ok: false, code: "VALIDATION_FAILED", message: "Choose Man, Woman or Other." };
+        body.gender = gender;   // Man / Woman / Other (men / women / all): which services the desk and WhatsApp show
         const r = await change("POST", "/customers", body);
         if (!r.ok) {
           if (r.code === "DUPLICATE_PHONE" && r.details?.existing_customer_id) {
@@ -275,14 +276,13 @@ export function StoreProvider({ children }) {
       },
 
       /** Men / Women / All for a customer (the same field WhatsApp saves). Desk staff only; the server checks again. */
-      async setCustomerGender(customer, gender) {
-        const r = await change("PUT", `/customers/${encodeURIComponent(customer.id)}/gender`, { gender });
-        if (r.ok) rememberCustomer({ ...customer, gender });   // a customer found by phone is not in the bootstrap list
-        return r;
-      },
-
       async saveNote(customerId, text) {
         return change("PUT", `/customers/${encodeURIComponent(customerId)}/note`, { text });
+      },
+
+      // 021: erase a customer's personal details on request (owner; general / branch manager). Past visits stay.
+      async removeCustomer(customerId, reason) {
+        return change("POST", `/customers/${encodeURIComponent(customerId)}/remove`, { reason });
       },
 
       async addClosure({ branch, from, to, label }) {

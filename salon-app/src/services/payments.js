@@ -116,7 +116,8 @@ async function sendToCustomer(orgId, a, text, sentBy, kind, strict = true, opts 
     "SELECT id, (last_in_at IS NOT NULL AND last_in_at > now() - interval '24 hours') AS open FROM whatsapp_chats WHERE org_id=$1 AND sender_e164=$2",
     [orgId, a.phone_e164])).rows[0];
   if (!demo) {
-    if (!provider || !senderAllowed(a.phone_e164)) { if (strict) throw fail("CHAT_NOT_ALLOWED"); return false; }
+    // 021: a removed customer has no number, so nothing can be sent to them
+    if (!a.phone_e164 || !provider || !senderAllowed(a.phone_e164)) { if (strict) throw fail("CHAT_NOT_ALLOWED"); return false; }
     if (!chat?.open) { if (strict) throw fail("CHAT_WINDOW_CLOSED"); return false; }
     try { await sendText(pnid, a.phone_e164, text, provider, opts); }
     catch (e) { console.error(`[payments] WhatsApp send failed: ${String(e.message).slice(0, 40)}`); if (strict) throw fail("CHAT_SEND_FAILED"); return false; }

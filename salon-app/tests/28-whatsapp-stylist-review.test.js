@@ -52,7 +52,7 @@ const kmText = (a, b) => { const d = km(a, b); return d >= 10 ? String(Math.roun
 async function stylistsFor(who, area, service) {
   await say(who, "hi");
   let r = await say(who, "1");
-  if (/Which services should I show you/.test(r)) r = await say(who, "3");
+  if (/show you the right services/.test(r)) r = await say(who, "3");
   assert.match(r, /^Which area are you in\?/);
   const services = await say(who, area);
   assert.match(services, /Which service would you like\?/);
@@ -230,7 +230,7 @@ test("A3: something else in the middle is answered normally (the question lapses
   const id = await pastVisit(11);
   await complete(id);
   assert.match(await say(LEELA, "What time do you open tomorrow?"), /^Hi Leela! 👋 What would you like to do\?/);
-  assert.match(await say(LEELA, "1"), /^Which services should I show you\?/, "1 is now Book, not 5 stars");
+  assert.match(await say(LEELA, "1"), /^To show you the right services/, "1 is now Book, not 5 stars");
   assert.equal((await visit(id)).rating, null);
   assert.match(await say(LEELA, "9"), /^Please reply with 1, 2 or 3/);
   await pool.query("UPDATE branches SET google_review_url=NULL WHERE id='central'");

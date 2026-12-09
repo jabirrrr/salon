@@ -39,11 +39,12 @@ export default function BookingModal({ initial, onClose }) {
   const [query, setQuery] = useState("");
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
+  const [newGender, setNewGender] = useState("");   // Man / Woman / Other, required for a new customer (2026-12-09)
   const [adding, setAdding] = useState(false);
   const [result, setResult] = useState(null);
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target ? e.target.value : e })); setResult(null); };
 
-  const customers = db.customers.filter((c) => c.org === user.org);
+  const customers = db.customers.filter((c) => c.org === user.org && !c.removed);   // 021: a removed customer can't be booked
   const chosen = customers.find((c) => c.id === form.customer);
   // picking a customer with a saved choice switches the list to it (the receptionist can still change it)
   // (not on opening: the starting list already follows the customer, and a given service, e.g. "book again", is kept)
@@ -90,7 +91,7 @@ export default function BookingModal({ initial, onClose }) {
   const addNew = async () => {
     if (busy) return;
     setBusy(true);
-    const r = await api.addCustomer({ name: newName, phone: newPhone, branch, gender: gender === "all" ? undefined : gender, via: `Front desk (${db.branches.find((b) => b.id === branch).name})` });
+    const r = await api.addCustomer({ name: newName, phone: newPhone, branch, gender: newGender, via: `Front desk (${db.branches.find((b) => b.id === branch).name})` });
     setBusy(false);
     if (!r.ok) return setResult(r);
     setForm((f) => ({ ...f, customer: r.customer.id }));
@@ -98,6 +99,8 @@ export default function BookingModal({ initial, onClose }) {
     setAdding(false);
     setNewName("");
     setNewPhone("");
+    setGender(newGender);   // the service list follows the new customer's answer
+    setNewGender("");
     api.notify(`${r.customer.name} added`);
   };
 
@@ -167,9 +170,10 @@ export default function BookingModal({ initial, onClose }) {
                     <div className="flex items-center gap-2 text-xs font-medium"><UserPlus size={14} /> New customer</div>
                     <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Name" className={inputCls} />
                     <PhoneInput value={newPhone} onChange={(v) => { setNewPhone(v); setResult(null); }} />
+                    <GenderSwitch person size="sm" value={newGender} onChange={(g) => { setNewGender(g); setResult(null); }} label="New customer's gender (required)" />
                     <div className="flex justify-end gap-2">
                       <Button variant="soft" onClick={() => setAdding(false)}>Back</Button>
-                      <Button variant="accent" onClick={addNew} disabled={busy || !newName.trim() || newPhone.length !== 10}>Add customer</Button>
+                      <Button variant="accent" onClick={addNew} disabled={busy || !newName.trim() || newPhone.length !== 10 || !newGender}>Add customer</Button>
                     </div>
                   </div>
                 ) : (

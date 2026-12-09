@@ -131,7 +131,7 @@ test("a full booking chat through the Kapso door: name → gender → area → b
   let r = await say("Hi");
   if (/name/i.test(r)) r = await say("Kapso Tester");  // a new customer goes straight into booking
   else r = await say("1");
-  if (/Which services should I show you/.test(r)) r = await say("1");
+  if (/show you the right services/.test(r)) r = await say("1");
   assert.match(r, /Which area are you in/);
   r = await say("Pammal"); assert.match(r, /Your nearest branch is Pallavaram/); assert.match(r, /Which service/);
   r = await say("1"); assert.match(r, /preferred stylist/i);

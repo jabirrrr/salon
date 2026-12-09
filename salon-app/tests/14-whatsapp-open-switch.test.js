@@ -51,7 +51,7 @@ test("switch ON: a stranger gets the privacy notice first, then the name questio
     assert.equal((await send(STRANGER2, "Hi")).status, 200);
     const r = repliesTo(STRANGER2).map((m) => m.body);
     assert.equal(r.length, 2);
-    assert.match(r[0], /^🔒 Before we start: .+ keeps your WhatsApp number, your name and your bookings/);
+    assert.match(r[0], /^🔒 Before we start: .+ keeps your WhatsApp number, your name, whether you're a man, woman or other \(to show the right services\) and your bookings/);
     assert.match(r[1], /What's your name\?/);
     fakeOutbox.clear();
     await send(STRANGER2, "Priya");

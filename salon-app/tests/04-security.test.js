@@ -247,27 +247,27 @@ test("SEC-14: stylists don't see other stylists' absence reasons", async () => {
 test("RATE-1: 30 customer lookups per staff user per 10 minutes, then 429; others unaffected; stylists not counted", async () => {
   const { agent } = await signIn(EMAIL.RC);
   const codes = [];
-  for (let i = 0; i < LOOKUP_LIMIT; i++) codes.push((await post(agent, "/api/customers", { display_name: "Test", phone: "123" })).status);
+  for (let i = 0; i < LOOKUP_LIMIT; i++) codes.push((await post(agent, "/api/customers", { display_name: "Test", phone: "123", gender: "men" })).status);
   assert.ok(codes.every((c) => c === 400), codes.join(","));   // invalid phone: counted anyway
-  const over = await post(agent, "/api/customers", { display_name: "Test", phone: "90000 00999" });
+  const over = await post(agent, "/api/customers", { display_name: "Test", phone: "90000 00999", gender: "men" });
   assert.equal(over.status, 429);
   assert.equal(over.body.error, "429");
   assert.equal((await post(agent, "/api/customers/lookup", { phone: "90000 00001" })).status, 429);
   assert.equal((await pool.query("SELECT count(*)::int n FROM customers WHERE phone_e164='+919000000999'")).rows[0].n, 0);
   // another staff user still works
-  assert.equal((await post((await signIn(EMAIL.BMC)).agent, "/api/customers", { display_name: "Test", phone: "123" })).status, 400);
+  assert.equal((await post((await signIn(EMAIL.BMC)).agent, "/api/customers", { display_name: "Test", phone: "123", gender: "men" })).status, 400);
   // the note route under /api/customers is not counted
   assert.equal((await put(agent, "/api/customers/C1/note", { text: "x" })).status, 403);
   // stylists are refused by the route (403) and never fill the table
   const st = (await signIn(EMAIL.ST1)).agent;
-  for (let i = 0; i < 3; i++) assert.equal((await post(st, "/api/customers", { display_name: "T", phone: "123" })).status, 403);
+  for (let i = 0; i < 3; i++) assert.equal((await post(st, "/api/customers", { display_name: "T", phone: "123", gender: "men" })).status, 403);
   const n = (await pool.query("SELECT count(*)::int n FROM login_attempts WHERE kind='customer_lookup' AND email_lower=$1", [EMAIL.ST1])).rows[0].n;
   assert.equal(n, 0);
 });
 
 test("RATE-2: parallel lookups cannot slip past the limit (written first, then counted)", async () => {
   const { agent } = await signIn("bm.west@demo-salon.example");
-  const res = await Promise.all(Array.from({ length: 45 }, () => post(agent, "/api/customers", { display_name: "T", phone: "123" })));
+  const res = await Promise.all(Array.from({ length: 45 }, () => post(agent, "/api/customers", { display_name: "T", phone: "123", gender: "men" })));
   const passed = res.filter((r) => r.status !== 429).length;
   assert.ok(passed <= LOOKUP_LIMIT, `passed ${passed}`);
   assert.ok(res.some((r) => r.status === 429));

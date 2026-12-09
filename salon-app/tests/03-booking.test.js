@@ -97,10 +97,10 @@ test("AC-05: reschedule is all-or-nothing; a failed move leaves the original unc
 
 test("AC-09: one customer per phone in a salon (DUPLICATE_PHONE); fake numbers only", async () => {
   const { agent } = await signIn(EMAIL.RC);
-  const dup = await post(agent, "/api/customers", { display_name: "Someone", phone: "90000 00003" });
+  const dup = await post(agent, "/api/customers", { display_name: "Someone", phone: "90000 00003", gender: "men" });
   assert.equal(dup.body.error, "DUPLICATE_PHONE"); assert.equal(dup.body.details.existing_customer_id, "C3");
-  assert.equal((await post(agent, "/api/customers", { display_name: "Meena", phone: "+91 90000-00020" })).status, 201);
-  assert.equal((await post(agent, "/api/customers", { display_name: "Real?", phone: "98765 43210" })).body.error, "VALIDATION_FAILED");
+  assert.equal((await post(agent, "/api/customers", { display_name: "Meena", phone: "+91 90000-00020", gender: "men" })).status, 201);
+  assert.equal((await post(agent, "/api/customers", { display_name: "Real?", phone: "98765 43210", gender: "men" })).body.error, "VALIDATION_FAILED");
 });
 
 test("AC-06 + R-1: a branch manager adds a closure at their own branch only; affected bookings are counted, none changed", async () => {
@@ -159,7 +159,7 @@ test("Slot search (PRD §9.5): up to 20 free starts, each passes the booking rul
     [JSON.stringify(r.body)])).rows[0].n;
   assert.equal(clashes, 0);
   // The rules really accept every listed slot: the desk books one of them for a new customer -> 201
-  const cust = (await post(agent, "/api/customers", { display_name: "Nila", phone: "+91 90000-00021" })).body.id;
+  const cust = (await post(agent, "/api/customers", { display_name: "Nila", phone: "+91 90000-00021", gender: "men" })).body.id;
   const pick = r.body[r.body.length - 1];
   const booked = await post(agent, "/api/appointments", {
     branch_id: pick.branch.id, stylist_id: pick.stylist.id, customer_id: cust, service_id: "haircut",
@@ -207,7 +207,7 @@ test("A customer added at a branch stays on that branch's screens (migration 002
   const ids = async (email) => (await (await signIn(email)).agent.get("/api/bootstrap")).body.customers.map((c) => c.id);
   const st1Before = (await ids(EMAIL.ST1)).sort();
   const { agent: bmc } = await signIn(EMAIL.BMC);
-  const made = await post(bmc, "/api/customers", { display_name: "Devi", phone: "90000 00022", branch_id: "central" });
+  const made = await post(bmc, "/api/customers", { display_name: "Devi", phone: "90000 00022", gender: "men", branch_id: "central" });
   assert.equal(made.status, 201, JSON.stringify(made.body));
   const id = made.body.id;
   assert.ok((await ids(EMAIL.BMC)).includes(id));
@@ -219,14 +219,14 @@ test("A customer added at a branch stays on that branch's screens (migration 002
   assert.deepEqual((await post(bmn, "/api/customers/lookup", { phone: "90000 00022" })).body,
     { found: true, customer: { id, display_name: "Devi", phone: "+919000000022" } });            // still findable by phone
   // branch access check: another branch 403, another salon's branch 404 — nothing saved
-  assert.equal((await post(bmc, "/api/customers", { display_name: "X", phone: "90000 00023", branch_id: "north" })).status, 403);
-  assert.equal((await post(bmc, "/api/customers", { display_name: "X", phone: "90000 00023", branch_id: "xmain" })).status, 404);
+  assert.equal((await post(bmc, "/api/customers", { display_name: "X", phone: "90000 00023", gender: "men", branch_id: "north" })).status, 403);
+  assert.equal((await post(bmc, "/api/customers", { display_name: "X", phone: "90000 00023", gender: "men", branch_id: "xmain" })).status, 404);
   assert.equal((await pool.query("SELECT count(*)::int n FROM customers WHERE phone_e164='+919000000023'")).rows[0].n, 0);
   // no branch_id: a single-branch caller's branch is stored; the owner (all branches) stores none
-  const rc = await post((await signIn(EMAIL.RC)).agent, "/api/customers", { display_name: "Gita", phone: "90000 00023" });
+  const rc = await post((await signIn(EMAIL.RC)).agent, "/api/customers", { display_name: "Gita", phone: "90000 00023", gender: "men" });
   assert.equal(rc.status, 201);
   assert.equal((await pool.query("SELECT created_branch_id FROM customers WHERE id=$1", [rc.body.id])).rows[0].created_branch_id, "central");
-  const ow = await post((await signIn(EMAIL.O1)).agent, "/api/customers", { display_name: "Hari", phone: "90000 00024" });
+  const ow = await post((await signIn(EMAIL.O1)).agent, "/api/customers", { display_name: "Hari", phone: "90000 00024", gender: "men" });
   assert.equal((await pool.query("SELECT created_branch_id FROM customers WHERE id=$1", [ow.body.id])).rows[0].created_branch_id, null);
 });
 

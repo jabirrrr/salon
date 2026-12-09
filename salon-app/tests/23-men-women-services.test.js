@@ -29,13 +29,16 @@ test("WhatsApp lists: men get men's + everyone's (everyone's last), women get wo
   assert.equal(men.at(-1), "Head massage"); assert.equal(women.at(-1), "Head massage");
 });
 
-test("desk adds a customer with Men / Women; no choice = not saved; a bad value is refused", async () => {
+test("desk adds a customer with Man / Woman / Other (required, developer 2026-12-09); a bad value is refused", async () => {
   const rc = await as(EMAIL.RC);
   const a = await post(rc, "/api/customers", { display_name: "Test Man", phone: "+919000000301", branch_id: "central", gender: "men" });
   assert.equal(a.status, 201, JSON.stringify(a.body));
   assert.equal(await genderOf(a.body.id), "men");
   const b = await post(rc, "/api/customers", { display_name: "No choice", phone: "+919000000302", branch_id: "central" });
-  assert.equal(await genderOf(b.body.id), null);
+  assert.deepEqual([b.status, b.body.error], [400, "VALIDATION_FAILED"], "Man / Woman / Other must be chosen");
+  const o = await post(rc, "/api/customers", { display_name: "Test Other", phone: "+919000000304", branch_id: "central", gender: "all" });
+  assert.equal(o.status, 201, JSON.stringify(o.body));
+  assert.equal(await genderOf(o.body.id), "all", "Other is stored as all: every service is shown");
   assert.equal((await post(rc, "/api/customers", { display_name: "Bad", phone: "+919000000303", gender: "kids" })).status, 400);
 });
 

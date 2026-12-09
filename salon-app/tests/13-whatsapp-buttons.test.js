@@ -33,9 +33,9 @@ test("time labels: time · branch · stylist as the title, address as the descri
 });
 
 test("flow v2: gender and summary → 3 buttons; time list → list rows titled day · time, the stylist as the description", () => {
-  const g = toInteractive("Thanks, Priya! Which services should I show you?\n1 Men\n2 Women\n3 Show all");
+  const g = toInteractive("Thanks, Priya! To show you the right services: are you a man or a woman?\n1 Man\n2 Woman\n3 Other");
   assert.equal(g.type, "button");
-  assert.deepEqual(g.action.buttons.map((b) => [b.reply.id, b.reply.title]), [["1", "Men"], ["2", "Women"], ["3", "Show all"]]);
+  assert.deepEqual(g.action.buttons.map((b) => [b.reply.id, b.reply.title]), [["1", "Man"], ["2", "Woman"], ["3", "Other"]]);
   const s = toInteractive("Haircut (45 min) at South, 3 Demo Lane, Southside — Sun 29 Nov, 6:30 PM with ST3. Shall I book it?\n1 Confirm\n2 Other times\n3 Cancel");
   assert.equal(s.type, "button"); assert.match(s.body.text, /Shall I book it\?$/);
   assert.deepEqual(s.action.buttons.map((b) => b.reply.title), ["Confirm", "Other times", "Cancel"]);

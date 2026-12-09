@@ -83,7 +83,7 @@ test("branch-name matching: case, spaces, dots and hyphens ignored; one typo for
 // ---------- the whole new flow ----------
 test("new customer: name → gender → area → nearest branch → service → stylist → times → summary → Confirm → booked at that branch", async () => {
   assert.match(await say(MEERA, "Hello"), /What's your name\?/);
-  assert.equal(await say(MEERA, "Meera Iyer"), "Thanks, Meera Iyer! Which services should I show you?\n1 Men\n2 Women\n3 Show all");
+  assert.equal(await say(MEERA, "Meera Iyer"), "Thanks, Meera Iyer! To show you the right services: are you a man or a woman?\n1 Man\n2 Woman\n3 Other");
   assert.equal(await say(MEERA, "2"), "Which area are you in? Send your location (📎 → Location), choose your branch, or type your area or address (for example Selaiyur or Pammal).\n" +
     "1 Anna Nagar\n2 Chrompet\n3 Pallavaram\n4 Tambaram\n5 Vandalur");
   assert.equal((await customer(MEERA)).gender, "women");
@@ -170,7 +170,7 @@ test("a typed branch name (even with a typo) goes straight to that branch and Go
   assert.deepEqual(placesAsked, ["Mars Colony", "Mars Colony", "Selaiyur"], "branch names never go to Google");
 });
 
-test("audience: women see women's + everyone's services, men see men's + everyone's, 'Show all' sees all", async () => {
+test("audience: women see women's + everyone's services, men see men's + everyone's, 'Other' sees all", async () => {
   await pool.query("UPDATE services SET bookable_on_whatsapp=true WHERE id='bridal'");                    // audience 'women' (seed)
   try {
     const women = await servicesFor(MEERA, "Tambaram");

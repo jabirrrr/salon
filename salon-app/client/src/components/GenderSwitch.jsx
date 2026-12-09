@@ -5,9 +5,15 @@ const CHOICES = [
   { value: "women", label: "Women" },
   { value: "all", label: "All" },
 ];
+// The customer's own answer (developer 2026-12-09): Man / Woman / Other, stored as men / women / all (Other sees every service)
+const PERSON = [
+  { value: "men", label: "Man" },
+  { value: "women", label: "Woman" },
+  { value: "all", label: "Other" },
+];
 
-export default function GenderSwitch({ value, onChange, label = "Services for", withAll = true, size = "md" }) {
-  const choices = withAll ? CHOICES : CHOICES.slice(0, 2);
+export default function GenderSwitch({ value, onChange, label = "Services for", withAll = true, size = "md", person = false }) {
+  const choices = person ? PERSON : withAll ? CHOICES : CHOICES.slice(0, 2);
   const pad = size === "sm" ? "min-h-9 px-3 text-xs" : "min-h-10 px-4 text-sm";
   return (
     <div className="flex flex-wrap gap-1 rounded-xl bg-panel p-1" role="radiogroup" aria-label={label}>

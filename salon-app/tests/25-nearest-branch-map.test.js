@@ -40,7 +40,7 @@ async function send(from, msg) {
 }
 const say = (from, text) => send(from, { type: "text", text: { body: text } });
 const pin = (from, lat, lng) => send(from, { type: "location", location: { latitude: lat, longitude: lng } });
-/** A new customer up to the area question: name, then "Show all". */
+/** A new customer up to the area question: name, then "Other". */
 async function toArea(who, name) {
   await say(who, "Hi"); await say(who, name);
   assert.match(await say(who, "3"), /^Which area are you in\? Send your location/);
