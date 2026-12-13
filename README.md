@@ -97,6 +97,8 @@ The laptop uses a **fixed demo clock** (Sunday 29 Nov 2026, 18:00 IST) so the de
 | `cd client; npx vite build` | Production build of the screens | OK (13 Dec) |
 | `npm audit` (in `salon-app` and `salon-app/client`) | Known security warnings in the libraries used | **0 vulnerabilities** (13 Dec) |
 
+**Saved test logs:** [`day-10/docs/evidence/`](day-10/docs/evidence/) (list and results: [`day-10/docs/evidence/README.md`](day-10/docs/evidence/README.md)); per-test security and booking logs from Day 9 and 13 Dec: `day-09/docs/qa/evidence/`.
+
 Tests use their own databases (`salon_test*`) and reset them, so they never touch `salon_dev` or `salon_demo`. They take about 20–25 minutes because the test databases are on Neon in Singapore.
 
 ## Deploying
@@ -109,16 +111,21 @@ Tests use their own databases (`salon_test*`) and reset them, so they never touc
 
 | Topic | File |
 |---|---|
+| **Ship / no-ship recommendation** for the founder | `day-10/docs/handover/day-10-final-handoff.md` section 1a; message to send: `day-10/docs/handover/message-to-razeen-ship-recommendation.md` |
 | Final handoff (accounts, open decisions, risks, next steps) | `day-10/docs/handover/day-10-final-handoff.md` |
 | What's in this release | `day-10/docs/RELEASE-NOTES.md` |
-| Demo video (5 min 05 s, narrated) and its script | `day-10/docs/demo/day-10-demo-narrated.mp4`, `day-10/docs/demo/day-10-demo-script.md` |
+| Demo video (5 min 05 s, narrated) and its script | `day-10/docs/demo/day-10-demo-narrated.mp4` (online: the Google Drive link at the top), `day-10/docs/demo/day-10-demo-script.md` |
+| **Test logs** (saved output of every test run, with results) | `day-10/docs/evidence/` and its list `day-10/docs/evidence/README.md` |
+| Daily report (Day 10), incl. what was sent back and fixed | `day-10/docs/daily-reports/day-10.md` |
+| One-page summary for non-technical readers | `day-10/Day-10 report.pdf` |
+| Complete report (everything above in one file) | `day-10/docs/day-10-complete-report.md` |
 | Product requirements (PRD) | `day-03/docs/prd/salon-mvp-prd-v1.md` |
 | Architecture, API, database | `day-04/docs/architecture/` |
 | Decisions | `project-docs/decisions.md` |
 | WhatsApp setup A–Z, and the AI helper playbook | `project-docs/meta-whatsapp-a-z-guide.md`, `project-docs/meta-whatsapp-agent-playbook.md` |
 | Payments setup | `project-docs/razorpay-setup.md` |
 | Going live with real customers | `project-docs/go-live-real-customers-checklist.md` |
-| QA and security (Day 9) | `day-09/docs/qa/` |
+| QA and security (Day 9): test matrix, security review, defect register, test logs | `day-09/docs/qa/` (logs in `day-09/docs/qa/evidence/`) |
 
 ## Important limits
 - **Fictional data only.** No real customers, and sample photos only. The live site uses the real clock, so its sample week (14–20 Dec 2026) will be in the past after 20 Dec; add a new week before showing it later.
