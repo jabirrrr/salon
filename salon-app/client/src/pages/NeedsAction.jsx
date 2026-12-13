@@ -12,10 +12,15 @@ import { Avatar, Button, Empty, SourceTag } from "../components/ui.jsx";
 export default function NeedsAction() {
   const { db, myBranches, api, t } = useStore();
   const [open, setOpen] = useState(null);
+  const [asking, setAsking] = useState(null);   // D9-03 (2026-12-13): the booking whose Cancel waits for "Yes, cancel"
+  const [busy, setBusy] = useState(false);
   const items = needsAction(db, myBranches.map((b) => b.id));
 
   const cancel = async (id) => {
+    setBusy(true);
     const r = await api.setState(id, "cancel", { by: "salon", note: "Needs action" });
+    setBusy(false);
+    setAsking(null);
     api.notify(r.ok ? "Cancelled by the salon (never counts as late)" : r.message, r.ok ? "ok" : "error");
   };
 
@@ -39,10 +44,19 @@ export default function NeedsAction() {
                   </div>
                 </div>
                 <span className="pill pill-needs !pr-3">{reason}</span>
-                <div className="flex gap-2">
-                  <Button variant="soft" icon={CalendarClock} onClick={() => setOpen(appt.id)}>Move</Button>
-                  <Button variant="danger" icon={Ban} onClick={() => cancel(appt.id)}>Cancel</Button>
-                </div>
+                {asking === appt.id ? (
+                  // one slip must not cancel a real customer's booking: ask first, like the booking panel does
+                  <div role="alertdialog" aria-label={`Cancel ${c.name}'s booking?`} className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+                    <span className="text-sm font-medium">Cancel {c.name}'s booking?</span>
+                    <Button variant="soft" disabled={busy} onClick={() => setAsking(null)}>Keep booking</Button>
+                    <Button variant="danger" icon={Ban} disabled={busy} onClick={() => cancel(appt.id)}>Yes, cancel</Button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <Button variant="soft" icon={CalendarClock} onClick={() => setOpen(appt.id)}>Move</Button>
+                    <Button variant="danger" icon={Ban} onClick={() => setAsking(appt.id)}>Cancel</Button>
+                  </div>
+                )}
               </div>
             );
           })}

@@ -92,6 +92,11 @@ check("C-PHONE: every branch has its own fake phone number (+91-90000-001xx)",
 // address, for the owner and branch managers only (the server refuses everyone else too, test 27).
 // DEMO-TAG (QA 2026-12-04): the "Demo" tag shows only for customers made on the WhatsApp demo page; real customers
 // have no demo flag, so the tag must not default to shown.
+// D9-03 (2026-12-13): Needs action "Cancel" asks "Yes, cancel" first; the button never cancels in one click
+check("D9-03: Needs action Cancel asks first (Keep booking / Yes, cancel), never cancels in one click",
+  src("pages/NeedsAction.jsx").includes("onClick={() => setAsking(appt.id)}>Cancel</Button>")
+  && src("pages/NeedsAction.jsx").includes(">Yes, cancel</Button>") && src("pages/NeedsAction.jsx").includes(">Keep booking</Button>")
+  && !/onClick=\{\(\) => cancel\(appt\.id\)\}>Cancel</.test(src("pages/NeedsAction.jsx")));
 check("DEMO-TAG: the Demo tag is hidden unless the customer is a demo customer",
   !src("components/ui.jsx").includes("DemoTag({ show = true })") && /export function DemoTag\(\{ show \}\)/.test(src("components/ui.jsx")));
 check("U3: /whatsapp opens WhatsApp chats; chats for desk roles; WhatsApp demo at /whatsapp-demo for owner and managers only",
