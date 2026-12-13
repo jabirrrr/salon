@@ -7,9 +7,11 @@ import AppointmentPanel from "../components/AppointmentPanel.jsx";
 import { useStore } from "../store.jsx";
 import { absenceOn, ACTIVE, breakEnd, breaksOn, closureOn, endOf, apptMinutes, hoursOn, shiftOn, stylistsAt } from "../lib/rules.js";
 import { addDays, fmtDate, fmtDateLong, stamp, toHHMM, toMin } from "../lib/time.js";
+import { laneLayout } from "../lib/lanes.js";
 import { Avatar, Button, DemoTag, Empty, SourceTag, StatePill, STATE_LABEL } from "../components/ui.jsx";
 
 const PX = 1.3; // pixels per minute
+const GAP = 4;  // px between side-by-side blocks (lanes: ../lib/lanes.js)
 
 // W6 Branch calendar (day view): one column per stylist on shift at this branch.
 export default function DayView() {
@@ -130,36 +132,49 @@ export default function DayView() {
                           Break · {st}
                         </div>
                       ))}
-                      {appts.filter((x) => x.stylist === st).map((x) => {
-                        const c = db.customers.find((k) => k.id === x.customer);
-                        const svc = db.services.find((k) => k.id === x.service);
-                        const top = (toMin(x.start) - open0) * PX;
-                        const h = Math.max(apptMinutes(db, x) * PX - 4, 34);
-                        const short = h < 46;   // a 20- or 30-minute block: one line, name truncated, time always whole
-                        const state = ({ booked: "Booked", completed: "Completed", cancelled: "Cancelled", no_show: "No-show", rescheduled: "Moved" })[x.state];
-                        return (
-                          <button
-                            key={x.id}
-                            onClick={() => setOpen(x.id)}
-                            title={`${c.name}${x.walkIn ? " (walk-in)" : ""}${c.demo ? " · Demo" : ""} · ${t(x.start)}–${t(endOf(db, x))} · ${svc.name} · ${state}`}
-                            className={`@container focus-ring absolute inset-x-1.5 overflow-hidden rounded-md border-l-[3px] border-current/40 text-left shadow-xs transition-shadow hover:shadow-md pill-${x.state} ${short ? "px-3 py-1.5" : "p-3"} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
-                            style={{ top: top + 2, height: h, display: "block" }}
-                          >
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span className="min-w-0 truncate text-sm font-medium text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span>
-                              {/* short blocks keep the Demo tag when the column is wide enough (UI recheck 2026-12-05) */}
-                              {short ? (c.demo && <span className="hidden shrink-0 @[16rem]:inline-flex"><DemoTag show /></span>) : <DemoTag show={c.demo} />}
-                              <span className="ml-auto shrink-0 whitespace-nowrap text-xs text-ink/60">{t(x.start)}–{t(endOf(db, x))}</span>
-                            </div>
-                            {!short && (
-                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink/70">
-                                {svc.name} · <b className="font-medium">{state}</b>
-                                <SourceTag source={x.source} />
+                      {(() => {
+                        const mine = appts.filter((x) => x.stylist === st).map((x) => ({
+                          x, id: x.id, active: ACTIVE.includes(x.state),
+                          top: (toMin(x.start) - open0) * PX + 2, h: Math.max(apptMinutes(db, x) * PX - 4, 34),
+                        }));
+                        const lanes = laneLayout(mine);
+                        return mine.map(({ x, top, h }) => {
+                          const c = db.customers.find((k) => k.id === x.customer);
+                          const svc = db.services.find((k) => k.id === x.service);
+                          const short = h < 46;   // a 20- or 30-minute block: one line, name truncated, time always whole
+                          const state = ({ booked: "Booked", completed: "Completed", cancelled: "Cancelled", no_show: "No-show", rescheduled: "Moved" })[x.state];
+                          const { lane, lanes: n } = lanes.get(x.id);
+                          // n lanes share the column (6px in from each side, GAP between them)
+                          const w = `(100% - 12px - ${(n - 1) * GAP}px) / ${n}`;
+                          const time = `${t(x.start)}–${t(endOf(db, x))}`;
+                          return (
+                            <button
+                              key={x.id}
+                              onClick={() => setOpen(x.id)}
+                              title={`${c.name}${x.walkIn ? " (walk-in)" : ""}${c.demo ? " · Demo" : ""} · ${time} · ${svc.name} · ${state}`}
+                              className={`@container focus-ring absolute overflow-hidden rounded-md border-l-[3px] border-current/40 text-left shadow-xs transition-shadow hover:shadow-md pill-${x.state} ${short ? "px-3 py-1.5" : "p-3"} ${ACTIVE.includes(x.state) ? "" : "opacity-70"}`}
+                              style={{ top, height: h, left: `calc(6px + ${lane} * (${w} + ${GAP}px))`, width: `calc(${w})`, display: "block" }}
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span className="min-w-0 truncate text-sm font-medium text-ink">{c.name}{x.walkIn ? " (walk-in)" : ""}</span>
+                                {/* short blocks keep the Demo tag when the column is wide enough (UI recheck 2026-12-05) */}
+                                {short ? (c.demo && <span className="hidden shrink-0 @[16rem]:inline-flex"><DemoTag show /></span>) : <DemoTag show={c.demo} />}
+                                {/* a narrow lane gives the name the whole line; the time moves to the second line */}
+                                <span className={`ml-auto shrink-0 whitespace-nowrap text-xs text-ink/60 ${n > 1 ? "hidden @[11rem]:inline" : ""}`}>{time}</span>
                               </div>
-                            )}
-                          </button>
-                        );
-                      })}
+                              {!short && (
+                                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink/70">
+                                  {/* narrow lane: time and state (the service name would wrap out of sight) */}
+                                  {n > 1 && <span className="@[11rem]:hidden">{time}</span>}
+                                  <span className={n > 1 ? "hidden @[11rem]:inline" : ""}>{svc.name} ·</span>
+                                  <b className="font-medium">{state}</b>
+                                  <SourceTag source={x.source} />
+                                </div>
+                              )}
+                            </button>
+                          );
+                        });
+                      })()}
                       {nowLine != null && (
                         <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: nowLine }}>
                           <span className="h-2 w-2 rounded-full bg-danger-solid" />

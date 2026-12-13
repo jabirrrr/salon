@@ -4,6 +4,7 @@ import * as seed from "../src/data/seed.js";
 import { weeklySummary } from "../src/lib/summary.js";
 import { checkBooking, needsAction, findSlots } from "../src/lib/rules.js";
 import { isFakePhone, stamp } from "../src/lib/time.js";
+import { laneLayout } from "../src/lib/lanes.js";
 
 const db = {
   orgs: seed.ORGS, branches: seed.BRANCHES, users: seed.USERS, shifts: seed.SHIFTS, services: seed.SERVICES,
@@ -341,6 +342,21 @@ check("No 'revenue' in the seed", !words.includes("revenue"));
     && SU2.serviceIdsChange(["haircut"], { all: true, picked: ["haircut"] }).length === 0
     && SU2.serviceIdsChange([], { all: false, picked: ["colour", "haircut", "colour"] }).join() === "colour,haircut"
     && SU2.serviceIdsChange(["haircut", "colour"], { all: false, picked: ["colour", "haircut"] }) === undefined);
+}
+
+// Day view lanes (2026-12-13): with "Showing all states", cancelled or moved bookings sit BESIDE the real ones
+{
+  const B = (id, start, min, active) => ({ id, active, top: (start - 600) * 1.3 + 2, h: Math.max(min * 1.3 - 4, 34) });
+  const L = laneLayout([B("real1000", 600, 45, true), B("real1045", 645, 20, true), B("real1115", 675, 45, true), B("real1200", 720, 45, true),
+    B("cx1030", 630, 20, false), B("cx1100", 660, 20, false), B("cx1130a", 690, 20, false), B("cx1130b", 690, 20, false), B("moved1500", 900, 45, false)]);
+  const at = (id) => `${L.get(id).lane}/${L.get(id).lanes}`;
+  check("Day view lanes: real bookings keep the left lane; cancelled ones at the same time go beside them, never on top",
+    ["real1000", "real1045", "real1115"].every((id) => L.get(id).lane === 0)
+    && ["cx1030", "cx1100", "cx1130a", "cx1130b"].every((id) => L.get(id).lane >= 1)
+    && L.get("cx1130a").lane !== L.get("cx1130b").lane && at("real1000") === "0/3",
+    [...L].map(([k]) => `${k}=${at(k)}`).join(" "));
+  check("Day view lanes: a block that touches nothing keeps the full width",
+    at("real1200") === "0/1" && at("moved1500") === "0/1" && laneLayout([]).size === 0);
 }
 
 console.log(`\n${pass}/${pass + fail} checks passed`);
