@@ -1,0 +1,59 @@
+# Salon Desk 3D scissors (the "line snip" logo in 3D). Millimetres, Z-up, lying flat in the XY plane.
+# The pivot screw is at the origin, so the page can open and close the two halves by rotating them about Z.
+# Rest pose: closed (both blades along +X). Half A owns the upper cutting edge's blade and the lower-left ring;
+# half B mirrors it, so opening them makes the X of real scissors.
+# Build:  npx sculta eval --strict --critique --scene --unit mm --pivot origin \
+#           --out assets/scissors.glb --render lab/scissors-quad.png --view quad tools/scissors.sculta
+
+units("mm")
+
+t = 2.4          # blade thickness
+rz = 1.2         # mid-height of half A (half B mirrors to -1.2)
+
+# --- half A ------------------------------------------------------------------------------------------------
+# blade: straight cutting edge on its lower side, curved spine on top, tapering to the tip at x = 92
+blade_a = extrude2d([(-8, -3.4), (20, -3.6), (60, -2.4), (92, 0.4), (62, 4.6), (22, 7.2), (2, 8.0), (-8, 6.2)], 0, t)
+  | bevel(top_rim, 0.45, segs=2)
+  | mat("steel", color=(0.86, 0.84, 0.80), metallic=0.92, roughness=0.2)
+  | group("half_a")
+
+# handle: a short arm from the pivot to the finger ring, lower-left
+_arm_a = tube([(-4, -1.5, rz), (-22, -7, rz), (-38.5, -11.5, rz)], r=3.0)
+_ring_a = torus(11, 3.0, segs=56, rings=20) | move(-49.5, -15, rz)   # rings 30 mm apart: they never touch, even closed
+handle_a = union([_arm_a, _ring_a])
+  | smooth(angle=40)
+  | mat("gold", color=(0.88, 0.66, 0.23), metallic=0.9, roughness=0.28)
+  | group("half_a")
+
+# --- half B (mirror of A across the X axis, stacked below it) ----------------------------------------------
+blade_b = extrude2d([(-8, 3.4), (20, 3.6), (60, 2.4), (92, -0.4), (62, -4.6), (22, -7.2), (2, -8.0), (-8, -6.2)], -t, 0)
+  | bevel(bottom_rim, 0.45, segs=2)
+  | mat("steel", color=(0.86, 0.84, 0.80), metallic=0.92, roughness=0.2)
+  | group("half_b")
+
+_arm_b = tube([(-4, 1.5, -rz), (-22, 7, -rz), (-38.5, 11.5, -rz)], r=3.0)
+_ring_b = torus(11, 3.0, segs=56, rings=20) | move(-49.5, 15, -rz)
+handle_b = union([_arm_b, _ring_b])
+  | smooth(angle=40)
+  | mat("gold", color=(0.88, 0.66, 0.23), metallic=0.9, roughness=0.28)
+  | group("half_b")
+
+# --- pivot screw -----------------------------------------------------------------------------------------------
+screw = cyl(3.6, 7.6, segs=40)
+  | bevel(top_rim, 0.6, segs=2) | bevel(bottom_rim, 0.6, segs=2)
+  | smooth(angle=40)
+  | mat("gold", color=(0.88, 0.66, 0.23), metallic=0.9, roughness=0.28)
+
+# --- a lock of hair crossing the blades at x ~ 46 (the page opens the blades around it) -------------------------
+# the upper part stays; the five short pieces below are what the snip cuts off and the page lets fall
+def lock(x, z) = tube([(x, 1.5, z), (x + 1.6, 12, z), (x - 1.2, 25, z), (x + 1.0, 40, z)], r=0.75)
+strands = union([lock(42 + i * 2.6, -1.6 + i * 0.8) for i in range(5)])
+  | smooth(angle=50)
+  | mat("hair", color=(0.88, 0.62, 0.20), metallic=0.25, roughness=0.45)
+
+def bit(x, z) = tube([(x, -1.5, z), (x - 1.4, -9, z), (x + 0.8, -16, z)], r=0.75) | smooth(angle=50) | mat("hair", color=(0.88, 0.62, 0.20), metallic=0.25, roughness=0.45)
+bit_0 = bit(42.0, -1.6)
+bit_1 = bit(44.6, -0.8)
+bit_2 = bit(47.2, 0.0)
+bit_3 = bit(49.8, 0.8)
+bit_4 = bit(52.4, 1.6)

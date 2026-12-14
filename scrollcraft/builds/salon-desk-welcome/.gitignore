@@ -1,0 +1,9 @@
+# Kept on the laptop only, not in git.
+# Build tools (Sculta, three.js, esbuild, playwright-core): npm install brings them back.
+node_modules/
+# 124 MB of raw photos made in Google Flow (the web-sized copies are in assets/).
+originals/
+# About 950 MB of test screenshots and contact sheets.
+lab/
+# Local link to the Vercel project.
+.vercel/

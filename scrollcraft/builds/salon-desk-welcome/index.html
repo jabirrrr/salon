@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+  // Loading screen on every visit (skip with ?noloader). Without JavaScript it never shows.
+  // Cap: if page.js has not started the exit by 4.5 s (slow connection), fade the loader out and unlock the page.
+  (function (d) {
+    if (/[?&]noloader\b/.test(location.search)) return;
+    d.classList.add('is-loading');
+    setTimeout(function () {
+      var l = document.getElementById('loader');
+      if (!l || l.dataset.exiting) return;
+      l.classList.add('is-fallback');
+      setTimeout(function () { d.classList.remove('is-loading'); if (l.parentNode) l.remove(); }, 500);
+    }, 4500);
+  })(document.documentElement);
+</script>
+<title>Salon Desk · One calm calendar for every branch</title>
+<meta name="description" content="Salon Desk runs bookings, WhatsApp booking and payments for salons with many branches, and never double-books a chair.">
+<link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="brand/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="scrollcraft.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- 0 · LOADER: the salon mirror lights up as the first screen loads, then opens into it (page.js, section 0) -->
+<div class="loader" id="loader" role="status" aria-label="Loading Salon Desk">
+  <svg class="loader__mirror" viewBox="0 0 200 200" aria-hidden="true">
+    <defs><filter id="loader-blur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3.5"/></filter></defs>
+    <circle class="loader__glass" cx="100" cy="100" r="68"/>
+    <path class="loader__shine" d="M57 76 A50 50 0 0 1 90 51"/>
+    <circle class="loader__ring" cx="100" cy="100" r="76" transform="rotate(-90 100 100)"/>
+    <g class="loader__bulbs">
+      <g class="loader__b"><circle class="loader__glow" cx="100" cy="24" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="100" cy="24" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="138" cy="34.18" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="138" cy="34.18" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="165.82" cy="62" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="165.82" cy="62" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="176" cy="100" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="176" cy="100" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="165.82" cy="138" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="165.82" cy="138" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="138" cy="165.82" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="138" cy="165.82" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="100" cy="176" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="100" cy="176" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="62" cy="165.82" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="62" cy="165.82" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="34.18" cy="138" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="34.18" cy="138" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="24" cy="100" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="24" cy="100" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="34.18" cy="62" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="34.18" cy="62" r="6.5"/></g>
+      <g class="loader__b"><circle class="loader__glow" cx="62" cy="34.18" r="12" filter="url(#loader-blur)"/><circle class="loader__bulb" cx="62" cy="34.18" r="6.5"/></g>
+    </g>
+    <g class="loader__mark">
+      <g transform="translate(80 68) scale(.625)"><g transform="translate(3 -3)"><g fill="none" stroke="#E0A93B" stroke-width="2.6" stroke-linecap="round"><path d="M6 19C18 11 30 17 40 20.5"/><path d="M6 24.5C18 16.5 29 22.5 38.5 24.8"/><path d="M7 30C17 23.5 28 27 37 27.3"/><path d="M45.5 32.5c2 2 2.2 5 .2 7.5"/><path d="M51 33.5c1.8 1.8 1.9 4.2.6 6.4"/></g><g fill="none" stroke="#F3ECE2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M32.4 33.9 27.6 32.1 38.5 10.6Z"/><path d="M31.4 35.2 28.6 30.8 52.2 19.5Z"/><path d="M30 33 23.96 48.86"/><path d="M30 33 16.7 41.1"/><circle cx="12" cy="44" r="5.5"/><circle cx="22" cy="54" r="5.5"/></g><circle cx="30" cy="33" r="2" fill="#F3ECE2"/></g></g>
+      <text x="100" y="122" text-anchor="middle">Salon Desk</text>
+    </g>
+  </svg>
+</div>
+<script>
+  // Until page.js takes over, light the bulbs slowly so a slow connection still sees progress.
+  (function () {
+    var l = document.getElementById('loader');
+    if (!l || !document.documentElement.classList.contains('is-loading')) return;
+    var b = l.querySelectorAll('.loader__b'), i = 0;
+    window.__loaderTimer = setInterval(function () { if (i < 8) b[i++].classList.add('is-lit'); else clearInterval(window.__loaderTimer); }, 350);
+  })();
+</script>
+
+<span data-sc-progress></span>
+<div class="sc-grain" aria-hidden="true"></div>
+
+<header class="bar">
+  <a class="bar__mark" href="#top" aria-label="Salon Desk, back to the top">
+    <svg class="bar__logo" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><g transform="translate(3 -3)"><g fill="none" stroke="#E0A93B" stroke-width="2.6" stroke-linecap="round"><path d="M6 19C18 11 30 17 40 20.5"/><path d="M6 24.5C18 16.5 29 22.5 38.5 24.8"/><path d="M7 30C17 23.5 28 27 37 27.3"/><path d="M45.5 32.5c2 2 2.2 5 .2 7.5"/><path d="M51 33.5c1.8 1.8 1.9 4.2.6 6.4"/></g><g fill="none" stroke="#F3ECE2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M32.4 33.9 27.6 32.1 38.5 10.6Z"/><path d="M31.4 35.2 28.6 30.8 52.2 19.5Z"/><path d="M30 33 23.96 48.86"/><path d="M30 33 16.7 41.1"/><circle cx="12" cy="44" r="5.5"/><circle cx="22" cy="54" r="5.5"/></g><circle cx="30" cy="33" r="2" fill="#F3ECE2"/></g></svg>
+    <span>Salon Desk</span>
+  </a>
+  <nav class="bar__nav" aria-label="Main">
+    <a class="bar__link" href="https://salon-sage-delta.vercel.app/signin">Sign in</a>
+    <a class="btn btn--small" href="#demo">Book a demo</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <!-- 1 · RECOGNITION: layered hero. The engine pins the stage; GSAP scrubs the planes at different rates. -->
+  <section class="hero" data-sc-act="pin" data-sc-span="2.2" data-sc-drift="#0D0C14" aria-labelledby="hero-title">
+    <div data-sc-stage class="hero__stage">
+      <picture class="plane hero__far">
+        <source media="(max-width: 760px)" srcset="assets/hero-plate-m.webp">
+        <img src="assets/hero-plate.webp" width="2752" height="1536" alt="" decoding="async" fetchpriority="high">
+      </picture>
+      <div class="plane hero__haze" aria-hidden="true"></div>
+      <div class="hero__scrim" aria-hidden="true"></div>
+      <div class="hero__title">
+        <h1 id="hero-title">Every branch.<br>One calm day.</h1>
+      </div>
+      <picture class="plane hero__subject">
+        <source media="(max-width: 760px)" srcset="assets/hero-subject-m.webp">
+        <img src="assets/hero-subject.webp" width="2752" height="1536" alt="A stylist styling a seated client's hair in front of a lit mirror" decoding="async">
+      </picture>
+      <picture class="plane hero__near">
+        <source media="(max-width: 760px)" srcset="assets/hero-near-m.webp">
+        <img src="assets/hero-near.webp" width="2752" height="1536" alt="" decoding="async">
+      </picture>
+      <div class="hero__copy">
+        <p class="hero__lede">Bookings, WhatsApp and payments for salons with many branches.</p>
+        <a class="btn" href="#demo">Book a demo</a>
+      </div>
+      <p class="hero__second" aria-hidden="true">Now picture your Saturday.</p>
+    </div>
+  </section>
+
+  <!-- 2 · TENSION: pin + kinetic. The lines assemble while the scraps of a Saturday pile up. -->
+  <section class="saturday" data-sc-act="pin" data-sc-span="1.4" data-sc-drift="#110F1B" aria-labelledby="saturday-title">
+    <div data-sc-stage class="saturday__stage">
+      <img class="saturday__photo" src="assets/saturday.webp" width="1920" height="1080" alt="A cluttered salon reception desk with a paper diary, a phone and handwritten notes" decoding="async">
+      <div class="saturday__mask" aria-hidden="true"></div>
+      <div class="saturday__copy">
+        <h2 id="saturday-title" class="saturday__head" data-sc-cue="0 1 0 0" data-sc-kinetic="words">Saturday, 11:40.</h2>
+        <p class="saturday__line" data-sc-cue="0.12 1 0.136 0" data-sc-kinetic="words">Three branches. One phone. A paper diary.</p>
+        <p class="saturday__line" data-sc-cue="0.32 1 0.176 0" data-sc-kinetic="words">One stylist promised to two clients at four.</p>
+        <p class="saturday__line saturday__line--last" data-sc-cue="0.52 1 0.25 0" data-sc-kinetic="words">And a WhatsApp nobody has answered.</p>
+      </div>
+      <div class="scraps" aria-hidden="true">
+        <div class="scrap scrap--paper" style="--x:58%;--y:16%;--r:-6deg" data-sc-cue="0.08 1 0.13 0">Meera, 4pm?? Anna Nagar</div>
+        <div class="scrap scrap--chat"  style="--x:72%;--y:30%;--r:3deg"  data-sc-cue="0.2 1 0.15 0">Can I come at 5 instead? 🙏</div>
+        <div class="scrap scrap--call"  style="--x:62%;--y:50%;--r:-2deg" data-sc-cue="0.34 1 0.182 0">3 missed calls · Chrompet</div>
+        <div class="scrap scrap--paper" style="--x:76%;--y:62%;--r:7deg"  data-sc-cue="0.46 1 0.222 0">Arjun: Riya AND Kiran, 4:00 ✗</div>
+        <div class="scrap scrap--chat"  style="--x:55%;--y:72%;--r:-4deg" data-sc-cue="0.58 1 0.286 0">Is Tambaram open tomorrow?</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · TURN (the peak): signature move. The scraps fly into one live calendar; the double booking bounces. -->
+  <section id="calendar" class="peak" data-sc-act="pin" data-sc-span="2.6" data-sc-drift="#14132B" aria-labelledby="peak-title">
+    <div data-sc-stage class="peak__stage">
+      <div class="peak__copy">
+        <h2 id="peak-title" class="peak__head">One calendar for every branch.</h2>
+        <p class="peak__body">Every booking lands in its place. Ask for a chair that is already taken, and Salon Desk refuses it, every time.</p>
+        <p class="peak__note" id="peak-status" role="status" aria-live="polite"></p>
+      </div>
+      <figure class="cal" aria-label="Illustration: a day calendar for three branches, with sample bookings">
+        <div class="cal__head">
+          <span class="cal__corner">Sat</span>
+          <span class="cal__col-name">Anna Nagar<small>Priya</small></span>
+          <span class="cal__col-name">Chrompet<small>Arjun</small></span>
+          <span class="cal__col-name">Tambaram<small>Sana</small></span>
+        </div>
+        <div class="cal__body">
+          <div class="cal__times" aria-hidden="true"></div>
+          <div class="cal__grid"></div>
+        </div>
+        <figcaption class="cal__caption">Illustration with sample data. In Salon Desk the database itself refuses an overlapping booking.</figcaption>
+      </figure>
+      <div class="flyers" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- 4 · SUBSTANCE: reveal (iris) + a WhatsApp conversation that plays with the scroll. -->
+  <section class="wa" data-sc-act="pin" data-sc-span="2.0" data-sc-drift="#0E1218" aria-labelledby="wa-title">
+    <div data-sc-stage class="wa__stage">
+      <figure class="wa__photo" data-sc-reveal="iris" data-sc-reveal-at="0 0.32">
+        <img src="assets/whatsapp.webp" width="1200" height="1600" alt="A customer at home on her sofa booking a haircut on her phone" decoding="async">
+      </figure>
+      <div class="wa__side">
+        <h2 id="wa-title" class="wa__head" data-sc-cue="0 1 0 0">Customers book themselves on WhatsApp, any time.</h2>
+        <p class="wa__body" data-sc-cue="0.04 1 0.12 0">They tap through branch, service, stylist and time, even after the salon has closed. The same rules as your front desk, so it can never double-book either.</p>
+        <div class="chat-window">
+          <ol class="chat" aria-label="Sample WhatsApp conversation">
+          <li class="msg msg--in"  data-sc-cue="0.12 1 0.057 0">Hi</li>
+          <li class="msg msg--out" data-sc-cue="0.21 1 0.063 0">Hi Meera! 👋 What would you like to do?<span class="msg__opts"><b>Book</b><b>My bookings</b><b>Help</b></span></li>
+          <li class="msg msg--in"  data-sc-cue="0.31 1 0.072 0">Book</li>
+          <li class="msg msg--out" data-sc-cue="0.4 1 0.083 0">Your nearest branch is Anna Nagar, 1.2 km away. Which service?<span class="msg__opts"><b>Haircut – Women · 45 min · ₹600</b></span></li>
+          <li class="msg msg--out" data-sc-cue="0.49 1 0.098 0">Do you have a preferred stylist? Choose one, or type their name.</li>
+          <li class="msg msg--in"  data-sc-cue="0.58 1 0.119 0">Priya</li>
+          <li class="msg msg--out" data-sc-cue="0.67 1 0.152 0">Here are the next free times with Priya:<span class="msg__opts"><b>Sat · 4:45 PM</b><b>Sun · 11:00 AM</b></span></li>
+          <li class="msg msg--out msg--done" data-sc-cue="0.77 1 0.217 0">You're booked! ✅ Haircut, Sat 4:45 PM at Anna Nagar with Priya.</li>
+        </ol>
+        </div>
+        <p class="wa__note">Sample conversation, based on the bot's real messages.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · RANGE: pan. One app, every role, travelling sideways. -->
+  <section class="roles" data-sc-act="pan" data-sc-span="1.6" data-sc-drift="#121022" aria-labelledby="roles-title">
+    <div data-sc-stage>
+      <div class="rail" data-sc-pan="0">
+        <div class="rail__lead">
+          <h2 id="roles-title" class="roles__head">One app. Everyone sees their part.</h2>
+          <p class="roles__body">Each person signs in and sees only what their job needs, at their own branches.</p>
+          <!-- motion graphic: one app, every role (page.js section 8) -->
+          <svg class="mg mg--roles" viewBox="0 0 340 212" aria-hidden="true">
+            <g class="mg__lines" fill="none" stroke="#8E96F0" stroke-width="1.5" stroke-linecap="round"><line x1="170" y1="100" x2="56" y2="40" pathLength="1"/><line x1="170" y1="100" x2="284" y2="40" pathLength="1"/><line x1="170" y1="100" x2="306" y2="150" pathLength="1"/><line x1="170" y1="100" x2="170" y2="182" pathLength="1"/><line x1="170" y1="100" x2="34" y2="150" pathLength="1"/></g>
+            <g class="mg__pulses" fill="#FFE3A3"><circle cx="56" cy="40" r="3.2" opacity="0"/><circle cx="284" cy="40" r="3.2" opacity="0"/><circle cx="306" cy="150" r="3.2" opacity="0"/><circle cx="170" cy="182" r="3.2" opacity="0"/><circle cx="34" cy="150" r="3.2" opacity="0"/></g>
+            <g class="mg__nodes"><g class="mg__node"><circle cx="56" cy="40" r="7" fill="#17162A" stroke="#8E96F0" stroke-width="1.5"/><text x="56" y="22" text-anchor="middle">Owner</text></g><g class="mg__node"><circle cx="284" cy="40" r="7" fill="#17162A" stroke="#8E96F0" stroke-width="1.5"/><text x="284" y="22" text-anchor="middle">General manager</text></g><g class="mg__node"><circle cx="306" cy="150" r="7" fill="#17162A" stroke="#8E96F0" stroke-width="1.5"/><text x="334" y="176" text-anchor="end">Branch manager</text></g><g class="mg__node"><circle cx="170" cy="182" r="7" fill="#17162A" stroke="#8E96F0" stroke-width="1.5"/><text x="170" y="204" text-anchor="middle">Receptionist</text></g><g class="mg__node"><circle cx="34" cy="150" r="7" fill="#17162A" stroke="#8E96F0" stroke-width="1.5"/><text x="34" y="176" text-anchor="middle">Stylist</text></g></g>
+            <g class="mg__hub"><circle cx="170" cy="100" r="25" fill="#17162A" stroke="#C9A15E" stroke-width="2"/><g transform="translate(153 84) scale(0.54)"><g transform="translate(3 -3)"><g fill="none" stroke="#E0A93B" stroke-width="3" stroke-linecap="round"><path d="M6 19C18 11 30 17 40 20.5"/><path d="M6 24.5C18 16.5 29 22.5 38.5 24.8"/><path d="M7 30C17 23.5 28 27 37 27.3"/><path d="M45.5 32.5c2 2 2.2 5 .2 7.5"/><path d="M51 33.5c1.8 1.8 1.9 4.2.6 6.4"/></g><g fill="none" stroke="#F3ECE2" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"><path d="M32.4 33.9 27.6 32.1 38.5 10.6Z"/><path d="M31.4 35.2 28.6 30.8 52.2 19.5Z"/><path d="M30 33 23.96 48.86"/><path d="M30 33 16.7 41.1"/><circle cx="12" cy="44" r="5.5"/><circle cx="22" cy="54" r="5.5"/></g></g></g></g>
+          </svg>
+        </div>
+        <article class="role"><div class="role__img" data-sc-tilt="5"><img src="assets/role-owner.webp" width="1200" height="1500" alt="A salon owner reviewing the week on a tablet after closing" loading="lazy" decoding="async"></div><h3>Owner</h3><p>Every branch, today and this week, on one screen.</p></article>
+        <article class="role"><div class="role__img" data-sc-tilt="5"><img src="assets/role-gm.webp" width="1200" height="1500" alt="A general manager walking between branches with a phone" loading="lazy" decoding="async"></div><h3>General manager</h3><p>Runs a group of branches like the owner, for those branches only.</p></article>
+        <article class="role"><div class="role__img" data-sc-tilt="5"><img src="assets/role-manager.webp" width="1200" height="1500" alt="A branch manager planning shifts at the reception desk" loading="lazy" decoding="async"></div><h3>Branch manager</h3><p>Shifts, closures and the day's bookings at their branch.</p></article>
+        <article class="role"><div class="role__img" data-sc-tilt="5"><img src="assets/role-reception.webp" width="1200" height="1500" alt="A receptionist welcoming a client at the front desk" loading="lazy" decoding="async"></div><h3>Receptionist</h3><p>Books, moves and checks clients in, and can never double-book.</p></article>
+        <article class="role"><div class="role__img" data-sc-tilt="5"><img src="assets/role-stylist.webp" width="1200" height="1500" alt="A stylist checking her day on a phone between clients" loading="lazy" decoding="async"></div><h3>Stylist</h3><p>Their own day on the phone, breaks included.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 · TRUST: flow + in. Short and quiet on purpose (authored silence). -->
+  <section class="trust sc-section" data-sc-act="flow" data-sc-drift="#181428" aria-labelledby="trust-title">
+    <div class="sc-wrap trust__wrap">
+      <div class="trust__lead" data-sc-in>
+        <h2 id="trust-title" class="trust__head">Paid by tap, or by QR.</h2>
+        <p class="trust__body">After the visit the bill goes to WhatsApp with a Pay button, or shows as a QR code at the desk. Cash, card and UPI are one tap for the desk.</p>
+        <!-- motion graphic: a payment is counted once, even if it arrives twice (page.js section 8) -->
+        <svg class="mg mg--paid" viewBox="0 0 340 124" aria-hidden="true">
+          <rect x="8" y="20" width="56" height="88" rx="11" fill="#17162A" stroke="#8E96F0" stroke-width="1.5"/>
+          <text x="36" y="52" text-anchor="middle" class="mg__strong">₹600</text>
+          <rect x="17" y="64" width="38" height="16" rx="8" fill="#1DAA61"/><text x="36" y="76" text-anchor="middle" class="mg__btn">Pay</text>
+          <path d="M70 64H222" stroke="#ABA6BA" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="3 6"/>
+          <circle class="mg__pay1" cx="70" cy="64" r="6" fill="#FFE3A3" opacity="0"/>
+          <circle class="mg__pay2" cx="70" cy="64" r="6" fill="#FFE3A3" opacity="0"/>
+          <text class="mg__dup" x="150" y="44" text-anchor="middle">already counted</text>
+          <g class="mg__ledger"><rect x="228" y="16" width="104" height="96" rx="12" fill="#17162A" stroke="#C9A15E" stroke-width="1.5"/>
+            <text x="280" y="40" text-anchor="middle">Salon Desk</text>
+            <text class="mg__amount mg__strong" x="280" y="70" text-anchor="middle">₹600 ✓</text>
+            <text class="mg__count" x="280" y="96" text-anchor="middle">counted once</text></g>
+        </svg>
+      </div>
+      <div class="trust__pair" data-sc-in data-sc-stagger="140">
+        <figure class="pay pay--wa">
+          <div class="pay__frame">
+            <img src="assets/payment.webp" width="960" height="1280" alt="A client still in the styling chair after her haircut, paying her bill on her phone" loading="lazy" decoding="async">
+            <p class="paybubble">Thank you for visiting Anna Nagar! Your bill for Haircut – Women is ₹600.<span class="paybubble__btn">Pay ₹600</span></p>
+          </div>
+          <figcaption>On WhatsApp, from the chair</figcaption>
+        </figure>
+        <figure class="pay pay--qr">
+          <div class="pay__frame">
+            <img src="assets/payment-qr.webp" width="960" height="1280" alt="A client scanning the salon's payment QR code at the front desk with her phone" loading="lazy" decoding="async">
+          </div>
+          <figcaption>By QR, at the desk</figcaption>
+        </figure>
+      </div>
+      <ul class="trust__facts" data-sc-in data-sc-stagger="60">
+        <li>Each salon's data is kept apart.</li>
+        <li>Staff see only their own branches.</li>
+        <li>A payment is counted once, even if it arrives twice.</li>
+        <li>Customers can ask for their details to be removed.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 7 · CLOSE: pin + magnet. Holds; the footer lives inside the stage. -->
+  <section id="demo" class="close" data-sc-act="pin" data-sc-span="1.1" data-sc-drift="#0D0C14" aria-labelledby="close-title">
+    <div data-sc-stage class="close__stage">
+      <picture class="close__photo">
+        <source media="(max-width: 760px)" srcset="assets/close-m.webp" width="1080" height="1920">
+        <img src="assets/close.webp" width="2560" height="1440" alt="The salon at night with every light on, chairs ready for tomorrow" loading="lazy" decoding="async">
+      </picture>
+      <div class="close__scrim" aria-hidden="true"></div>
+      <div class="close__dim" aria-hidden="true"></div>
+      <!-- 3D scissors: Sculta model (tools/scissors.sculta) drawn live by scissors3d.js; the still shows until it draws -->
+      <div class="close__3d" aria-hidden="true">
+        <img class="close__3d-still" src="assets/scissors-still.webp" alt="" width="900" height="900" loading="lazy" decoding="async">
+        <canvas></canvas>
+      </div>
+      <div class="close__inner">
+        <h2 id="close-title" class="close__head" data-sc-cue="0 1 0 0">Every branch, ready for tomorrow.</h2>
+        <div class="picker">
+          <label class="picker__label" for="branches">How many branches do you run?</label>
+          <div class="picker__row">
+            <input id="branches" type="range" min="1" max="30" step="1" value="3" aria-describedby="branches-out">
+            <output id="branches-out" for="branches">3 branches</output>
+          </div>
+          <div class="picker__cols" aria-hidden="true"></div>
+        </div>
+        <div class="close__cta">
+          <a class="btn btn--big" id="demo-link" href="#" data-sc-magnet="0.22">Book a demo</a>
+          <p class="close__small">Opens your email with a short message you can edit before sending.</p>
+        </div>
+      </div>
+      <footer class="foot">
+        <span>Salon Desk · built by Webverse Arena</span>
+        <span>Photos are generated. Illustrations use fictional sample data.</span>
+        <a href="https://salon-sage-delta.vercel.app/signin">Sign in</a>
+      </footer>
+    </div>
+  </section>
+
+</main>
+
+<script src="scrollcraft.js"></script>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
