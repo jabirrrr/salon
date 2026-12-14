@@ -1,6 +1,8 @@
 # Salon Desk welcome page · scroll-craft report
 
-**Local URL:** http://localhost:4500 (server `salon-welcome` in `.claude/launch.json`). **Not deployed.**
+**Live:** https://salon-desk-welcome.vercel.app. It is its own Vercel project, `salon-desk-welcome`, deployed 14 Dec 2026 from the laptop with `npx vercel deploy --prod` in this folder. `.vercelignore` keeps the reports, prompts and tools offline.
+**Not automatic:** the live page does not update from GitHub. Re-run that command after changes.
+**Local URL:** http://localhost:4500 (server `salon-welcome` in `.claude/launch.json`).
 **Brief:** partly interviewed and partly self-authored under explicit creative delegation (see `BRIEF.md`).
 **Date:** 14 Dec 2026.
 
@@ -136,6 +138,6 @@ The brief described the chat "inside a phone"; the page shows it as a WhatsApp p
 ## Not verified / still open
 - **Real phones:** Mohamed checked it on his iQOO 13 (Android) over Wi-Fi after the fixes above and confirmed it looks good. No iPhone was tested. The Wi-Fi server (`salon-welcome-lan`, port 4501) was stopped afterwards.
 - **Safari and Firefox:** only Edge and Chromium were tested.
-- **The demo email address** is still the placeholder `demo@example.com` (`DEMO_EMAIL` in `page.js`).
-- **Deployment** is a separate decision.
-- **If this folder is ever committed,** leave out `originals/` (124 MB) and `node_modules/`.
+- **The demo email address** is still the placeholder `demo@example.com` (`DEMO_EMAIL` in `page.js`), including on the live site.
+- **The salon app site:** the page is not on `salon-sage-delta.vercel.app`. Moving it there would change the live app's build settings, so it needs Razeen's OK.
+- **Committed** on 14 Dec. `originals/`, `lab/` and `node_modules/` stay out of git (see `.gitignore`).

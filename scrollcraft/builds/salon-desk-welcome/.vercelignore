@@ -1,0 +1,10 @@
+# Only the page itself goes online: index.html, styles, scripts, vendor/, assets/, brand/ images, scissors3d.js.
+node_modules
+originals
+lab
+tools
+prompts
+*.md
+package.json
+package-lock.json
+.gitignore

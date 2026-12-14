@@ -7,3 +7,5 @@ originals/
 lab/
 # Local link to the Vercel project.
 .vercel/
+
+.vercel
