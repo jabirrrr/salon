@@ -1,0 +1,285 @@
+@import "tailwindcss";
+
+/* Salon Desk onboarding — "opening morning". Cream, champagne and dark brown; Cormorant Garamond for titles,
+   Outfit (the dashboard's own face) for every form, label and button. Contrast ratios are against cream (#F5EFE6)
+   unless noted; champagne is decorative only and never carries text. */
+@theme {
+  --font-display: "Cormorant Garamond", ui-serif, Georgia, "Times New Roman", serif;
+  --font-sans: "Outfit", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+
+  --color-ivory: #FBF8F3;       /* panel fill */
+  --color-cream: #F5EFE6;       /* page ground */
+  --color-sand: #E7DCCB;        /* wells, dividers */
+  --color-travertine: #CDBBA0;  /* decorative lines */
+  --color-champagne: #C8A96A;   /* hairlines, icons, ornaments only (~2:1, decorative) */
+  --color-bronze: #7E5F2C;      /* small accent text, links (~5.2:1) */
+  --color-bronze-line: #8A6A35; /* focus ring, selected borders (~4.4:1, UI >= 3:1) */
+  --color-taupe: #A0896B;       /* input borders (~3.1:1 on ivory) */
+  --color-brown: #5B4636;       /* body and helper text (~7.8:1) */
+  --color-espresso: #2A1F17;    /* headings, primary button fill (~14:1) */
+  --color-error: #9B2C1F;       /* ~7:1 on ivory */
+  --color-error-soft: #F6E2DA;
+  --color-ok: #2F5D3A;
+  --color-app-canvas: #e6e9f8;  /* the dashboard's page colour: the bridge at the very end */
+
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --radius-panel: 24px;
+  --shadow-panel: 0 40px 80px -40px rgb(42 31 23 / .45), 0 2px 6px rgb(42 31 23 / .06);
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--color-espresso);
+  background: var(--color-cream);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;              /* the page never scrolls: the stage is fixed, panels scroll inside */
+  overscroll-behavior: none;
+}
+:focus-visible { outline-color: var(--color-bronze-line); }
+.focus-ring:focus-visible { outline: 2px solid var(--color-bronze-line); outline-offset: 2px; }
+.sr-only-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- type ---------- */
+.t-hero { font-family: var(--font-display); font-weight: 500; font-size: clamp(48px, 6.2vw, 88px); line-height: 1; letter-spacing: -0.012em; }
+.t-title { font-family: var(--font-display); font-weight: 500; font-size: clamp(32px, 3vw, 42px); line-height: 1.06; letter-spacing: -0.006em; }
+.t-step { font-family: var(--font-display); font-style: italic; font-weight: 600; font-size: 21px; line-height: 26px; color: var(--color-bronze); }
+.t-section { font-size: 16px; line-height: 24px; font-weight: 500; color: var(--color-espresso); }
+.t-label { display: block; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--color-espresso); margin-bottom: 6px; }
+.t-help { font-size: 13px; line-height: 19px; color: var(--color-brown); }
+
+/* ---------- glass panel ---------- */
+.glass {
+  background: rgb(251 248 243 / .88);
+  -webkit-backdrop-filter: blur(20px) saturate(110%);
+  backdrop-filter: blur(20px) saturate(110%);
+  border: 1px solid rgb(200 169 106 / .55);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel), inset 0 1px 0 rgb(255 255 255 / .6);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgb(251 248 243 / .96); }
+}
+.hairline { border-color: rgb(200 169 106 / .38); }
+
+/* ---------- controls ---------- */
+.field {
+  height: 44px; width: 100%; border-radius: 12px; border: 1px solid var(--color-taupe); background: #fff;
+  padding: 0 12px; font: inherit; font-size: 15px; color: var(--color-espresso);
+  transition: border-color .16s, box-shadow .16s;
+}
+.field::placeholder { color: #8f7d69; }
+.field:hover { border-color: var(--color-bronze-line); }
+.field:focus { outline: none; border-color: var(--color-bronze-line); box-shadow: 0 0 0 3px rgb(138 106 53 / .2); }
+.field[aria-invalid="true"] { border-color: var(--color-error); }
+.field[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px rgb(155 44 31 / .18); }
+textarea.field { height: auto; min-height: 66px; padding: 10px 12px; line-height: 22px; resize: vertical; }
+select.field {
+  appearance: none; padding-right: 36px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235B4636' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+.field-sm { height: 40px; font-size: 14px; border-radius: 10px; }
+/* A field with a fixed prefix on its left (the branch phone's +91): one control with one border, one hover, one focus
+   ring and one error colour. (A Tailwind rounded-l-none can't square the field: .field is unlayered and wins.) */
+.field-group { display: flex; align-items: stretch; border-radius: 12px; transition: box-shadow .16s; }
+.field-prefix { display: grid; place-items: center; padding: 0 12px; border: 1px solid var(--color-taupe); border-right: 0;
+  border-radius: 12px 0 0 12px; background: rgb(231 220 203 / .6); font-size: 15px; font-weight: 500; color: var(--color-brown);
+  transition: border-color .16s; }
+.field-group .field { flex: 1; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.field-group:hover .field-prefix, .field-group:hover .field { border-color: var(--color-bronze-line); }
+.field-group:focus-within { box-shadow: 0 0 0 3px rgb(138 106 53 / .2); }
+.field-group:focus-within .field-prefix, .field-group .field:focus { border-color: var(--color-bronze-line); box-shadow: none; }
+.field-group:has(.field[aria-invalid="true"]) .field-prefix, .field-group .field[aria-invalid="true"] { border-color: var(--color-error); }
+.field-group:has(.field[aria-invalid="true"]):focus-within { box-shadow: 0 0 0 3px rgb(155 44 31 / .18); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px;
+  border-radius: 999px; font: inherit; font-size: 15px; font-weight: 500; line-height: 20px; cursor: pointer; border: 0;
+  transition: background-color .2s var(--ease-expo), color .2s, box-shadow .2s, transform .12s;
+}
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary { background: var(--color-espresso); color: var(--color-ivory); box-shadow: 0 10px 24px -12px rgb(42 31 23 / .55); }
+.btn-primary:hover:not(:disabled) { background: #3b2c21; }
+.btn-secondary { background: transparent; color: var(--color-espresso); box-shadow: inset 0 0 0 1px var(--color-bronze-line); }
+.btn-secondary:hover:not(:disabled) { background: rgb(231 220 203 / .55); }
+.btn-ghost { background: transparent; color: var(--color-brown); padding: 0 14px; }
+.btn-ghost:hover:not(:disabled) { color: var(--color-espresso); background: rgb(231 220 203 / .5); }
+.btn-sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
+@media (pointer: coarse) { .btn-sm { min-height: 44px; } }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; background: #fff; color: var(--color-espresso);
+  box-shadow: inset 0 0 0 1px var(--color-taupe); transition: background-color .16s, color .16s, box-shadow .16s;
+}
+.chip:hover { box-shadow: inset 0 0 0 1px var(--color-bronze-line); }
+.chip[aria-pressed="true"], .chip[aria-checked="true"] { background: var(--color-espresso); color: var(--color-ivory); box-shadow: none; }
+@media (pointer: coarse) { .chip { min-height: 44px; } }
+
+/* inline-block: the track is a <span>, and an inline span ignores width/height (only the knob showed) */
+.switch { display: inline-block; vertical-align: middle; position: relative; width: 40px; height: 24px; border-radius: 999px; background: var(--color-travertine); transition: background-color .2s; flex-shrink: 0; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgb(42 31 23 / .25); transition: transform .2s var(--ease-expo); }
+[aria-checked="true"] > .switch { background: var(--color-espresso); }
+[aria-checked="true"] > .switch::after { transform: translateX(16px); }
+
+.ornament { display: block; height: 1px; width: 56px; background: var(--color-champagne); }
+
+/* ---------- motion (always the same curve) ---------- */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes panel-in-right { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes panel-in-left { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes panel-in-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes panel-out-right { to { opacity: 0; transform: translateX(16px); } }
+@keyframes panel-out-left { to { opacity: 0; transform: translateX(-16px); } }
+@keyframes panel-out-down { to { opacity: 0; transform: translateY(16px); } }
+
+.enter-right { animation: panel-in-right .5s var(--ease-expo) both; }
+.enter-left { animation: panel-in-left .5s var(--ease-expo) both; }
+.enter-up { animation: panel-in-up .5s var(--ease-expo) both; }
+.leave-right { animation: panel-out-right .35s ease-in both; }
+.leave-left { animation: panel-out-left .35s ease-in both; }
+.leave-down { animation: panel-out-down .35s ease-in both; }
+.fade-enter { animation: fade-in .4s ease-out both; }
+.fade-leave { animation: fade-out .25s ease-in both; }
+
+/* field groups arrive one after another (60 ms apart); "both" keeps them hidden during their delay */
+.stagger > * { animation: rise .5s var(--ease-expo) both; }
+.stagger > *:nth-child(1) { animation-delay: .10s; }
+.stagger > *:nth-child(2) { animation-delay: .16s; }
+.stagger > *:nth-child(3) { animation-delay: .22s; }
+.stagger > *:nth-child(4) { animation-delay: .28s; }
+.stagger > *:nth-child(5) { animation-delay: .34s; }
+.stagger > *:nth-child(n+6) { animation-delay: .40s; }
+/* the welcome and completion blocks: brand → title → line → button, 120 ms apart, 700 ms each */
+.stagger-hero > * { animation: rise .7s var(--ease-expo) both; }
+.stagger-hero > *:nth-child(1) { animation-delay: 0s; }
+.stagger-hero > *:nth-child(2) { animation-delay: .12s; }
+.stagger-hero > *:nth-child(3) { animation-delay: .24s; }
+.stagger-hero > *:nth-child(4) { animation-delay: .36s; }
+.stagger-hero > *:nth-child(n+5) { animation-delay: .48s; }
+
+/* the hand-over to the dashboard: cream film → ivory → the app's own page colour (700 ms) */
+@keyframes bridge { 0% { background-color: rgb(251 248 243 / 0); } 55% { background-color: rgb(251 248 243 / 1); } 100% { background-color: #e6e9f8; } }
+.bridge-anim { animation: bridge .7s ease-in-out both; }
+
+/* ---------- the stage ---------- */
+.stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--color-cream); }
+.plate { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+@keyframes push-out { from { transform: scale(1); opacity: 1; } to { transform: scale(1.06); opacity: 0; } }
+@keyframes push-in-arrive { from { transform: scale(1.03); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes settle { from { transform: scale(1.05); } to { transform: scale(1); } }
+@keyframes slow-push { from { transform: scale(1); } to { transform: scale(1.04); } }
+@keyframes arrive { from { transform: scale(1.03); } to { transform: scale(1); } }
+/* stills mode camera move: the scene we leave pushes in and dissolves; the next one settles (1.4 s, plan §6) */
+.anim-push-out { animation: push-out 1.4s cubic-bezier(.45, 0, .55, 1) both; transform-origin: 50% 50%; }
+.anim-arrive { animation: arrive 1.4s var(--ease-expo) both; }
+.anim-fade-out-fast { animation: fade-out .4s ease both; }
+.anim-back-fade { animation: fade-out .5s ease both; }
+/* scene 1 without a clip: the doors view dissolves into the view under the arch, which settles (2.2 s) */
+.anim-intro-out { animation: push-out 2.2s cubic-bezier(.45, 0, .55, 1) both; }
+.anim-intro-settle { animation: settle 2.2s var(--ease-expo) both; }
+/* a poster waiting for its clip: a slow push reads as the camera already moving, not as a placeholder */
+.anim-slow-push { animation: slow-push 6s linear both; }
+
+/* "The salon lights up as you set it up": the lit still is revealed by a feathered mask that travels from the light.
+   --wipe is a registered number so it can be animated; without @property support the lights simply come on. */
+@property --wipe { syntax: "<number>"; inherits: false; initial-value: 1; }
+@keyframes wipe { from { --wipe: 0; } to { --wipe: 1; } }
+.lit { opacity: 0; }
+.lit[data-on="true"] { opacity: 1; }
+.lit[data-wiping="true"] { opacity: 1; animation: wipe var(--wipe-ms, 1200ms) ease-in-out both; }
+.lit[data-wiping="true"][data-wipe="radial"] {
+  -webkit-mask-image: radial-gradient(ellipse calc(var(--wipe) * 170% + .5%) calc(var(--wipe) * 170% + .5%) at var(--wx, 50%) var(--wy, 30%), #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse calc(var(--wipe) * 170% + .5%) calc(var(--wipe) * 170% + .5%) at var(--wx, 50%) var(--wy, 30%), #000 45%, transparent 100%);
+}
+.lit[data-wiping="true"][data-wipe="left"] {   /* nearest mirror (right edge) first, then along the row */
+  -webkit-mask-image: linear-gradient(to left, #000 calc(var(--wipe) * 130% - 30%), transparent calc(var(--wipe) * 130%));
+  mask-image: linear-gradient(to left, #000 calc(var(--wipe) * 130% - 30%), transparent calc(var(--wipe) * 130%));
+}
+.lit[data-wiping="true"][data-wipe="up"] {     /* bottom shelf first, then up the wall */
+  -webkit-mask-image: linear-gradient(to top, #000 calc(var(--wipe) * 130% - 30%), transparent calc(var(--wipe) * 130%));
+  mask-image: linear-gradient(to top, #000 calc(var(--wipe) * 130% - 30%), transparent calc(var(--wipe) * 130%));
+}
+
+/* ---------- the 3D stage ---------- */
+.stage canvas { display: block; }
+@keyframes fade-out-slow { from { opacity: 1; } to { opacity: 0; } }
+.fade-leave-slow { animation: fade-out-slow .45s ease both; }   /* the poster, once the 3D has drawn */
+@keyframes cut { 0% { opacity: 0; } 45%, 55% { opacity: 1; } 100% { opacity: 0; } }
+.cut-fade { background: var(--color-ivory); animation: cut var(--cut-ms, 300ms) ease-in-out both; }   /* reduced motion */
+/* the welcome's scroll entry: only while it runs does the page scroll (the stage and everything else stay fixed) */
+html.scroll-entry, html.scroll-entry body, html.scroll-entry #root { height: auto; }
+html.scroll-entry body { overflow-y: auto; }
+html.scroll-entry { scrollbar-width: none; }                 /* the scroll still works; the bar would only clutter */
+html.scroll-entry::-webkit-scrollbar, html.scroll-entry body::-webkit-scrollbar { display: none; }
+.entry-track { height: 250vh; pointer-events: none; }
+@media (max-width: 767px) { .entry-track { height: 200vh; } }
+@keyframes bob { 0%, 100% { transform: none; } 50% { transform: translateY(4px); } }
+.cue-bob { animation: bob 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cue-bob { animation: none; } }
+
+/* ---------- layout: side panels on wide screens, a bottom sheet under a film band on phones ---------- */
+.dock { position: fixed; z-index: 10; top: 8vh; bottom: 8vh; width: 460px; display: flex; flex-direction: column; }
+.dock-right { right: 4vw; }
+.dock-left { left: 4vw; }
+@media (max-width: 1023px) { .dock { width: 420px; } }
+.hero-block { position: fixed; z-index: 10; left: 7vw; bottom: 14vh; max-width: 560px; }
+.hero-block-center { left: 50%; bottom: 9vh; width: min(560px, 86vw); transform: translateX(-50%); text-align: center; }
+/* Soft focus behind the big titles (desktop): people stand behind them now (the receptionist and the manager at the
+   welcome, the back of the salon at the finale). Instead of an ivory wash, the salon just behind the words goes gently
+   out of focus, like a camera's shallow depth of field, with a barely-there warm tint. A radial mask feathers it, so it
+   has no edge. Browsers without backdrop-filter get a light version of the old ivory glow (below). */
+.scrim-hero { position: fixed; z-index: 5; left: 0; bottom: 0; width: min(1000px, 78vw); height: 78vh; pointer-events: none;
+  background: rgb(251 248 243 / .16);
+  -webkit-backdrop-filter: blur(10px) saturate(.88) contrast(.84) brightness(1.04); backdrop-filter: blur(10px) saturate(.88) contrast(.84) brightness(1.04);
+  --focus: radial-gradient(56% 50% at 28% 58%, #000 0%, #000 34%, rgb(0 0 0 / .55) 56%, transparent 78%);
+  -webkit-mask-image: var(--focus); mask-image: var(--focus); }
+.scrim-center { left: 50%; transform: translateX(-50%); width: min(1100px, 100vw);
+  --focus: radial-gradient(50% 46% at 50% 66%, #000 0%, #000 34%, rgb(0 0 0 / .55) 56%, transparent 78%); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .scrim-hero { -webkit-mask-image: none; mask-image: none;
+    background: radial-gradient(58% 58% at 30% 62%, rgb(251 248 243 / .55), rgb(251 248 243 / 0) 72%); }
+  .scrim-center { background: radial-gradient(55% 60% at 50% 70%, rgb(251 248 243 / .55), rgb(251 248 243 / 0) 72%); }
+}
+.hero-block .t-hero { text-shadow: 0 0 2px rgb(251 248 243 / .85), 0 0 12px rgb(251 248 243 / .8), 0 0 30px rgb(251 248 243 / .5); }   /* a close halo: the letters lift off dark shapes behind them */
+
+/* Phones: the journey card fills the space under the 3D band while the camera walks (src/ui/JourneyCard.jsx). Placed
+   like the phone panels; the bottom padding keeps the Skip button clear. Never shown on wider screens. */
+.journey { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; top: calc(var(--band-h, 40svh) - 22px);
+  padding: 26px 24px max(96px, env(safe-area-inset-bottom)); overflow: hidden; pointer-events: none;
+  background: var(--color-ivory); border-radius: 24px 24px 0 0; border-top: 1px solid rgb(200 169 106 / .55);
+  transition: top .28s var(--ease-expo); }
+.journey-seg { position: relative; height: 4px; flex: 1; overflow: hidden; border-radius: 999px; background: var(--color-sand); }
+.journey-seg.is-done { background: var(--color-bronze-line); }
+.journey-fill { position: absolute; inset: 0; border-radius: inherit; background: var(--color-espresso); transform-origin: left center;
+  animation: journey-fill linear both; animation-timing-function: cubic-bezier(.45, 0, .55, 1);   /* the camera's power2.inOut */ }
+@keyframes journey-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.journey-dot { display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; border-radius: 999px; }
+.journey-dot.is-done { background: var(--color-bronze); color: var(--color-ivory); }
+.journey-dot.is-ahead { border: 2px solid var(--color-espresso); box-shadow: inset 0 0 0 4px var(--color-ivory); background: var(--color-espresso); }
+.journey-dot.is-later { border: 1.5px solid var(--color-sand); }
+.journey-tip { font-size: 13.5px; line-height: 20px; color: var(--color-brown); padding: 10px 12px; border-radius: 14px; background: rgb(200 169 106 / .12); }
+@media (min-width: 768px) { .journey { display: none; } }
+
+@media (max-width: 767px) {
+  .stage { bottom: auto; height: var(--band-h, 40svh); transition: height .28s var(--ease-expo); }
+  .dock, .dock-right, .dock-left {
+    top: calc(var(--band-h, 40svh) - 22px); bottom: 0; left: 0; right: 0; width: auto;
+    border-radius: 24px 24px 0 0; border-bottom: 0; transition: top .28s var(--ease-expo);
+  }
+  .hero-block, .hero-block-center {
+    left: 0; right: 0; bottom: 0; top: calc(var(--band-h, 55svh) - 22px); width: auto; max-width: none; transform: none;
+    text-align: left; padding: 28px 24px max(24px, env(safe-area-inset-bottom)); overflow-y: auto;
+    background: var(--color-ivory); border-radius: 24px 24px 0 0; border-top: 1px solid rgb(200 169 106 / .55);
+  }
+  .scrim-hero { display: none; }
+  .hero-block .t-hero { text-shadow: none; }
+}

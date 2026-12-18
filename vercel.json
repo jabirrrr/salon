@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm --prefix onboarding-3d install",
+  "buildCommand": "npm --prefix onboarding-3d run build:landing",
+  "outputDirectory": "onboarding-3d/dist-landing",
+  "rewrites": [
+    { "source": "/((?!assets/|fonts/|icons3d/|materials/|models/|stills/|textures/).*)", "destination": "/index.html" }
+  ]
+}

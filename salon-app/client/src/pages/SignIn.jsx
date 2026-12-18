@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Armchair, Eye, EyeOff, LogIn, ShieldCheck, Star, BellRing, CalendarCheck2 } from "lucide-react";
+import { Armchair, ArrowUpRight, Eye, EyeOff, LogIn, ShieldCheck, Star, BellRing, CalendarCheck2 } from "lucide-react";
 import { useStore } from "../store.jsx";
 import { Avatar, ErrorNote, inputCls } from "../components/ui.jsx";
 import { USERS } from "../data/seed.js";
+
+const LANDING_URL = import.meta.env.VITE_LANDING_URL || "https://salon-desk-welcome.vercel.app";
 
 // W1 Sign-in. The server checks the email and password (POST /api/auth/login, PRD §5, architecture §2).
 // The demo tiles only fill in the email of a fictional demo account; the password is typed by hand.
@@ -51,11 +53,16 @@ export default function SignIn() {
       <div className="rise grid w-full max-w-5xl overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_24px_48px_-24px_rgb(22_22_46/.18)] lg:grid-cols-[1fr_1.05fr]">
         {/* Form */}
         <div className="bg-white p-7 sm:p-10">
-          <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-xl bg-accent-secondary text-white">
-              <Armchair size={20} strokeWidth={1.75} aria-hidden="true" />
-            </div>
-            <span className="text-lg font-medium">Salon Desk</span>
+          <div className="flex items-center justify-between gap-3">
+            <a href={LANDING_URL} className="focus-ring flex items-center gap-3 rounded-xl pr-2 transition-opacity hover:opacity-80" title="Back to Salon Desk overview">
+              <div className="grid h-11 w-11 place-items-center rounded-xl bg-accent-secondary text-white">
+                <Armchair size={20} strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <span className="text-lg font-medium">Salon Desk</span>
+            </a>
+            <a href={LANDING_URL} className="focus-ring inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-panel hover:text-ink">
+              Overview <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
           </div>
 
           <h1 className="mt-10 text-3xl font-medium">Welcome back</h1>

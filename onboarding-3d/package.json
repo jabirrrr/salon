@@ -1,0 +1,47 @@
+{
+  "name": "salon-onboarding-3d",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Standalone prototype: Salon Desk onboarding inside a live 3D salon (stylised luxury, built in code). Not part of salon-app.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 5201 --strictPort",
+    "models": "bash tools/build-models.sh",
+    "stills": "node tools/render-lookdev.cjs",
+    "check": "node scripts/check-rules.mjs",
+    "render-stills": "node tools/render-stills.cjs",
+    "flow-check": "node tools/flow-check.cjs",
+    "build:landing": "vite build --config vite.landing.config.js && node -e \"require('fs').renameSync('dist-landing/landing.html','dist-landing/index.html')\"",
+    "preview:landing": "vite preview --config vite.landing.config.js --outDir dist-landing --port 5202 --strictPort",
+    "landing-check": "node tools/landing-check.cjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
+    "@fontsource/outfit": "^5.3.1",
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
+    "@react-three/postprocessing": "^2.19.1",
+    "gsap": "^3.15.0",
+    "lucide-react": "^0.468.0",
+    "postprocessing": "^6.39.6",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@tailwindcss/vite": "^4.1.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "meshoptimizer": "^1.3.0",
+    "playwright-core": "^1.66.0",
+    "sculta-3d": "^0.4.7",
+    "tailwindcss": "^4.1.0",
+    "vite": "^6.0.0"
+  }
+}

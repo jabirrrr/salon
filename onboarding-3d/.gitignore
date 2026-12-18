@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-landing
+lab
+.vercel
+*.log
+models/.build/
+materials-src/
+props-src/
+window-src/

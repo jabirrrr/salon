@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- The studio where tools/render-icons.cjs photographs the card icons (development only; not part of any build). -->
+<meta charset="utf-8" />
+<body style="margin:0;background:transparent">
+<script type="module">
+  import * as THREE from "three";
+  import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+  import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+  import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+  window.studio = async (b64, size) => {
+    const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    gl.setSize(size, size, false);
+    gl.setClearColor(0, 0);
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = 1.12;
+    gl.shadowMap.enabled = true;
+    gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    const scene = new THREE.Scene();
+    scene.environment = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), 0.03).texture;
+    scene.environmentIntensity = 0.55;
+    // the page's warm evening: a warm key from the upper left, a soft fill from the right, a lamp glow behind
+    const light = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); scene.add(l); return l; };
+    const key = light("#ffe2bd", 2.5, -60, 90, 110);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 260 });
+    key.shadow.bias = -0.0006; key.shadow.normalBias = 0.25; key.shadow.radius = 5;
+    light("#fff6ea", 0.7, 90, 10, 80);
+    light("#ffb873", 1.4, 40, 60, -90);
+    const camera = new THREE.PerspectiveCamera(16, 1, 1, 1000);
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const { scene: src } = await new GLTFLoader().parseAsync(bytes.buffer, "");
+    src.updateWorldMatrix(true, true);
+    const icons = {};
+    for (const id of ["bookings", "team", "whatsapp", "menu"]) {
+      const node = src.getObjectByName(id), inner = new THREE.Group(), turn = new THREE.Group(), tilt = new THREE.Group();
+      node.traverse((o) => {
+        if (!o.isMesh) return;
+        const g = o.geometry.clone().applyMatrix4(o.matrixWorld).scale(1000, 1000, 1000);   // metres → millimetres
+        for (const n of Object.keys(g.attributes)) if (n !== "position" && n !== "normal") g.deleteAttribute(n);
+        const mesh = new THREE.Mesh(toCreasedNormals(g, 0.75), o.material);
+        mesh.castShadow = mesh.receiveShadow = true;
+        inner.add(mesh);
+      });
+      const box = new THREE.Box3().setFromObject(inner), c = box.getCenter(new THREE.Vector3());
+      inner.position.sub(c);
+      turn.add(inner); tilt.add(turn); tilt.rotation.x = 0.2; tilt.visible = false;
+      scene.add(tilt);
+      icons[id] = { tilt, turn };
+    }
+    camera.position.set(0, 0, 200);   // all four at one scale, so they look like one set
+    camera.lookAt(0, 0, 0);
+    window.shoot = (id, deg) => {
+      for (const k of Object.keys(icons)) icons[k].tilt.visible = k === id;
+      icons[id].turn.rotation.y = (deg * Math.PI) / 180;
+      gl.render(scene, camera);
+      return gl.domElement.toDataURL("image/png");
+    };
+    return Object.keys(icons);
+  };
+</script>
